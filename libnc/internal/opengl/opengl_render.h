@@ -65,6 +65,7 @@ enum OGLShaderKind {
     X(glBlitFramebuffer, void, (GLint SrcX0, GLint SrcY0, GLint SrcX1, GLint SrcY1, GLint DstX0, GLint DstY0, GLint DstX1, GLint DstY1, GLbitfield Mask, GLenum filter))                              \
     X(glMapBufferRange, void*, (GLenum Target, GLintptr Offset, GLsizeiptr Length, GLbitfield Access))                                                                                                \
     X(glUnmapBuffer, GLboolean, (GLenum Target))                                                                                                                                                      \
+    X(glCompressedTexImage2D, void, (GLenum Target, GLint Level, GLenum InternalFormat, GLsizei Width, GLsizei Height, GLint Border, GLsizei ImageSize, void const* Data))                            \
 
 
 #define X(Y, Z, W) typedef Z Y##FuncType W;

@@ -3154,7 +3154,7 @@ global const FLAPMapImagery FLAP_MAP_IMAGERY = {
 
 global FLAPMapShared* FLAP_MAP_SHARED = NULL;
 
-INTERNAL void*
+void*
 FLAPMapImageRealloc(void* Ptr, u64 OldSize, u64 NewSize)
 {
     void* Result = ArenaPushSize(
@@ -3170,20 +3170,6 @@ FLAPMapImageRealloc(void* Ptr, u64 OldSize, u64 NewSize)
     return Result;
 }
 
-#if !defined(STBI_INCLUDE_STB_IMAGE_H)
-    #define STBI_NO_STDIO
-    #define STBI_NO_HDR
-    #define STBI_NO_LINEAR
-    #define STBI_NO_THREAD_LOCALS
-    #define STBI_ONLY_JPEG
-    #define STB_IMAGE_STATIC
-    #define STBI_ASSERT(X)                            ASSERT(X)
-    #define STBI_MALLOC(Size)                         FLAPMapImageRealloc(NULL, 0, (u64) (Size))
-    #define STBI_REALLOC_SIZED(Ptr, OldSize, NewSize) FLAPMapImageRealloc((Ptr), (u64) (OldSize), (u64) (NewSize))
-    #define STBI_FREE(Ptr)                            ((void) (Ptr))
-    #define STB_IMAGE_IMPLEMENTATION
-    #include "stb_image.h"
-#endif
 
 void
 FLAPMapInit(void)
@@ -3344,6 +3330,31 @@ FLAPMapFetchDrain(Arena* MemPool)
     }
 }
 
+// NOTE(nc): the pixels of a tile as BC1 blocks: 4 by 4 pixels in 8
+//         : bytes, the rows of blocks from the top. the alpha is not
+//         : kept.
+INTERNAL void
+FLAPMapBlocksFromPixels(u8* Blocks, u8 const* Pixels)
+{
+    u64 RowSize = 4 * FLAP_MAP_TILE_SIZE;
+
+    for (u32 Y = 0; Y < FLAP_MAP_TILE_SIZE; Y += 4) {
+        for (u32 X = 0; X < FLAP_MAP_TILE_SIZE; X += 4, Blocks += 8) {
+            u8 Block[64];
+
+            for (u32 Row = 0; Row < 4; ++Row) {
+                MemCpy(
+                    Block + 16 * Row,
+                    Pixels + (Y + Row) * RowSize + 4 * X,
+                    16
+                );
+            }
+
+            stb_compress_dxt_block(Blocks, Block, 0, STB_DXT_HIGHQUAL);
+        }
+    }
+}
+
 // NOTE(nc): the texture of a tile is an object of the cache, as the
 //         : texture of a minimap is. a tile that is not on the disk is
 //         : asked for, and the object is tried again until the tile is
@@ -3372,6 +3383,11 @@ FLAPMapTileObjectCreate(
         PRINT_STR(Shared->CachePath),
         PRINT_STR(Name)
     );
+    Str8 TilePath = ArenaPushStrFmt(
+        Scratch.MemPool,
+        "%S.bc1",
+        PRINT_STR(Path)
+    );
     u64 ID = Hash(Name.Str, Name.Size);
 
     ASSERT_ALWAYS(Name.Size <= FLAP_MAP_TILE_NAME_MAX);
@@ -3379,7 +3395,7 @@ FLAPMapTileObjectCreate(
     LOCK_SCOPE(Shared->Mtx) {
         FLAPMapFetchDrain(Scratch.MemPool);
 
-        if (!SystemFileExists(Path)) {
+        if (!SystemFileExists(TilePath) && !SystemFileExists(Path)) {
             FLAPMapFetch* Fetch = NULL;
             FLAPMapFetch* Free = NULL;
             u64 Now = TimeNow();
@@ -3448,42 +3464,78 @@ FLAPMapTileObjectCreate(
     } else if (IsWaiting) {
         *Retry = TRUE;
     } else {
-        Str8 File = ReadFileContents(Scratch.MemPool, Path);
-        u8* Tile = NULL;
-        int TileWidth = 0;
-        int TileHeight = 0;
-        int Components = 0;
+        Str8 Blocks = ReadFileContents(Scratch.MemPool, TilePath);
 
-        if (File.Size > 1) {
-            GetTLS()->FLAP_MAP_IMAGE_MEMPOOL = Scratch.MemPool;
-            Tile = stbi_load_from_memory(
-                File.Str,
-                (int) File.Size,
-                &TileWidth,
-                &TileHeight,
-                &Components,
-                4
-            );
-            GetTLS()->FLAP_MAP_IMAGE_MEMPOOL = NULL;
+        // NOTE(nc): a file of blocks that is not whole is made again
+        if (Blocks.Size && Blocks.Size != FLAP_MAP_TILE_BYTES)
+            SystemDeleteFile(TilePath);
+
+        // NOTE(nc): the tile is not on the disk as blocks yet. they are
+        //         : made from the download one time, and the download
+        //         : is kept until they are on the disk.
+        if (Blocks.Size != FLAP_MAP_TILE_BYTES) {
+            Str8 File = ReadFileContents(Scratch.MemPool, Path);
+            u8* Tile = NULL;
+            int TileWidth = 0;
+            int TileHeight = 0;
+            int Components = 0;
+
+            Blocks = {};
+
+            if (File.Size > 1) {
+                GetTLS()->FLAP_MAP_IMAGE_MEMPOOL = Scratch.MemPool;
+                Tile = stbi_load_from_memory(
+                    File.Str,
+                    (int) File.Size,
+                    &TileWidth,
+                    &TileHeight,
+                    &Components,
+                    4
+                );
+                GetTLS()->FLAP_MAP_IMAGE_MEMPOOL = NULL;
+            }
+
+            if (
+                Tile &&
+                TileWidth == FLAP_MAP_TILE_SIZE &&
+                TileHeight == FLAP_MAP_TILE_SIZE
+            ) {
+                Str8 TempPath = ArenaPushStrFmt(
+                    Scratch.MemPool,
+                    "%S.tmp",
+                    PRINT_STR(TilePath)
+                );
+
+                Blocks.Str = ArenaPushArray(
+                    Scratch.MemPool,
+                    u8,
+                    FLAP_MAP_TILE_BYTES
+                );
+                Blocks.Size = FLAP_MAP_TILE_BYTES;
+                FLAPMapBlocksFromPixels(Blocks.Str, Tile);
+
+                if (
+                    WriteFileContents(TempPath, Blocks) &&
+                    SystemMoveFile(TilePath, TempPath)
+                ) {
+                    SystemDeleteFile(Path);
+                }
+            } else if (File.Size > 1) {
+                // NOTE(nc): a file that is not a tile is fetched again
+                //         : the next time
+                SystemDeleteFile(Path);
+            }
         }
 
-        if (
-            Tile &&
-            TileWidth == FLAP_MAP_TILE_SIZE &&
-            TileHeight == FLAP_MAP_TILE_SIZE
-        ) {
+        if (Blocks.Size == FLAP_MAP_TILE_BYTES) {
             RendHandle Texture = Tex2DAlloc(
                 RESOURCE_KIND_STATIC,
                 Vec((i32) FLAP_MAP_TILE_SIZE, (i32) FLAP_MAP_TILE_SIZE),
-                TEX2D_FMT_RGBA8,
-                Tile
+                TEX2D_FMT_BC1,
+                Blocks.Str
             );
 
             Result.V[0] = Texture.U64[0];
-        } else if (File.Size > 1) {
-            // NOTE(nc): a file that is not a tile is fetched again the
-            //         : next time
-            SystemDeleteFile(Path);
         }
 
         // NOTE(nc): V[1] says that the object is done, with a texture

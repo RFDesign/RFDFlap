@@ -425,8 +425,6 @@ HTTPAsyncTick(void)
                     // NOTE: the handle is reused, which keeps its
                     //     : connections alive for the next request
                     curl_easy_reset(EasyHandle);
-                    Request->ErrorBuffer[0] = 0;
-                    curl_easy_setopt(EasyHandle, CURLOPT_ERRORBUFFER, Request->ErrorBuffer);
                     curl_easy_setopt(EasyHandle, CURLOPT_URL, (char*) URL.Str);
                     curl_easy_setopt(EasyHandle, CURLOPT_DEFAULT_PROTOCOL, "https");
                     curl_easy_setopt(EasyHandle, CURLOPT_PROTOCOLS_STR, "http,https");

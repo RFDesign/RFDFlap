@@ -1073,17 +1073,32 @@ OGLTex2DUpload(OGLTex2D* Tex2D, void* Data)
 
     glGenTextures(1, &Tex2D->ID);
     glBindTexture(GL_TEXTURE_2D, Tex2D->ID);
-    glTexImage2D(
-        GL_TEXTURE_2D,
-        0,
-        FormatInfo.InternalFormat,
-        Tex2D->Size.X,
-        Tex2D->Size.Y,
-        0,
-        FormatInfo.Format,
-        FormatInfo.BaseType,
-        Data
-    );
+
+    if (Tex2D->Format == TEX2D_FMT_BC1) {
+        glCompressedTexImage2D(
+            GL_TEXTURE_2D,
+            0,
+            GL_COMPRESSED_RGB_S3TC_DXT1_EXT,
+            Tex2D->Size.X,
+            Tex2D->Size.Y,
+            0,
+            (GLsizei) ByteCountFromTex2DFmt(Tex2D->Format, Tex2D->Size),
+            Data
+        );
+    } else {
+        glTexImage2D(
+            GL_TEXTURE_2D,
+            0,
+            FormatInfo.InternalFormat,
+            Tex2D->Size.X,
+            Tex2D->Size.Y,
+            0,
+            FormatInfo.Format,
+            FormatInfo.BaseType,
+            Data
+        );
+    }
+
     glBindTexture(GL_TEXTURE_2D, 0);
 }
 
@@ -1118,16 +1133,20 @@ Tex2DAlloc(
         if (IsDeferred) {
             if (Data) {
                 // NOTE(nc): the upload reads 4 bytes for each pixel for
-                //         : all formats, so the copy is not smaller
+                //         : all formats but the block ones, so the copy
+                //         : is not smaller
                 u64 PixelCount = (u64) Size.X * (u64) Size.Y;
-                u64 PixelSize = (u64) TEX2D_FMT_BYTES_PER_PIXEL[Format];
+                u64 ByteCount = ByteCountFromTex2DFmt(Format, Size);
+                u64 UploadSize = (Format == TEX2D_FMT_BC1)
+                    ? ByteCount
+                    : MAX(ByteCount, PixelCount * 4);
 
                 Tex2D->UploadData = ArenaPushArrayZero(
                     OGL_STATE->UploadMemPool,
                     u8,
-                    PixelCount * MAX(PixelSize, (u64) 4)
+                    UploadSize
                 );
-                MemCpy(Tex2D->UploadData, Data, PixelCount * PixelSize);
+                MemCpy(Tex2D->UploadData, Data, ByteCount);
             }
 
             Tex2D->IsUploadPending = TRUE;

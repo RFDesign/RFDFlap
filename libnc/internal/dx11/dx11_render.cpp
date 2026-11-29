@@ -1911,8 +1911,12 @@ RendUnequipWindow(Handle WindowHandle, RendHandle Renderer)
 }
 
 RendHandle 
-Tex2DAlloc(RendResourceKind Kind, v2i32 Size, RendTex2DFmt Format, void* Data)
-{
+Tex2DAlloc(
+    RendResourceKind Kind, 
+    v2i32 Size, 
+    RendTex2DFmt Format, 
+    void* Data
+) {
     DX11Tex2D* Texture = NULL;
 
     LOCK_SCOPE_W(DX11_STATE->RWMtx) {
@@ -1987,6 +1991,10 @@ Tex2DAlloc(RendResourceKind Kind, v2i32 Size, RendTex2DFmt Format, void* Data)
         case TEX2D_FMT_RGBA32: {
             DXGIFormat = DXGI_FORMAT_R32G32B32A32_FLOAT;
         } break;
+
+        case TEX2D_FMT_BC1: {
+            DXGIFormat = DXGI_FORMAT_BC1_UNORM;
+        } break;
     }
 
     D3D11_SUBRESOURCE_DATA _InitialData = {};
@@ -1996,6 +2004,10 @@ Tex2DAlloc(RendResourceKind Kind, v2i32 Size, RendTex2DFmt Format, void* Data)
         InitialData = &_InitialData;
         InitialData->pSysMem = Data;
         InitialData->SysMemPitch = (UINT) (TEX2D_FMT_BYTES_PER_PIXEL[Format] * Size.X);
+
+        // NOTE(nc): a block format has the pitch of a row of blocks
+        if (Format == TEX2D_FMT_BC1)
+            InitialData->SysMemPitch = (UINT) (8 * ((Size.X + 3) / 4));
     }
 
     D3D11_TEXTURE2D_DESC TexDescription = {};

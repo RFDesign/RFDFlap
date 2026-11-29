@@ -15,7 +15,8 @@ Str8 TEX2D_FMT_DISP_STRINGS[TEX2D_FMT_COUNT] = {
     Str8Lit("RGBA16"),
     Str8Lit("R32"),
     Str8Lit("RG32"),
-    Str8Lit("RGBA32")
+    Str8Lit("RGBA32"),
+    Str8Lit("BC1")
 };
 
 u8 TEX2D_FMT_BYTES_PER_PIXEL[TEX2D_FMT_COUNT] = {
@@ -30,6 +31,7 @@ u8 TEX2D_FMT_BYTES_PER_PIXEL[TEX2D_FMT_COUNT] = {
      4,
      8,
     16,
+     0
 };
 
 Str8 RESOURCE_KIND_DISP_STRINGS[RESOURCE_KIND_COUNT] = {
@@ -153,6 +155,19 @@ SampleChannelMapFromTex2DFmt(RendTex2DFmt Format)
             Result.V[0][3] = 1.0f;
         } break;
     }
+
+    return Result;
+}
+
+u64
+ByteCountFromTex2DFmt(RendTex2DFmt Format, v2i32 Size)
+{
+    u64 Result = (
+        (u64) TEX2D_FMT_BYTES_PER_PIXEL[Format] * (u64) Size.X * (u64) Size.Y
+    );
+
+    if (Format == TEX2D_FMT_BC1)
+        Result = 8 * (u64) ((Size.X + 3) / 4) * (u64) ((Size.Y + 3) / 4);
 
     return Result;
 }

@@ -65,6 +65,7 @@ typedef dptr GLintptr;
 #define GL_PIXEL_PACK_BUFFER              0x88EB
 #define GL_MAP_READ_BIT                   0x0001
 #define GL_RGBA16F                        0x881A
+#define FL_COMPRESSED_RGB_S3TC_DXT1_EXT   0x83F0
 
 // @types______________________________________________________________________
 

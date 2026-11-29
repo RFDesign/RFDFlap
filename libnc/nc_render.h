@@ -25,6 +25,7 @@ enum RendTex2DFmt {
     TEX2D_FMT_R32,
     TEX2D_FMT_RG32,
     TEX2D_FMT_RGBA32,
+    TEX2D_FMT_BC1,
     TEX2D_FMT_COUNT
 };
 
@@ -336,6 +337,7 @@ void RendEndWindowFrame(Handle WindowHandle, RendHandle Renderer);
 void RendSubmitWindow(Handle WindowHandle, RendHandle Renderer, RendPassList* Passes);
 void RendRequestWindowCapture(RendHandle Renderer, r2i32 Rect);
 b32 RendTakeWindowCapture(RendHandle Renderer, Arena* MemPool, OUT RendCapture* Capture);
+u64 ByteCountFromTex2DFmt(RendTex2DFmt Format, v2i32 Size);
 EXTERN_C_LINK_END
 
 #endif // __NC_RENDER_H__

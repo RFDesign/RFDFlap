@@ -37,6 +37,7 @@
 #define FLAP_MAP_EARTH_RADIUS_METRES   6378100.0
 #define FLAP_MAP_LATITUDE_MAX          85.05112878
 #define FLAP_MAP_TILE_SIZE             256
+#define FLAP_MAP_TILE_BYTES            ((FLAP_MAP_TILE_SIZE / 4) * (FLAP_MAP_TILE_SIZE / 4) * 8)
 #define FLAP_MAP_TILES_MAX             256
 #define FLAP_MAP_TILE_PARENTS          3
 #define FLAP_MAP_SETTLE_USECS          SECONDS(4)
