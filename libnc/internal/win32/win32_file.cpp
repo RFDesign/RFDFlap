@@ -294,7 +294,12 @@ SystemReserveFileSize(Handle FileHandle, u64 Size)
 
     Information.AllocationSize.LowPart = Size & U32_MAX;
     Information.AllocationSize.HighPart = (Size >> 32) & U32_MAX;
-    Result = SetFileInformationByHandle(SysFileHandle, FileAllocationInfo, &Information, sizeof(Information));
+    Result = SetFileInformationByHandle(
+        SysFileHandle, 
+        FileAllocationInfo, 
+        &Information, 
+        sizeof(Information)
+    );
 
     return Result;
 }

@@ -40,6 +40,10 @@ global readonly FLAPGraphSettingInfo FLAP_GRAPH_SETTING_INFO_TABLE[FLAP_GRAPH_SE
     {
         Str8Lit("time_from_cursor"),
         Str8Lit("Relative To Cursor")
+    },
+    {
+        Str8Lit("show_map_tiles"),
+        Str8Lit("Show Map Tiles")
     }
 };
 
@@ -3129,6 +3133,14 @@ global const Str8 FLAP_MAP_SOURCE_TABLE[] = {
     Str8Lit("GPS")
 };
 
+// NOTE(nc): the messages that have the mission, in the order that the map
+//         : takes them. MISE is the commands that the flight started, and
+//         : CMD is all the commands that were sent.
+global const Str8 FLAP_MAP_MISSION_TABLE[] = {
+    Str8Lit("MISE"),
+    Str8Lit("CMD")
+};
+
 // NOTE(nc): the imagery of the map: its name in the cache, its URL, its
 //         : finest level and its count of servers. the URL takes the
 //         : server, the X, the Y and the level of a tile. the tiles are
@@ -3191,6 +3203,14 @@ FLAPMapInit(void)
         PRINT_STR(GetProcessProperties()->UserProgramDataPath),
         NC_DATA_DIR
     );
+    Str8 DataPath = ArenaPushStrFmt(
+        MemPool,
+        "%S/%s",
+        PRINT_STR(GetProcessProperties()->UserProgramDataPath),
+        NC_DATA_DIR
+    );
+ 
+    SystemCreateDirectory(DataPath);
     SystemCreateDirectory(FLAP_MAP_SHARED->CachePath);
 }
 
@@ -3248,7 +3268,6 @@ FLAPMapLatitudeFromMercator(f64 Y)
     return Result;
 }
 
-#if defined(NC_OS_WIN)
 
 // NOTE(nc): the responses that are in the ring, each to the file of its
 //         : fetch. the file is made with another name and moved, so a
@@ -3488,8 +3507,6 @@ FLAPMapTileObjectDestroy(OCObject Object)
         Tex2DRelease(Texture);
 }
 
-#endif
-
 // NOTE(nc): a build with no HTTP has no tiles, and its object is done
 INTERNAL OCObject
 FLAPMapTileObject(Access* Acc, FLAPMapTileKey* Key)
@@ -3498,7 +3515,6 @@ FLAPMapTileObject(Access* Acc, FLAPMapTileKey* Key)
 
     Result.V[1] = 1;
 
-#if defined(NC_OS_WIN)
     if (FLAP_MAP_SHARED) {
         Result = OCObjectFromKey(
             Acc,
@@ -3508,7 +3524,6 @@ FLAPMapTileObject(Access* Acc, FLAPMapTileKey* Key)
             0
         );
     }
-#endif
 
     return Result;
 }
@@ -3701,6 +3716,56 @@ FLAPMapTiles(FLAPMapParams* Params, FLAPMapDrawData* Data, r2f32 Local)
     return Result;
 }
 
+// NOTE(nc): a text of the map, on a plate, so that it is read over any
+//         : imagery. the result is the rect of the plate. a text whose
+//         : plate would be over Avoid is not drawn, and the result is
+//         : Avoid.
+INTERNAL r2f32
+FLAPMapLabel(
+    UIBox* Box,
+    v2f32 Position,
+    Str8 String,
+    v4f32 Colour,
+    v4f32 PlateColour,
+    r2f32 Avoid
+) {
+    FontMetrics Metrics = FontMetricsFromTagSize(Box->Font, Box->FontSize);
+    f32 Pad = FloorF32(0.25f * Box->FontSize);
+    f32 Width = FontDimensionsFromTagSizeString(
+        Box->Font,
+        Box->FontSize,
+        0.0f,
+        Box->TabSize,
+        String
+    ).X;
+    r2f32 Result = Rng(
+        FloorF32(Position.X) - Pad,
+        FloorF32(Position.Y),
+        FloorF32(Position.X) + CeilF32(Width) + Pad,
+        FloorF32(Position.Y) + CeilF32(FontLineHeightFromMetrics(&Metrics))
+    );
+    b32 IsOver = (
+        Result.X0 < Avoid.X1 &&
+        Result.X1 > Avoid.X0 &&
+        Result.Y0 < Avoid.Y1 &&
+        Result.Y1 > Avoid.Y0
+    );
+
+    if (IsOver) {
+        Result = Avoid;
+    } else {
+        DrawRect(Result, PlateColour, 0.0f, 0.0f, 0.0f);
+        FLAPGraphText(
+            Box,
+            Vec(Result.X0 + Pad, Result.Y0),
+            String,
+            Colour
+        );
+    }
+
+    return Result;
+}
+
 INTERNAL
 UI_BOX_CUSTOM_DRAW(FLAPMapDraw)
 {
@@ -3715,6 +3780,7 @@ UI_BOX_CUSTOM_DRAW(FLAPMapDraw)
         return;
     }
 
+    TempArena Scratch = GetScratch(NULL, 0);
     f32 X0 = FloorF32(Box->Rect.X0);
     f32 Y0 = FloorF32(Box->Rect.Y0);
     r2f32 Clip = Intersect(DTopClip(), Box->Rect);
@@ -3780,6 +3846,34 @@ UI_BOX_CUSTOM_DRAW(FLAPMapDraw)
             );
         }
 
+        // NOTE(nc): a flag is the segments of the track that have it,
+        //         : wider than the track and under it. each flag has its
+        //         : own width, so two flags at one place are both seen.
+        //         : the widest is drawn first. all the flags are drawn
+        //         : before the track, so the cap of a flag is never over
+        //         : the track.
+        if (Data->SegmentFlags) {
+            for (u32 Flag = Data->FlagsCount; Flag--; ) {
+                f32 Width = Data->LineWidth * (3.0f + 2.0f * (f32) Flag);
+
+                for (u64 Index = 0; Index < Data->SegmentsCount; ++Index) {
+                    if (!(Data->SegmentFlags[Index] & (1 << Flag)))
+                        continue;
+
+                    FLAPMapSegment Segment = Data->Segments[Index];
+
+                    DrawCADLine(
+                        Vec(X0 + Segment.From.X, Y0 + Segment.From.Y),
+                        Vec(X0 + Segment.To.X, Y0 + Segment.To.Y),
+                        Data->FlagColours[Flag],
+                        Width,
+                        1.0f,
+                        CAD_LINE_CAP_ROUND
+                    );
+                }
+            }
+        }
+
         for (u64 Index = 0; Index < Data->SegmentsCount; ++Index) {
             FLAPMapSegment Segment = Data->Segments[Index];
 
@@ -3792,16 +3886,51 @@ UI_BOX_CUSTOM_DRAW(FLAPMapDraw)
                 CAD_LINE_CAP_ROUND
             );
         }
+
+        // NOTE(nc): the number of a waypoint, at the right of its ring. a
+        //         : number that would be over the one before it is not
+        //         : drawn, so the numbers of waypoints that are close are
+        //         : read after a zoom.
+        r2f32 Last = {};
+        f32 Offset = (
+            Data->WaypointRadius + Data->LineWidth + 0.5f * Box->FontSize
+        );
+
+        for (u64 Index = 0; Index < Data->WaypointsCount; ++Index) {
+            v2f32 Waypoint = Data->Waypoints[Index];
+
+            Last = FLAPMapLabel(
+                Box,
+                Vec(
+                    X0 + Waypoint.X + Offset,
+                    Y0 + Waypoint.Y - 0.5f * Box->FontSize
+                ),
+                ArenaPushStrFmt(
+                    Scratch.MemPool,
+                    "%u",
+                    Data->WaypointNumbers[Index]
+                ),
+                Data->LabelColour,
+                Data->PlateColour,
+                Last
+            );
+        }
     }
+
+    ReleaseScratch(Scratch);
 }
 
-// NOTE(nc): the waypoints of the mission and the legs between them. a
-//         : command is logged when it is sent and again when it starts,
-//         : so the last record of a number is the one that is kept. only
+// NOTE(nc): the waypoints of the mission and the legs between them. only
 //         : a navigation command with a position of its own is a
 //         : waypoint: the N and E of a command with none are those of
-//         : the record before it. the legs are in the order of the
-//         : numbers. the result is FALSE when a column is not loaded yet.
+//         : the record before it. a flight with MISE has the commands
+//         : that it started, so the waypoints are the ones that it flew
+//         : to, in the order of time. a waypoint that it flew to again is
+//         : kept one time, and the leg to it is a leg again. a flight
+//         : with CMD only has all the mission: the last record of a
+//         : number is the one that is kept, and the legs are in the
+//         : order of the numbers. the result is FALSE when a column is
+//         : not loaded yet.
 INTERNAL b32
 FLAPMapMission(FLAPMapParams* Params, FLAPMapDrawData* Data, r2f32 Local)
 {
@@ -3823,13 +3952,28 @@ FLAPMapMission(FLAPMapParams* Params, FLAPMapDrawData* Data, r2f32 Local)
     FLVColumn const* Norths = &Columns[4];
     FLVColumn const* Easts = &Columns[5];
     u64 Count = U64_MAX;
-    b32 HasMission = TRUE;
+    u32 Source = 0;
     b32 Result = TRUE;
 
-    for (u32 Index = 0; Index < ARRAY_COUNT(Names); ++Index) {
+    for ( ; Source < ARRAY_COUNT(FLAP_MAP_MISSION_TABLE); ++Source) {
+        if (
+            FLIColumnIndexFromNames(
+                Params->FLI,
+                FLAP_MAP_MISSION_TABLE[Source],
+                Names[0]
+            )
+        ) {
+            break;
+        }
+    }
+
+    b32 HasMission = (Source < ARRAY_COUNT(FLAP_MAP_MISSION_TABLE));
+    b32 IsFlown = (Source == 0);
+
+    for (u32 Index = 0; HasMission && Index < ARRAY_COUNT(Names); ++Index) {
         u32 Column = FLIColumnIndexFromNames(
             Params->FLI,
-            "CMD"_s8,
+            FLAP_MAP_MISSION_TABLE[Source],
             Names[Index]
         );
 
@@ -3862,9 +4006,13 @@ FLAPMapMission(FLAPMapParams* Params, FLAPMapDrawData* Data, r2f32 Local)
         );
     }
 
+    // NOTE(nc): Order is the records of the waypoints, in the order that
+    //         : the legs join them
     u64 SlotsCount = (u64) MaxNumber + 1;
     u32* Records = ArenaPushArray(Scratch.MemPool, u32, SlotsCount);
-    u64 Located = 0;
+    u32* Order = ArenaPushArray(Scratch.MemPool, u32, Count);
+    u8* Seen = ArenaPushArrayZero(Scratch.MemPool, u8, SlotsCount);
+    u64 OrderCount = 0;
 
     MemSet(Records, 0xFF, SlotsCount * sizeof(u32));
 
@@ -3878,30 +4026,40 @@ FLAPMapMission(FLAPMapParams* Params, FLAPMapDrawData* Data, r2f32 Local)
             )
         );
 
-        Records[Number] = IsWaypoint
-            ? (u32) Index
-            : U32_MAX;
+        if (!IsFlown) {
+            Records[Number] = IsWaypoint
+                ? (u32) Index
+                : U32_MAX;
+        } else if (IsWaypoint) {
+            Order[OrderCount++] = (u32) Index;
+        }
     }
 
-    for (u64 Number = 0; Number < SlotsCount; ++Number)
-        Located += (Records[Number] != U32_MAX);
+    for (u64 Number = 0; !IsFlown && Number < SlotsCount; ++Number) {
+        if (Records[Number] != U32_MAX)
+            Order[OrderCount++] = Records[Number];
+    }
 
-    if (Located) {
+    if (OrderCount) {
         f64 PXPerMetre = 1.0 / State->MetresPerPX;
         f64 MidX = 0.5 * (f64) (Local.X1 - Local.X0);
         f64 MidY = 0.5 * (f64) (Local.Y1 - Local.Y0);
         f64 Pad = (f64) (Data->WaypointRadius + Data->LineWidth);
         f64 PrevX = 0.0;
         f64 PrevY = 0.0;
+        u32 PrevNumber = 0;
         b32 HasPrev = FALSE;
 
-        Data->Waypoints = ArenaPushArray(BuildMemPool, v2f32, Located);
-        Data->Legs = ArenaPushArray(BuildMemPool, FLAPMapSegment, Located);
+        Data->Waypoints = ArenaPushArray(BuildMemPool, v2f32, OrderCount);
+        Data->WaypointNumbers = ArenaPushArray(BuildMemPool, u32, OrderCount);
+        Data->Legs = ArenaPushArray(BuildMemPool, FLAPMapSegment, OrderCount);
 
-        for (u64 Number = 0; Number < SlotsCount; ++Number) {
-            u32 Record = Records[Number];
+        for (u64 Step = 0; Step < OrderCount; ++Step) {
+            u32 Record = Order[Step];
+            u32 Number = (u32) FLVColumnF64At(Numbers, Record);
 
-            if (Record == U32_MAX)
+            // NOTE(nc): the same command, started again
+            if (HasPrev && Number == PrevNumber)
                 continue;
 
             f64 X = MidX + (
@@ -3913,16 +4071,21 @@ FLAPMapMission(FLAPMapParams* Params, FLAPMapDrawData* Data, r2f32 Local)
 
             // NOTE(nc): a ring that is all out of the rect is not drawn
             if (
+                !Seen[Number] &&
                 X >= (f64) Local.X0 - Pad &&
                 X < (f64) Local.X1 + Pad &&
                 Y >= (f64) Local.Y0 - Pad &&
                 Y < (f64) Local.Y1 + Pad
             ) {
-                Data->Waypoints[Data->WaypointsCount++] = Vec(
+                Data->Waypoints[Data->WaypointsCount] = Vec(
                     (f32) X,
                     (f32) Y
                 );
+                Data->WaypointNumbers[Data->WaypointsCount] = Number;
+                ++Data->WaypointsCount;
             }
+
+            Seen[Number] = TRUE;
 
             if (HasPrev) {
                 f64 FromX = PrevX;
@@ -3949,6 +4112,7 @@ FLAPMapMission(FLAPMapParams* Params, FLAPMapDrawData* Data, r2f32 Local)
 
             PrevX = X;
             PrevY = Y;
+            PrevNumber = Number;
             HasPrev = TRUE;
         }
     }
@@ -3967,6 +4131,8 @@ FLAPMap(FLAPMapParams* Params, r2f32 Rect)
 {
     FLAPMapState* State = Params->State;
     FLVRenderMap const* Map = Params->Map;
+    FLVProgram const* Program = Params->Program;
+    FLVRenderItem* Items = Params->Items;
     FLIParsed* FLI = Params->FLI;
     Arena* BuildMemPool = UIBuildMemPool();
     FLAPMapDrawData* Data = ArenaPushArrayZero(
@@ -4035,6 +4201,9 @@ FLAPMap(FLAPMapParams* Params, r2f32 Rect)
         State->IsFitted = FALSE;
     }
 
+    // NOTE(nc): the fit is the track only. the mission is not in it, so
+    //         : a waypoint that is far from the flight does not make the
+    //         : flight small.
     if (!State->IsFitted && Width && Height) {
         FLIColumn* North = FLIElementFromNameIndex(
             FLI,
@@ -4048,47 +4217,8 @@ FLAPMap(FLAPMapParams* Params, r2f32 Rect)
             COLUMNS,
             EastIndex
         );
-        u32 MissionNorthIndex = FLIColumnIndexFromNames(
-            FLI,
-            "CMD"_s8,
-            "N"_s8
-        );
-        u32 MissionEastIndex = FLIColumnIndexFromNames(
-            FLI,
-            "CMD"_s8,
-            "E"_s8
-        );
         r1f64 Norths = Rng(North->Min, North->Max);
         r1f64 Easts = Rng(East->Min, East->Max);
-
-        // NOTE(nc): the mission is in the fit, so a waypoint that the
-        //         : flight did not get to is in view
-        if (MissionNorthIndex && MissionEastIndex) {
-            FLIColumn* MissionNorth = FLIElementFromNameIndex(
-                FLI,
-                Columns,
-                COLUMNS,
-                MissionNorthIndex
-            );
-            FLIColumn* MissionEast = FLIElementFromNameIndex(
-                FLI,
-                Columns,
-                COLUMNS,
-                MissionEastIndex
-            );
-
-            if (MissionNorth->Count) {
-                Norths = Union(
-                    Norths,
-                    Rng(MissionNorth->Min, MissionNorth->Max)
-                );
-                Easts = Union(
-                    Easts,
-                    Rng(MissionEast->Min, MissionEast->Max)
-                );
-            }
-        }
-
         f64 Scale = FLAP_MAP_FIT_MARGIN * MAX(
             Length(Easts) / (f64) Width,
             Length(Norths) / (f64) Height
@@ -4144,6 +4274,86 @@ FLAPMap(FLAPMapParams* Params, r2f32 Rect)
         North.Encoding == FLI_COLUMN_ENCODING_RAW &&
         East.Encoding == FLI_COLUMN_ENCODING_RAW
     );
+    b32 HasTiles = !!(
+        Params->Settings & (1 << FLAP_GRAPH_SETTING_KIND_SHOW_MAP_TILES)
+    );
+    b32 HasFlags = !!(
+        Params->Settings & (1 << FLAP_GRAPH_SETTING_KIND_SHOW_FLAGS)
+    );
+    FLVRenderFlag const* Flags[FLAP_MAP_FLAGS_MAX] = {};
+    Str8 FlagNames[FLAP_MAP_FLAGS_MAX] = {};
+
+    // NOTE(nc): the flags of the analysis, each in the colour that the
+    //         : graph gives it. a flag after the first 8 is not on the
+    //         : map.
+    if (HasFlags) {
+        Data->FlagColours = ArenaPushArrayZero(
+            BuildMemPool,
+            v4f32,
+            FLAP_MAP_FLAGS_MAX
+        );
+
+        for (
+            u32 Index = 0;
+            Index < Program->EmitCount && Data->FlagsCount < FLAP_MAP_FLAGS_MAX;
+            ++Index
+        ) {
+            if (
+                Program->Emits[Index].DisplayKind != TOKEN_KIND_FLAG ||
+                Items[Index].IsMissing
+            ) {
+                continue;
+            }
+
+            Flags[Data->FlagsCount] = &Items[Index].Flag;
+            FlagNames[Data->FlagsCount] = Program->Strings[
+                Program->Emits[Index].LabelStringIndex
+            ];
+            Data->FlagColours[Data->FlagsCount] = UIColourFromName(
+                ArenaPushStrFmt(
+                    BuildMemPool,
+                    "curve_%u",
+                    7 - (Data->FlagsCount % 8)
+                )
+            );
+            ++Data->FlagsCount;
+        }
+    }
+
+    // NOTE(nc): the legend of the flags is a row over the map, as the
+    //         : legend of a graph is over its plot. each name is in the
+    //         : colour of its flag. the row takes its height from the top
+    //         : of the map, so it is here, before the fit.
+    f32 RowHeight = UIHeadPXHeight();
+
+    if (Data->FlagsCount && Height > 2 * (u32) RowHeight) {
+        Str8 LegendKey = ArenaPushStrFmt(
+            BuildMemPool,
+            "###map_legend_%u",
+            Params->Key
+        );
+
+        Height -= (u32) RowHeight;
+
+        UISetNextPreferredSize(AXIS_2D_X, UI_PERCENT(1.0f, 0.0f));
+        UISetNextPreferredSize(AXIS_2D_Y, UI_PX(RowHeight, 1.0f));
+
+        UINamedRow(LegendKey) {
+            UISpacer(UI_EM(1.0f, 1.0f));
+
+            for (u32 Index = 0; Index < Data->FlagsCount; ++Index) {
+                UIPreferredWidth(UI_TEXT_DIM(10.0f, 1.0f)) {
+                    UITextColour(Data->FlagColours[Index]) {
+                        UILabel(
+                            "%S###map_flag_%u",
+                            PRINT_STR(FlagNames[Index]),
+                            Index
+                        );
+                    }
+                }
+            }
+        }
+    }
 
     if (HasTrack && Map->Count) {
         TempArena Scratch = GetScratch(&BuildMemPool, 1);
@@ -4160,7 +4370,11 @@ FLAPMap(FLAPMapParams* Params, r2f32 Rect)
         f64 PXPerMetre = 1.0 / State->MetresPerPX;
         f64 MidX = 0.5 * (f64) Width;
         f64 MidY = 0.5 * (f64) Height;
-        f64 Pad = 2.0 * (f64) Params->LineWidth;
+        f64 Pad = (f64) Params->LineWidth * (
+            Data->FlagsCount
+                ? (f64) (FLAP_MAP_FLAGS_MAX + 2)
+                : 2.0
+        );
         u64 Capacity = 0;
 
         // NOTE(nc): a tab with no graph has no fit, and its map has all
@@ -4188,6 +4402,9 @@ FLAPMap(FLAPMapParams* Params, r2f32 Rect)
                 FLAPMapSegment,
                 Capacity
             );
+            u8* SegmentFlags = Data->FlagsCount
+                ? ArenaPushArray(Scratch.MemPool, u8, Capacity)
+                : NULL;
             u64 SegmentsCount = 0;
 
             // NOTE(nc): a sample that is less than a pixel from the last
@@ -4195,11 +4412,17 @@ FLAPMap(FLAPMapParams* Params, r2f32 Rect)
             //         : as many as the pixels of the track and not as its
             //         : samples. a segment is cut to the rect in f64, and
             //         : one with no part in the rect is not drawn. a range
-            //         : starts a new line, so a gap is a gap.
+            //         : starts a new line, so a gap is a gap. a segment
+            //         : has the flags of all the samples that it is from,
+            //         : one bit for each flag. the ranges of a flag are in
+            //         : the order of time, so each flag has a cursor that
+            //         : only goes on.
             for (u64 Index = 0; Index < Map->Count; ++Index) {
+                u64 Cursors[FLAP_MAP_FLAGS_MAX] = {};
                 f64 PrevX = 0.0;
                 f64 PrevY = 0.0;
                 b32 HasPrev = FALSE;
+                u8 Mask = 0;
 
                 for (
                     u64 Sample = Samples[Index].Min;
@@ -4216,6 +4439,35 @@ FLAPMap(FLAPMapParams* Params, r2f32 Rect)
 
                     f64 X = MidX + ((f64) E - State->CentreEast) * PXPerMetre;
                     f64 Y = MidY - ((f64) N - State->CentreNorth) * PXPerMetre;
+
+                    if (Data->FlagsCount) {
+                        u64 TimeUSecs = FLVTimeAt(&Time, Sample);
+
+                        for (
+                            u32 FlagIndex = 0;
+                            FlagIndex < Data->FlagsCount;
+                            ++FlagIndex
+                        ) {
+                            FLVRenderFlag const* Flag = Flags[FlagIndex];
+                            u64 Cursor = Cursors[FlagIndex];
+
+                            for (
+                                ;
+                                Cursor < Flag->Count &&
+                                Flag->Ranges[Cursor].Max <= TimeUSecs;
+                                ++Cursor
+                            );
+
+                            if (
+                                Cursor < Flag->Count &&
+                                Flag->Ranges[Cursor].Min <= TimeUSecs
+                            ) {
+                                Mask |= (u8) (1 << FlagIndex);
+                            }
+
+                            Cursors[FlagIndex] = Cursor;
+                        }
+                    }
 
                     if (HasPrev) {
                         f64 DeltaX = X - PrevX;
@@ -4239,6 +4491,9 @@ FLAPMap(FLAPMapParams* Params, r2f32 Rect)
                                 &ToY
                             )
                         ) {
+                            if (SegmentFlags)
+                                SegmentFlags[SegmentsCount] = Mask;
+
                             FLAPMapSegment* Segment = &Segments[SegmentsCount++];
 
                             Segment->From = Vec((f32) FromX, (f32) FromY);
@@ -4249,6 +4504,7 @@ FLAPMap(FLAPMapParams* Params, r2f32 Rect)
                     PrevX = X;
                     PrevY = Y;
                     HasPrev = TRUE;
+                    Mask = 0;
                 }
             }
 
@@ -4263,12 +4519,24 @@ FLAPMap(FLAPMapParams* Params, r2f32 Rect)
                 Segments,
                 SegmentsCount * sizeof(FLAPMapSegment)
             );
+
+            if (SegmentFlags) {
+                Data->SegmentFlags = ArenaPushArray(
+                    BuildMemPool,
+                    u8,
+                    SegmentsCount
+                );
+                MemCpy(Data->SegmentFlags, SegmentFlags, SegmentsCount);
+            }
         }
 
         ReleaseScratch(Scratch);
     }
 
     Data->Colour = UIColourFromName("curve_0"_s8);
+    Data->LabelColour = UIColourFromName("text"_s8);
+    Data->PlateColour = UIColourFromName("background"_s8);
+    Data->PlateColour.W = 0.75f;
     Data->LineWidth = Params->LineWidth;
     Data->WaypointRadius = 3.0f * Params->LineWidth;
 
@@ -4282,11 +4550,21 @@ FLAPMap(FLAPMapParams* Params, r2f32 Rect)
         Rng(0.0f, 0.0f, (f32) Width, (f32) Height)
     );
 
-    IsReady &= FLAPMapTiles(
-        Params,
-        Data,
-        Rng(0.0f, 0.0f, (f32) Width, (f32) Height)
-    );
+    // NOTE(nc): with the tiles off, no tile is asked for, so none is
+    //         : fetched, loaded or drawn
+    if (HasTiles) {
+        IsReady &= FLAPMapTiles(
+            Params,
+            Data,
+            Rng(0.0f, 0.0f, (f32) Width, (f32) Height)
+        );
+    }
+
+    // NOTE(nc): the mission is black over the imagery. with no imagery
+    //         : it is on the background of the theme, and it keeps the
+    //         : colour of the weak text.
+    if (Data->ImagesCount)
+        Data->MissionColour = Vec(0.0f, 0.0f, 0.0f, 1.0f);
 
     if (!IsReady)
         State->SettleEndUSecs = TimeNow() + FLAP_MAP_SETTLE_USECS;
@@ -4326,6 +4604,27 @@ FLAPMap(FLAPMapParams* Params, r2f32 Rect)
         State->MetresPerPX = Scale;
         State->SettleEndUSecs = TimeNow() + FLAP_MAP_SETTLE_USECS;
         AppRequestFrame();
+    }
+
+    // NOTE(nc): a right click is the settings of the view, as it is on
+    //         : the graph
+    if (UI_RIGHT_CLICKED(Sig)) {
+        AppCmd(
+            APP_COMMAND_KIND_PUSH_QUERY,
+            __Registers.UI = Box->Key,
+            __Registers.OffsetPX = Vec(
+                UIMouse().X - Box->Rect.X0,
+                UIMouse().Y - Box->Rect.Y1
+            ),
+            __Registers.Expression = ArenaPushStrFmt(
+                UIBuildMemPool(),
+                "query:config.$%llx",
+                Registers()->View
+            ),
+            __Registers.DoImplicitRoot = TRUE,
+            __Registers.DoSmall = TRUE,
+            __Registers.DoLister = TRUE
+        );
     }
 
     // NOTE(nc): a double click fits the camera again. the second press

@@ -246,6 +246,7 @@ FLAPAnalysisMap(
     FLAPViewTabCtx* Ctx,
     u32 NodeIndex,
     FLVRenderItem* Items,
+    FLVProgram const* Program,
     u32 MapEmit,
     r2f32 Rect
 ) {
@@ -254,12 +255,15 @@ FLAPAnalysisMap(
 
     Params.Acc = Ctx->Acc;
     Params.FLI = Ctx->FLI;
+    Params.Program = Program;
+    Params.Items = Items;
     Params.Map = &Items[MapEmit].Map;
     Params.Graph = &State->Graph;
     Params.State = &State->Maps[NodeIndex];
     Params.UnitHash = Ctx->Unit->Hash;
     Params.Flight = Ctx->Keys[Ctx->Flight];
     Params.Key = NodeIndex;
+    Params.Settings = Ctx->GraphSettings;
     Params.LineWidth = FLAPGraphMetricsFromFontSize(
         UIHeadFontSize()
     ).LineWidth;
@@ -527,9 +531,23 @@ FLAPAnalysisUI(FLAPViewTabCtx* Ctx, u32 NodeIndex, r2f32 Rect)
             FLAPGraph(&Params, Rect);
 
             if (IsMap)
-                FLAPAnalysisMap(Ctx, NodeIndex, Items, MapEmit, MapRect);
+                FLAPAnalysisMap(
+                    Ctx, 
+                    NodeIndex, 
+                    Items, 
+                    Program,
+                    MapEmit, 
+                    MapRect
+                );
         } else if (IsMap) {
-            FLAPAnalysisMap(Ctx, NodeIndex, Items, MapEmit, MapRect);
+            FLAPAnalysisMap(
+                Ctx, 
+                NodeIndex, 
+                Items, 
+                Program,
+                MapEmit, 
+                MapRect
+            );
         } else if (IsTable) {
             FLAPTableParams Params = {};
 

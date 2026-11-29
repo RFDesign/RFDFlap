@@ -126,6 +126,7 @@ SharedLinkerFlags=(
     "-Wl,-Bstatic -lpng16"
     "-Wl,-Bstatic -lbrotlidec"
     "-Wl,-Bstatic -lbrotlicommon"
+    "-Wl,-Bdynamic -lcurl"
     "-Wl,-Bstatic -lstdc++"
     "-Wl,-Bdynamic -ldl"
 )
@@ -147,7 +148,7 @@ GUILinkerFlags=(
 case "$BuildMode" in
     debug)
         echo -e "${YELLOW}____building_debug___________${RESET}"
-        ConfigCompilerFlags="-O0 -g -D_DEBUG -DNC_DEBUG=1"
+        ConfigCompilerFlags="-O0 -g -D_DEBUG -DNC_DEBUG=1 -DNC_LOG=1 -DNC_PROFILE=1"
         PostBuildCmd="./$OutputBin"
         ;;
     release)

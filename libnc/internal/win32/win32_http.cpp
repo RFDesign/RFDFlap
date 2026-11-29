@@ -763,8 +763,13 @@ HTTPAsyncTick(void)
                     if (!PushFailed)
                         Request->TotalResponseBytesSent += (NextOffset - Offset);
 
-                    if (NextOffset == Offset || PushFailed)
+                    if (
+                        (IsFinal && !PushFailed) || 
+                        NextOffset == Offset || 
+                        PushFailed
+                    ) {
                         break;
+                    }
                 }
 
                 ReleaseScratch(Scratch);

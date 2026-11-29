@@ -204,6 +204,24 @@ SystemGetFileID(Handle FileHandle)
     return Result;
 }
 
+
+b32 
+SystemReserveFileSize(Handle FileHandle, u64 Size)
+{
+    b32 Result = FALSE;
+    int FileDesc = (int) FileHandle.V[0];
+    int FAllocateResult = fallocate64(
+        FileDesc,
+        0,
+        0,
+        Size
+    );
+
+    Result = (FAllocateResult != -1);
+
+    return Result;
+}
+
 b32
 SystemDeleteFile(Str8 FilePath)
 {

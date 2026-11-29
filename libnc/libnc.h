@@ -107,6 +107,7 @@
     #include "linux/linux_time.cpp"
     #include "linux/linux_file.cpp"
     #include "linux/linux_net.cpp"
+    #include "linux/linux_http.cpp"
     #include "linux/linux_proc.cpp"
     #include "linux/linux_sync.cpp"
     #include "linux/linux_thread.cpp"
@@ -195,6 +196,8 @@
 #include "martins_hash/md5.h"
 
 #if defined(NC_DEBUG)
+    Handle LogFile = (Handle) EMPTY_HANDLE_VALUE;
+
     void
     AppRegisterLogEndpoints(void)
     {
@@ -211,11 +214,32 @@
 
             LogRegisterEndpoint(LogConsoleParams);
         }
+
+        PROFILE(LogFileSetupTimer) {
+            LogFile = SystemOpenFile(
+                SYS_ACCESS_APPEND | SYS_ACCESS_WRITE,
+                "nc_log.txt"_s8
+            );
+
+            LogEndpointParams LogFileParams = {
+                "FILE"_s8,
+                LOG_ENDPOINT_FUNC_NAME(File),
+                LOG_ENDPOINT_FLUSH_FUNC_NAME(File),
+                &LogFile,
+                sizeof(LogFile),
+                LOG_LEVEL_KIND_NORMAL
+            };
+
+            LogRegisterEndpoint(LogFileParams);
+        }
     }
 
     void
     AppUnregisterLogEndpoints(void)
-    {}
+    {
+        if (LogFile != EMPTY_HANDLE_VALUE)
+            SystemCloseFile(LogFile);
+    }
 #endif
 
 ASYNC_THREAD_FUNC_SIG(EntryPoint);
