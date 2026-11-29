@@ -3355,6 +3355,28 @@ FLAPMapBlocksFromPixels(u8* Blocks, u8 const* Pixels)
     }
 }
 
+// NOTE(nc): how far a tile is from the middle of the view, in tiles of
+//         : its own level, squared. a parent is nearer than its
+//         : children, so the coarse picture comes first. a tile of a
+//         : level that the view does not draw is far.
+INTERNAL f64
+FLAPMapFetchDistance(FLAPMapShared* Shared, FLAPMapTileKey const* Key)
+{
+    f64 Count = (f64) (1ULL << Key->Level);
+    f64 X = (f64) Key->X + 0.5 - Shared->FocusX * Count;
+    f64 Y = (f64) Key->Y + 0.5 - Shared->FocusY * Count;
+    f64 Result = X * X + Y * Y;
+
+    if (
+        Key->Level > Shared->FocusLevel ||
+        Key->Level + FLAP_MAP_TILE_PARENTS < Shared->FocusLevel
+    ) {
+        Result += FLAP_MAP_FETCH_FAR;
+    }
+
+    return Result;
+}
+
 // NOTE(nc): the texture of a tile is an object of the cache, as the
 //         : texture of a minimap is. a tile that is not on the disk is
 //         : asked for, and the object is tried again until the tile is
@@ -3392,69 +3414,133 @@ FLAPMapTileObjectCreate(
 
     ASSERT_ALWAYS(Name.Size <= FLAP_MAP_TILE_NAME_MAX);
 
+    b32 IsSleeping = FALSE;
+
     LOCK_SCOPE(Shared->Mtx) {
+        FLAPMapFetch* Fetch = NULL;
+        FLAPMapFetch* Free = NULL;
+        u64 Now = TimeNow();
+        u32 PendingCount = 0;
+        b32 IsOnDisk = TRUE;
+
         FLAPMapFetchDrain(Scratch.MemPool);
 
-        if (!SystemFileExists(TilePath) && !SystemFileExists(Path)) {
-            FLAPMapFetch* Fetch = NULL;
-            FLAPMapFetch* Free = NULL;
-            u64 Now = TimeNow();
+        // NOTE(nc): a fetch with no answer in time has failed, and a
+        //         : tile that no one asked for in time is not wanted.
+        //         : a slot with no fetch is taken first, and then one
+        //         : whose fetch failed.
+        for (u32 Index = 0; Index < FLAP_MAP_FETCH_SLOTS; ++Index) {
+            FLAPMapFetch* Slot = &Shared->Fetches[Index];
 
-            // NOTE(nc): a fetch with no answer in time has failed. a
-            //         : slot with no fetch is taken first, and then one
-            //         : whose fetch failed.
+            if (
+                Slot->Status == FLAP_MAP_FETCH_STATUS_PENDING &&
+                Now >= Slot->EndTimeUSecs
+            ) {
+                Slot->Status = FLAP_MAP_FETCH_STATUS_FAILED;
+            }
+
+            if (
+                Slot->Status == FLAP_MAP_FETCH_STATUS_WANTED &&
+                Now >= Slot->EndTimeUSecs
+            ) {
+                Slot->Status = FLAP_MAP_FETCH_STATUS_NULL;
+            }
+
+            if (Slot->Status == FLAP_MAP_FETCH_STATUS_PENDING)
+                ++PendingCount;
+
+            if (Slot->Status && Slot->ID == ID) {
+                Fetch = Slot;
+            } else if (
+                (
+                    Slot->Status == FLAP_MAP_FETCH_STATUS_NULL ||
+                    Slot->Status == FLAP_MAP_FETCH_STATUS_FAILED
+                ) &&
+                (!Free || (Free->Status && !Slot->Status))
+            ) {
+                Free = Slot;
+            }
+        }
+
+        // NOTE(nc): the disk is read only for a tile that has no
+        //         : fetch, so a tile that waits makes no call of the
+        //         : system
+        if (!Fetch) {
+            IsOnDisk = (
+                SystemFileExists(TilePath) ||
+                SystemFileExists(Path)
+            );
+
+            if (!IsOnDisk && Free) {
+                Free->ID = ID;
+                Free->Key = Head;
+                Free->NameSize = Name.Size;
+                Free->Status = FLAP_MAP_FETCH_STATUS_WANTED;
+                MemCpy(Free->Name, Name.Str, Name.Size);
+                Fetch = Free;
+            }
+        }
+
+        if (Fetch && Fetch->Status == FLAP_MAP_FETCH_STATUS_WANTED)
+            Fetch->EndTimeUSecs = Now + FLAP_MAP_FETCH_WANTED_USECS;
+
+        // NOTE(nc): the wanted tile that is nearest to the view is
+        //         : sent, while the fetches with no answer yet are
+        //         : fewer than the HTTP layer runs at one time. a tile
+        //         : of a view that the user left is not near, so it is
+        //         : not sent before the tiles of the view.
+        for ( ; PendingCount < FLAP_MAP_FETCH_ACTIVE_MAX; ++PendingCount) {
+            FLAPMapFetch* Best = NULL;
+            f64 BestDistance = 0.0;
+
             for (u32 Index = 0; Index < FLAP_MAP_FETCH_SLOTS; ++Index) {
                 FLAPMapFetch* Slot = &Shared->Fetches[Index];
 
-                if (
-                    Slot->Status == FLAP_MAP_FETCH_STATUS_PENDING &&
-                    Now >= Slot->EndTimeUSecs
-                ) {
-                    Slot->Status = FLAP_MAP_FETCH_STATUS_FAILED;
-                }
+                if (Slot->Status != FLAP_MAP_FETCH_STATUS_WANTED)
+                    continue;
 
-                if (Slot->Status && Slot->ID == ID) {
-                    Fetch = Slot;
-                    break;
-                }
+                f64 Distance = FLAPMapFetchDistance(Shared, &Slot->Key);
 
-                if (
-                    Slot->Status != FLAP_MAP_FETCH_STATUS_PENDING &&
-                    (!Free || (Free->Status && !Slot->Status))
-                ) {
-                    Free = Slot;
+                if (!Best || Distance < BestDistance) {
+                    Best = Slot;
+                    BestDistance = Distance;
                 }
             }
 
-            if (!Fetch && Free) {
-                HTTPRequestParams Request = {};
+            if (!Best)
+                break;
 
-                Request.ID = ID;
-                Request.Method = HTTP_METHOD_KIND_GET;
-                Request.URL = FLAPMapTileURL(Scratch.MemPool, &Head);
-                Request.UserAgent = "FLAP"_s8;
+            HTTPRequestParams Request = {};
 
-                if (HTTPPushRequest(Shared->Ring, &Request, 0)) {
-                    Free->ID = ID;
-                    Free->EndTimeUSecs = Now + FLAP_MAP_FETCH_TIMEOUT_USECS;
-                    Free->NameSize = Name.Size;
-                    Free->Status = FLAP_MAP_FETCH_STATUS_PENDING;
-                    MemCpy(Free->Name, Name.Str, Name.Size);
-                    Fetch = Free;
-                }
-            }
+            Request.ID = Best->ID;
+            Request.Method = HTTP_METHOD_KIND_GET;
+            Request.URL = FLAPMapTileURL(Scratch.MemPool, &Best->Key);
+            Request.UserAgent = "FLAP"_s8;
 
-            IsWaiting = (
-                !Fetch ||
+            if (!HTTPPushRequest(Shared->Ring, &Request, 0))
+                break;
+
+            Best->EndTimeUSecs = Now + FLAP_MAP_FETCH_TIMEOUT_USECS;
+            Best->Status = FLAP_MAP_FETCH_STATUS_PENDING;
+        }
+
+        IsWaiting = Fetch
+            ? (
+                Fetch->Status == FLAP_MAP_FETCH_STATUS_WANTED ||
                 Fetch->Status == FLAP_MAP_FETCH_STATUS_PENDING
-            );
+            )
+            : !IsOnDisk;
 
-            if (IsWaiting && Now >= Shared->NextWaitUSecs) {
-                SleepMSecs(1);
-                Shared->NextWaitUSecs = TimeNow() + THOUSAND(1);
-            }
+        if (IsWaiting && Now >= Shared->NextWaitUSecs) {
+            Shared->NextWaitUSecs = Now + THOUSAND(1);
+            IsSleeping = TRUE;
         }
     }
+
+    // NOTE(nc): the wait is out of the mutex, so the other lanes do not
+    //         : wait with it
+    if (IsSleeping)
+        SleepMSecs(1);
 
     // NOTE(nc): the cache does not ask again for an object that is
     //         : cancelled, so it is done here, with a generation that
@@ -3678,6 +3764,16 @@ FLAPMapTiles(FLAPMapParams* Params, FLAPMapDrawData* Data, r2f32 Local)
         ) {
             break;
         }
+    }
+
+    // NOTE(nc): the middle of the view and its level, for the order of
+    //         : the fetches. there is one writer, and a reader that is
+    //         : a frame late still picks a tile that is near, so there
+    //         : is no lock.
+    if (FLAP_MAP_SHARED) {
+        FLAP_MAP_SHARED->FocusX = 0.5 * (Left + Right);
+        FLAP_MAP_SHARED->FocusY = 0.5 * (Top + Bottom);
+        FLAP_MAP_SHARED->FocusLevel = Level;
     }
 
     f64 Count = (f64) (1ULL << Level);

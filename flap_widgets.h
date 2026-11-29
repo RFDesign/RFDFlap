@@ -41,7 +41,10 @@
 #define FLAP_MAP_TILES_MAX             256
 #define FLAP_MAP_TILE_PARENTS          3
 #define FLAP_MAP_SETTLE_USECS          SECONDS(4)
-#define FLAP_MAP_FETCH_SLOTS           128
+#define FLAP_MAP_FETCH_SLOTS           512
+#define FLAP_MAP_FETCH_ACTIVE_MAX      16
+#define FLAP_MAP_FETCH_WANTED_USECS    SECONDS(2)
+#define FLAP_MAP_FETCH_FAR             1.0e12
 #define FLAP_MAP_FETCH_RING_SIZE       MB(4)
 #define FLAP_MAP_FETCH_TIMEOUT_USECS   SECONDS(30)
 #define FLAP_MAP_TILE_NAME_MAX         64
@@ -54,6 +57,7 @@
 typedef u32 FLAPMapFetchStatus;
 enum : u32 {
     FLAP_MAP_FETCH_STATUS_NULL,
+    FLAP_MAP_FETCH_STATUS_WANTED,
     FLAP_MAP_FETCH_STATUS_PENDING,
     FLAP_MAP_FETCH_STATUS_FAILED
 };
@@ -305,6 +309,7 @@ struct FLAPMapFetch {
     u64                ID;
     u64                EndTimeUSecs;
     u64                NameSize;
+    FLAPMapTileKey     Key;
     FLAPMapFetchStatus Status;
     u32                __Padding;
     u8                 Name[FLAP_MAP_TILE_NAME_MAX];
@@ -316,6 +321,10 @@ struct FLAPMapShared {
     SafeByteRing* Ring;
     Str8          CachePath;
     u64           NextWaitUSecs;
+    f64           FocusX;
+    f64           FocusY;
+    u32           FocusLevel;
+    u32           __Padding;
     FLAPMapFetch  Fetches[FLAP_MAP_FETCH_SLOTS];
 };
 
