@@ -25,29 +25,34 @@ enum : u32 {
 };
 
 // @types______________________________________________________________________
+struct FLAPScopeState {
+    FLAPScopeState*   Next;
+    ConfigID          ID;
+    FLAPGraphColumns* GraphColumns;
+    UIScrollPoint     Scroll;
+    v2i64             Cursor;
+    v2i64             Mark;
+    u32               GraphColumnsCount;
+    u32               __Padding;
+};
+
 struct FLAPViewTabState {
     u64               UnitHash;
+    FLIKey            Flight;
     FLAPGraphState    Graph;
     v2i64             ErrorCursor;
     v2i64             ErrorMark;
-    FLAPGraphColumns* GraphColumns[FLV_LAYOUT_MAX];
-    u32               GraphColumnsCount[FLV_LAYOUT_MAX];
-    UIScrollPoint     Scroll[FLV_LAYOUT_MAX];
-    v2i64             Cursor[FLV_LAYOUT_MAX];
-    v2i64             Mark[FLV_LAYOUT_MAX];
-    f32*              Percents[FLV_LAYOUT_MAX];
-    u32               PercentsCount[FLV_LAYOUT_MAX];
+    FLAPScopeState*   HeadScopeState;
     u32               HotTable;
     b32               HasHotTable;
     FLAPExportKind    TableExportKind;
     b32               IsTableExportWaiting;
-    FLAPGraphHold     GraphHolds[FLV_LAYOUT_MAX];
     FLAPGraphClock    GraphClock;
-    FLAPMapState      Maps[FLV_LAYOUT_MAX];
+    u64               MapSettleEndUSecs;
     b32               IsFitRequested;
     u32               PrevGraphSettings;
     b32               HasPrevGraphSettings;
-    u32               __Padding;
+    b32               HasFlight;
 };
 
 struct FLAPViewTabCtx {
@@ -88,10 +93,10 @@ struct FLAPLayoutRecord {
 };
 
 struct FLAPLayoutTask {
-    r2f32 Rect;
-    Str8  Key;
-    f32   PercentOfParent;
-    f32   ChildrenSize;
+    r2f32       Rect;
+    ConfigNode* Config;
+    f32         PercentOfParent;
+    f32         ChildrenSize;
 };
 
 struct FLAPExplorerViewState {

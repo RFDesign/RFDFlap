@@ -2290,7 +2290,7 @@ FLAPGraph(FLAPGraphParams* Params, r2f32 Rect)
         Params->Settings & (1 << FLAP_GRAPH_SETTING_KIND_TIME_FROM_CURSOR)
     );
 
-// NOTE(nc): the flags have one toggle, and they are on the graph
+    // NOTE(nc): the flags have one toggle, and they are on the graph
     //         : only. the modes have a toggle for the graph and one for
     //         : the minimap. what is off is not looked up.
     b32 HasFlags = !!(
@@ -2560,51 +2560,22 @@ FLAPGraph(FLAPGraphParams* Params, r2f32 Rect)
         Data->HasRange[1]
     };
 
-    // NOTE(nc): the value axis is view state, as the time range is. it is
-    //         : taken from the data in view one time for each fit, and when
-    //         : the graph has none for its unit and its flight. after that
-    //         : only the user moves it.
+    // NOTE(nc): the value axis is in the config of the graph, as the time
+    //         : range is in the config of the view. an axis with no range
+    //         : there takes it from the data in view, one time. after
+    //         : that only the user moves it.
     FLAPGraphHold* Hold = Params->Hold;
     b32 IsLockY = !!(
         Params->Settings & (1 << FLAP_GRAPH_SETTING_KIND_LOCK_Y)
     );
 
-    if (Hold) {
-        b32 IsAtFit = (
-            State->IsFitted &&
-            State->TimeRangeUSecs.Min == State->FitRangeUSecs.Min &&
-            State->TimeRangeUSecs.Max == State->FitRangeUSecs.Max
-        );
-        b32 IsFitWaiting = (Hold->FitGeneration != State->FitGeneration);
-        b32 IsStale = (
-            !Hold->IsHeld ||
-            Hold->UnitHash != Params->UnitHash ||
-            Hold->Flight.U64[0] != Params->Flight.U64[0] ||
-            Hold->Flight.U64[1] != Params->Flight.U64[1]
-        );
-
-        if (IsReady && Step && (IsStale || (IsFitWaiting && IsAtFit))) {
-            Hold->UnitHash = Params->UnitHash;
-            Hold->Flight = Params->Flight;
-            Hold->FitGeneration = State->FitGeneration;
-
-            for (u32 Axis = 0; Axis < 2; ++Axis) {
-                Hold->ValueRanges[Axis] = Data->ValueRanges[Axis];
-                Hold->HasRange[Axis] = Data->HasRange[Axis];
-            }
-
-            Hold->IsHeld = TRUE;
-            IsStale = FALSE;
-        }
-
-        if (!IsStale && !(IsFitWaiting && IsAtFit)) {
-            for (u32 Axis = 0; Axis < 2; ++Axis) {
-                if (!Hold->HasRange[Axis])
-                    continue;
-
-                Data->ValueRanges[Axis] = Hold->ValueRanges[Axis];
-                Data->HasRange[Axis] = TRUE;
-            }
+    for (u32 Axis = 0; Hold && Axis < 2; ++Axis) {
+        if (Hold->HasRange[Axis]) {
+            Data->ValueRanges[Axis] = Hold->ValueRanges[Axis];
+            Data->HasRange[Axis] = TRUE;
+        } else if (IsReady && Step && Data->HasRange[Axis]) {
+            Hold->ValueRanges[Axis] = Data->ValueRanges[Axis];
+            Hold->HasRange[Axis] = TRUE;
         }
     }
 
@@ -4340,15 +4311,6 @@ FLAPMap(FLAPMapParams* Params, r2f32 Rect)
 
     // NOTE(nc): the stats of the two columns are the box of the flight,
     //         : so the fit reads no sample
-    if (
-        State->UnitHash != Params->UnitHash ||
-        State->Flight != Params->Flight
-    ) {
-        State->UnitHash = Params->UnitHash;
-        State->Flight = Params->Flight;
-        State->IsFitted = FALSE;
-    }
-
     // NOTE(nc): the fit is the track only. the mission is not in it, so
     //         : a waypoint that is far from the flight does not make the
     //         : flight small.
@@ -4508,7 +4470,7 @@ FLAPMap(FLAPMapParams* Params, r2f32 Rect)
         f32 const* Norths = (f32 const*) North.Data;
         f32 const* Easts = (f32 const*) East.Data;
         u64 Count = MIN(Time.Count, MIN(North.Count, East.Count));
-        r1u64 View = Rng((u64) 0, U64_MAX);
+        r1u64 View = Params->TimeRangeUSecs;
         r1u64* Samples = ArenaPushArrayZero(
             Scratch.MemPool,
             r1u64,
@@ -4524,11 +4486,6 @@ FLAPMap(FLAPMapParams* Params, r2f32 Rect)
                 : 2.0
         );
         u64 Capacity = 0;
-
-        // NOTE(nc): a tab with no graph has no fit, and its map has all
-        //         : the time of its ranges
-        if (Params->Graph && Params->Graph->IsFitted)
-            View = Params->Graph->TimeRangeUSecs;
 
         for (u64 Index = 0; Index < Map->Count; ++Index) {
             u64 Min = MAX(Map->Ranges[Index].Min, View.Min);

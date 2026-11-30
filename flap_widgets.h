@@ -16,6 +16,12 @@
 #include "flap_graph.h"
 
 // @defines____________________________________________________________________
+#define FLAP_GPS_EPOCH_UNIX_SECS       315964800ULL
+#define FLAP_GPS_WEEK_SECS                604800ULL
+#define FLAP_GPS_LEAP_SECS                    18ULL
+
+#define FLAP_DAY_SECS                  86400ULL
+
 #define FLAP_GRAPH_SPAN_MAX_USECS      (1ULL << 40)
 #define FLAP_GRAPH_MINIMAP_WIDTH       512
 #define FLAP_GRAPH_MINIMAP_HEIGHT      32
@@ -24,12 +30,9 @@
 #define FLAP_GRAPH_FLAG_ALPHA          0.5f
 #define FLAP_GRAPH_MINIMAP_LANE        3
 #define FLAP_GRAPH_MODE_COLOURS        8
-#define FLAP_GPS_EPOCH_UNIX_SECS       315964800ULL
-#define FLAP_GPS_WEEK_SECS             604800ULL
-#define FLAP_GPS_LEAP_SECS             18ULL
-#define FLAP_DAY_SECS                  86400ULL
 #define FLAP_GRAPH_VALUE_ZOOM_MIN      1.0e-5f
 #define FLAP_GRAPH_PLOT_PAD_PX         65536.0f
+
 #define FLAP_MAP_FIT_MARGIN            1.1
 #define FLAP_MAP_METRES_PER_PX_MIN     1.0e-3
 #define FLAP_MAP_METRES_PER_PX_MAX     1.0e5
@@ -153,12 +156,8 @@ struct FLAPGraphSettingInfo {
 };
 
 struct FLAPGraphHold {
-    u64    UnitHash;
-    FLIKey Flight;
     r1f32  ValueRanges[2];
     b32    HasRange[2];
-    b32    IsHeld;
-    u32    FitGeneration;
 };
 
 struct FLAPGraphClock {
@@ -217,9 +216,7 @@ struct FLAPGraphState {
     FLAPGraphCaptureKind CaptureKind;
     b32                  IsCaptureRequested;
     b32                  IsMenuOpened;
-    u32                  FitGeneration;
     b32                  IsTabCapture;
-    u32                  __Padding;
 };
 
 struct FLAPGraphParams {
@@ -335,14 +332,12 @@ struct FLAPMapImage {
 };
 
 struct FLAPMapState {
-    u64    UnitHash;
-    FLIKey Flight;
-    f64    CentreNorth;
-    f64    CentreEast;
-    f64    MetresPerPX;
-    u64    SettleEndUSecs;
-    b32    IsFitted;
-    u32    __Padding;
+    f64 CentreNorth;
+    f64 CentreEast;
+    f64 MetresPerPX;
+    u64 SettleEndUSecs;
+    b32 IsFitted;
+    u32 __Padding;
 };
 
 struct FLAPMapDrag {
@@ -361,7 +356,7 @@ struct FLAPMapParams {
     FLVProgram const*     Program;
     FLVRenderItem*        Items;
     FLVRenderMap const*   Map;
-    FLAPGraphState const* Graph;
+    r1u64                 TimeRangeUSecs;
     FLAPMapState*         State;
     u64                   UnitHash;
     FLIKey                Flight;

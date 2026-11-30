@@ -128,6 +128,7 @@
     }
 #endif
 
+// Push `Node` on to `List` and bump counts in `List`
 INTERNAL Str8Node*
 StrListPushNode(Str8List* List, Str8Node* Node)
 {
@@ -138,6 +139,7 @@ StrListPushNode(Str8List* List, Str8Node* Node)
     return Node;
 }
 
+// Push `Node` on to `List`, bump counts in `List` and assign `String` to `Node`
 INTERNAL Str8Node*
 StrListPushNodeSetStr(Str8List* List, Str8Node* Node, Str8 String)
 {
@@ -149,6 +151,7 @@ StrListPushNodeSetStr(Str8List* List, Str8Node* Node, Str8 String)
     return Node;
 }
 
+// Prepend `Node` to `List` and bump counts in `List`
 INTERNAL Str8Node*
 StrListPushNodeFront(Str8List* List, Str8Node* Node)
 {
@@ -159,6 +162,7 @@ StrListPushNodeFront(Str8List* List, Str8Node* Node)
     return Node;
 }
 
+// Prepend `Node` to `List`, bump counts in `List` and assign `String` to `Node`
 INTERNAL Str8Node*
 StrListPushNodeFrontSetStr(Str8List* List, Str8Node* Node, Str8 String)
 {
