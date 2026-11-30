@@ -234,8 +234,6 @@ void* FLAPExportPNGRealloc(void* Ptr, u64 OldSize, u64 NewSize);
 #endif
 
 #if defined(NC_DEBUG)
-    Handle LogFile = (Handle) EMPTY_HANDLE_VALUE;
-
     void
     AppRegisterLogEndpoints(void)
     {
@@ -252,32 +250,11 @@ void* FLAPExportPNGRealloc(void* Ptr, u64 OldSize, u64 NewSize);
 
             LogRegisterEndpoint(LogConsoleParams);
         }
-
-        PROFILE(LogFileSetupTimer) {
-            LogFile = SystemOpenFile(
-                SYS_ACCESS_APPEND | SYS_ACCESS_WRITE,
-                "nc_log.txt"_s8
-            );
-
-            LogEndpointParams LogFileParams = {
-                "FILE"_s8,
-                LOG_ENDPOINT_FUNC_NAME(File),
-                LOG_ENDPOINT_FLUSH_FUNC_NAME(File),
-                &LogFile,
-                sizeof(LogFile),
-                LOG_LEVEL_KIND_NORMAL
-            };
-
-            LogRegisterEndpoint(LogFileParams);
-        }
     }
 
     void
     AppUnregisterLogEndpoints(void)
-    {
-        if (LogFile != EMPTY_HANDLE_VALUE)
-            SystemCloseFile(LogFile);
-    }
+    {}
 #endif
 
 ASYNC_THREAD_FUNC_SIG(EntryPoint);

@@ -58,6 +58,7 @@ struct FLAPViewTabState {
 struct FLAPViewTabCtx {
     Access*           Acc;
     ConfigNode*       View;
+    ConfigNode*       RootConfig;
     FLVUnit const*    Unit;
     FLIKey const*     Keys;
     u64               KeysCount;
@@ -65,7 +66,7 @@ struct FLAPViewTabCtx {
     u32               Flight;
     u32               GraphSettings;
     FLAPGraphTimeKind GraphTimeKind;
-    u32               __Padding;
+    u32               Root;
     FLIParsed*        FLI;
     FLAPViewTabState* State;
 };
