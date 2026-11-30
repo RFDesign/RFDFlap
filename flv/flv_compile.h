@@ -57,10 +57,35 @@ struct FLVClosureTable {
     u32             SlotsCount;
 };
 
+struct FLVShape {
+    FLVShape* Next;
+    FLIKey    Flight;
+    u64       Hash;
+};
+
+struct FLVShapeSet {
+    FLVShapeSet* Next;
+    u64          Key;
+    FLIKey*      Flights;
+    u32          Count;
+    u32          __Padding;
+};
+
+struct FLVShapeTable {
+    Arena*       MemPool;
+    Handle       Mtx;
+    FLVShape**   Slots;
+    FLVShapeSet* HeadSet;
+    u32          SlotsCount;
+    u32          __Padding;
+};
+
 // @runtime____________________________________________________________________
 extern FLVClosureTable FLV_CLOSURES;
+extern FLVShapeTable FLV_SHAPES;
 
 // @functions__________________________________________________________________
+void FLVShapeTableInit(void);
 Str8 FLVFlightSetKey(Arena* MemPool, FLIKey const* Keys, u64 Count);
 FLVUnit* FLVUnitFromPath(Access* Acc, Str8 Path, FLIKey const* Keys, u64 KeysCount, Str8 const* SearchPaths, u64 SearchPathsCount, u64 EndTimeUSecs);
 FLVRenderItem* FLVResultFromUnit(Access* Acc, FLVUnit const* Unit, FLIKey const* Keys, u64 KeysCount, FLIKey Flight, u32 Program, u64 EndTimeUSecs);
