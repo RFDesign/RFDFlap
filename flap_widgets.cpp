@@ -2227,14 +2227,18 @@ FLAPGraph(FLAPGraphParams* Params, r2f32 Rect)
 
     f32 RowHeight = UIHeadPXHeight();
     b32 IsReady = TRUE;
+
     // NOTE(nc): a capture of the tab is a capture for all its graphs, so
-    //         : none of them has a box or a ring in the image.
+    //         : none of them has a box or a ring in the image. a capture
+    //         : of one graph is for the view that it names, or with no
+    //         : name, for the first graph that is built.
     b32 IsCapture = (
         State->CaptureKind &&
         !State->IsCaptureRequested &&
         (
             State->IsTabCapture ||
-            (State->HasHotKey && State->HotKey == Params->Key)
+            !State->CaptureView ||
+            State->CaptureView == Params->View
         )
     );
     b32 HasCursor = State->HasCursor;
@@ -2605,14 +2609,11 @@ FLAPGraph(FLAPGraphParams* Params, r2f32 Rect)
     if (UI_PRESSED(Sig))
         AppCmd(APP_COMMAND_KIND_FOCUS_PANEL);
 
-    if (!State->HasHotKey || UI_HOVERING(Sig)) {
-        State->HotKey = Params->Key;
-        State->HasHotKey = TRUE;
-    }
-
     // NOTE(nc): the view asks for the capture of a tab, with its own rect
     if (IsCapture && !State->IsTabCapture) {
         State->CaptureRect = Box->Rect;
+        State->CaptureView = Params->View;
+        State->CaptureKey = Params->Key;
         State->IsCaptureRequested = TRUE;
         AppRequestFrame();
     }
@@ -2943,10 +2944,9 @@ FLAPGraph(FLAPGraphParams* Params, r2f32 Rect)
     //         : the small palette, at the mouse. the query hangs below its
     //         : anchor box, so the Y of the offset is from the bottom.
     if (UI_RIGHT_CLICKED(Sig)) {
-        State->HotKey = Params->Key;
-        State->HasHotKey = TRUE;
         AppCmd(
             APP_COMMAND_KIND_PUSH_QUERY,
+            __Registers.View = Params->View,
             __Registers.UI = Box->Key,
             __Registers.OffsetPX = Vec(
                 UIMouse().X - Box->Rect.X0,
@@ -2955,7 +2955,7 @@ FLAPGraph(FLAPGraphParams* Params, r2f32 Rect)
             __Registers.Expression = ArenaPushStrFmt(
                 UIBuildMemPool(),
                 "query:config.$%llx",
-                Registers()->View
+                Params->SettingsView
             ),
             __Registers.DoImplicitRoot = TRUE,
             __Registers.DoSmall = TRUE,
@@ -4716,6 +4716,7 @@ FLAPMap(FLAPMapParams* Params, r2f32 Rect)
     if (UI_RIGHT_CLICKED(Sig)) {
         AppCmd(
             APP_COMMAND_KIND_PUSH_QUERY,
+            __Registers.View = Params->SettingsView,
             __Registers.UI = Box->Key,
             __Registers.OffsetPX = Vec(
                 UIMouse().X - Box->Rect.X0,
@@ -4724,7 +4725,7 @@ FLAPMap(FLAPMapParams* Params, r2f32 Rect)
             __Registers.Expression = ArenaPushStrFmt(
                 UIBuildMemPool(),
                 "query:config.$%llx",
-                Registers()->View
+                Params->SettingsView
             ),
             __Registers.DoImplicitRoot = TRUE,
             __Registers.DoSmall = TRUE,

@@ -7182,6 +7182,29 @@ EvalPushParseFromStr(
                             Atom->String = StringValueRaw;
                             ++It;
                             GotNewAtom = TRUE;
+
+                            // NOTE(nc): a string with a qualifier that is
+                            //         : not a file is an index into the
+                            //         : name of the qualifier, so
+                            //         : flight:"a.bin" is flight["a.bin"].
+                            if (ResolutionQualifier.Size) {
+                                EvalExpr* IndexExpr = Atom;
+                                EvalExpr* SetExpr = EvalPushExpr(
+                                    MemPool,
+                                    EVAL_EXPR_KIND_LEAF_IDENT,
+                                    Token.Range
+                                );
+
+                                SetExpr->String = ResolutionQualifier;
+                                Atom = EvalPushExpr(
+                                    MemPool,
+                                    EVAL_EXPR_KIND_ARRAY_INDEX,
+                                    Token.Range
+                                );
+                                EvalExprPushChild(Atom, SetExpr);
+                                EvalExprPushChild(Atom, IndexExpr);
+                                ResolutionQualifier = {};
+                            }
                         }
                     }
 

@@ -12,6 +12,8 @@
 #include "flap_views.h"
 #include "flap_widgets.h"
 
+global FLAPViewTabCtx* FLAP_VIEW_TAB_CTX = NULL;
+
 global readonly Str8 FLAP_GRAPH_HOLD_NAME_TABLE[2][2] = {
     {
         Str8Lit("y_min"),
@@ -60,6 +62,9 @@ FLAPFlightCheckStore(ConfigNode* File, b32 IsChecked)
     );
 }
 
+// NOTE(nc): the flights of the session: the config of each one, and its
+//         : key, in the order of the list. which one a tab shows is not
+//         : here: it is the flight register.
 internal FLAPFlightSet
 FLAPFlightSetFromConfig(Arena* MemPool)
 {
@@ -68,90 +73,62 @@ FLAPFlightSetFromConfig(Arena* MemPool)
         Scratch.MemPool,
         "file"_s8
     );
-    ConfigNodePtrArray Files = ConfigNodePtrArrayFromList(
-        Scratch.MemPool,
-        &FileList
-    );
-    ConfigNode* Transient = ConfigNodeChildFromStr(
-        ConfigNodeRoot(),
-        "transient"_s8
-    );
-    Str8 SelectedPath = ConfigNodeChildFromStr(
-        Transient,
-        "flight"_s8
-    )->Head->String;
     FLAPFlightSet Result = {};
-    u32 CursorFlight = U32_MAX;
 
-    Result.Selected = U32_MAX;
-    Result.Keys.Count = Files.Count;
+    Result.Files = ConfigNodePtrArrayFromList(MemPool, &FileList);
+    Result.Keys.Count = Result.Files.Count;
     Result.Keys.V = ArenaPushArrayZero(MemPool, FLIKey, Result.Keys.Count);
 
-    for (u64 Index = 0; Index < Files.Count; ++Index) {
-        Str8 Path = Files.V[Index]->Head->String;
-
-        Result.Keys.V[Index] = FLIKeyFromPathTimeStamp(Path, 0);
-
-        if (!FLAPFlightIsChecked(Files.V[Index]))
-            continue;
-
-        if (Result.Selected == U32_MAX)
-            Result.Selected = (u32) Index;
-
-        if (SelectedPath.Size && PathMatchNormalised(Path, SelectedPath))
-            CursorFlight = (u32) Index;
+    for (u64 Index = 0; Index < Result.Files.Count; ++Index) {
+        Result.Keys.V[Index] = FLIKeyFromPathTimeStamp(
+            Result.Files.V[Index]->Head->String,
+            0
+        );
     }
 
-    if (CursorFlight != U32_MAX)
-        Result.Selected = CursorFlight;
- 
     ReleaseScratch(Scratch);
- 
+
     return Result;
 }
 
-// NOTE(nc): what a scope has that is not in its config: the scroll and
-//         : the selection of its table, and the columns of its graph.
-//         : it is in the memory of the view, found by the config of the
-//         : scope, and made the first time that it is asked for.
-INTERNAL FLAPScopeState*
-FLAPScopeStateFromConfig(FLAPViewTabState* State, ConfigNode* Config)
+// NOTE(nc): the active flight, as its place in the list of the flights:
+//         : the transient flight if it is checked, or else the first
+//         : checked flight. it is the default of the flight register,
+//         : and this is the only place that has the rule.
+u32
+AppActiveFlightIndex(void)
 {
-    FLAPScopeState* Result = NULL;
+    TempArena Scratch = GetScratch(NULL, 0);
+    ConfigNodePtrList FileList = ConfigNodeTopLevelListFromStr(
+        Scratch.MemPool,
+        "file"_s8
+    );
+    Str8 ActivePath = ConfigNodeChildFromStr(
+        ConfigNodeChildFromStr(ConfigNodeRoot(), "transient"_s8),
+        "flight"_s8
+    )->Head->String;
+    u32 Result = U32_MAX;
+    u32 Index = 0;
 
-    for (
-        FLAPScopeState* Scope = State->HeadScopeState;
-        Scope;
-        Scope = Scope->Next
-    ) {
-        if (Scope->ID == Config->ID) {
-            Result = Scope;
+    for (ConfigNodePtrNode* N = FileList.Head; N; N = N->Next, ++Index) {
+        if (!FLAPFlightIsChecked(N->V))
+            continue;
+
+        if (Result == U32_MAX)
+            Result = Index;
+
+        if (
+            ActivePath.Size &&
+            PathMatchNormalised(N->V->Head->String, ActivePath)
+        ) {
+            Result = Index;
             break;
         }
     }
 
-    if (!Result) {
-        Result = ArenaPushArrayZero(AppViewMemPool(), FLAPScopeState, 1);
-        Result->ID = Config->ID;
-        SLL_STACK_PUSH(State->HeadScopeState, Result);
-    }
+    ReleaseScratch(Scratch);
 
     return Result;
-}
-
-INTERNAL FLAPGraphColumns*
-FLAPGraphColumnsArray(FLAPScopeState* Scope, u32 Count)
-{
-    if (Scope->GraphColumnsCount != Count) {
-        Scope->GraphColumns = ArenaPushArrayZero(
-            AppViewMemPool(),
-            FLAPGraphColumns,
-            Count
-        );
-        Scope->GraphColumnsCount = Count;
-    }
-
-    return Scope->GraphColumns;
 }
 
 // NOTE(nc): the widths of the columns of a table are in its config, one
@@ -391,90 +368,6 @@ FLAPGraphHoldStore(
     }
 }
 
-INTERNAL void
-FLAPAnalysisMap(
-    FLAPViewTabCtx* Ctx,
-    u32 NodeIndex,
-    ConfigNode* Scope,
-    FLVRenderItem* Items,
-    FLVProgram const* Program,
-    u32 MapEmit,
-    r2f32 Rect
-) {
-    FLAPViewTabState* State = Ctx->State;
-    ConfigNode* Config = ConfigNodeChildFromStrOrAlloc(
-        APP_STATE->Config,
-        Scope,
-        "flv_map"_s8
-    );
-    Str8 North = ConfigNodeChildFromStr(
-        Config,
-        "centre_north"_s8
-    )->Head->String;
-    Str8 East = ConfigNodeChildFromStr(
-        Config,
-        "centre_east"_s8
-    )->Head->String;
-    Str8 Scale = ConfigNodeChildFromStr(
-        Config,
-        "metres_per_px"_s8
-    )->Head->String;
-    FLAPMapState Map = {};
-    FLAPMapParams Params = {};
-
-    // NOTE(nc): the camera is in the config of the map. it is read here
-    //         : and stored after the map is built. a map with no camera
-    //         : there is fitted.
-    if (North.Size && East.Size && Scale.Size) {
-        Map.CentreNorth = F64FromStr(North);
-        Map.CentreEast = F64FromStr(East);
-        Map.MetresPerPX = F64FromStr(Scale);
-        Map.IsFitted = (Map.MetresPerPX > 0.0);
-    }
-
-    Map.SettleEndUSecs = State->MapSettleEndUSecs;
-
-    FLAPMapState Stored = Map;
-
-    Params.Acc = Ctx->Acc;
-    Params.FLI = Ctx->FLI;
-    Params.Program = Program;
-    Params.Items = Items;
-    Params.Map = &Items[MapEmit].Map;
-
-    // NOTE(nc): a tab with no graph has no fit, and its map has all the
-    //         : time of its ranges
-    Params.TimeRangeUSecs = State->Graph.IsFitted
-        ? State->Graph.TimeRangeUSecs
-        : Rng((u64) 0, U64_MAX);
-    Params.State = &Map;
-    Params.UnitHash = Ctx->Unit->Hash;
-    Params.Flight = Ctx->Keys[Ctx->Flight];
-    Params.Key = NodeIndex;
-    Params.Settings = Ctx->GraphSettings;
-    Params.LineWidth = FLAPGraphMetricsFromFontSize(
-        UIHeadFontSize()
-    ).LineWidth;
-    FLAPMap(&Params, Rect);
-    State->MapSettleEndUSecs = Map.SettleEndUSecs;
-
-    // NOTE(nc): a double click takes the camera away, so the next build
-    //         : fits it
-    if (!Map.IsFitted) {
-        if (Stored.IsFitted)
-            ConfigNodeReleaseAllChildren(APP_STATE->Config, Config);
-    } else if (
-        !Stored.IsFitted ||
-        Map.CentreNorth != Stored.CentreNorth ||
-        Map.CentreEast != Stored.CentreEast ||
-        Map.MetresPerPX != Stored.MetresPerPX
-    ) {
-        FLAPConfigValueStore(Config, "centre_north"_s8, Map.CentreNorth);
-        FLAPConfigValueStore(Config, "centre_east"_s8, Map.CentreEast);
-        FLAPConfigValueStore(Config, "metres_per_px"_s8, Map.MetresPerPX);
-    }
-}
-
 // NOTE(nc): what a scope is found by: its name, or for a scope with no
 //         : name, its place in its parent. a name stays when a scope is
 //         : added next to it, and a place does not.
@@ -572,6 +465,309 @@ FLAPScopeOpenTab(FLAPViewTabCtx* Ctx, u32 NodeIndex)
     ReleaseScratch(Scratch);
 }
 
+APP_VIEW_UI_FUNC_DEF(FLVGraph)
+{
+    UNUSED(Eval);
+
+    FLAPViewTabCtx* Ctx = FLAP_VIEW_TAB_CTX;
+
+    if (!Ctx)
+        return;
+
+    FLAPGraphViewState* State = GetAppViewState(FLAPGraphViewState);
+    ConfigNode* Config = ConfigNodeFromID(Registers()->View);
+    FLVLayoutNode const* Node = &Ctx->Unit->Lowered.Layout[Ctx->Node];
+    FLVProgram const* Program = &Ctx->Unit->Lowered.Program[
+        Node->AnalysisIndex
+    ];
+    FLAPGraphParams Params = {};
+    FLAPGraphHold Hold = FLAPGraphHoldFromConfig(Config);
+    FLAPGraphHold Stored = Hold;
+
+    if (State->ColumnsCount != Program->EmitCount) {
+        State->Columns = ArenaPushArrayZero(
+            AppViewMemPool(),
+            FLAPGraphColumns,
+            Program->EmitCount
+        );
+        State->ColumnsCount = Program->EmitCount;
+    }
+
+    Params.Acc = Ctx->Acc;
+    Params.FLI = Ctx->FLI;
+    Params.Program = Program;
+    Params.Items = Ctx->Items;
+    Params.State = &Ctx->State->Graph;
+    Params.Columns = State->Columns;
+    Params.Hold = &Hold;
+    Params.Clock = &Ctx->State->GraphClock;
+    Params.TimeKind = Ctx->GraphTimeKind;
+    Params.MinimapSource = Ctx->MinimapSource;
+    Params.AnalysisIndex = Node->AnalysisIndex;
+    Params.MemPool = AppViewMemPool();
+    Params.UnitHash = Ctx->Unit->Hash;
+    Params.Flight = Ctx->Keys[Ctx->Flight];
+    Params.View = Config->ID;
+    Params.SettingsView = Ctx->View->ID;
+    Params.Key = Ctx->Node;
+    Params.Settings = Ctx->GraphSettings;
+    Params.Metrics = FLAPGraphMetricsFromFontSize(UIHeadFontSize());
+    FLAPGraph(&Params, Rect);
+    FLAPGraphHoldStore(Config, &Stored, &Hold);
+}
+
+APP_VIEW_UI_FUNC_DEF(FLVMap)
+{
+    UNUSED(Eval);
+
+    FLAPViewTabCtx* Ctx = FLAP_VIEW_TAB_CTX;
+
+    if (!Ctx)
+        return;
+
+    FLAPMapViewState* State = GetAppViewState(FLAPMapViewState);
+    ConfigNode* Config = ConfigNodeFromID(Registers()->View);
+    FLVLayoutNode const* Node = &Ctx->Unit->Lowered.Layout[Ctx->Node];
+    Str8 North = ConfigNodeChildFromStr(
+        Config,
+        "centre_north"_s8
+    )->Head->String;
+    Str8 East = ConfigNodeChildFromStr(
+        Config,
+        "centre_east"_s8
+    )->Head->String;
+    Str8 Scale = ConfigNodeChildFromStr(
+        Config,
+        "metres_per_px"_s8
+    )->Head->String;
+    FLAPMapState Map = {};
+    FLAPMapParams Params = {};
+
+    // NOTE(nc): the camera is in the config of the map. it is read here
+    //         : and stored after the map is built. a map with no camera
+    //         : there is fitted.
+    if (North.Size && East.Size && Scale.Size) {
+        Map.CentreNorth = F64FromStr(North);
+        Map.CentreEast = F64FromStr(East);
+        Map.MetresPerPX = F64FromStr(Scale);
+        Map.IsFitted = (Map.MetresPerPX > 0.0);
+    }
+
+    Map.SettleEndUSecs = State->SettleEndUSecs;
+
+    FLAPMapState Stored = Map;
+
+    Params.Acc = Ctx->Acc;
+    Params.FLI = Ctx->FLI;
+    Params.Program = &Ctx->Unit->Lowered.Program[Node->AnalysisIndex];
+    Params.Items = Ctx->Items;
+    Params.Map = &Ctx->Items[Ctx->Emit].Map;
+
+    // NOTE(nc): a tab with no graph has no fit, and its map has all the
+    //         : time of its ranges
+    Params.TimeRangeUSecs = Ctx->State->Graph.IsFitted
+        ? Ctx->State->Graph.TimeRangeUSecs
+        : Rng((u64) 0, U64_MAX);
+    Params.State = &Map;
+    Params.UnitHash = Ctx->Unit->Hash;
+    Params.Flight = Ctx->Keys[Ctx->Flight];
+    Params.SettingsView = Ctx->View->ID;
+    Params.Key = Ctx->Node;
+    Params.Settings = Ctx->GraphSettings;
+    Params.LineWidth = FLAPGraphMetricsFromFontSize(
+        UIHeadFontSize()
+    ).LineWidth;
+    FLAPMap(&Params, Rect);
+    State->SettleEndUSecs = Map.SettleEndUSecs;
+
+    // NOTE(nc): a double click takes the camera away, so the next build
+    //         : fits it
+    if (!Map.IsFitted) {
+        if (Stored.IsFitted)
+            ConfigNodeReleaseAllChildren(APP_STATE->Config, Config);
+    } else if (
+        !Stored.IsFitted ||
+        Map.CentreNorth != Stored.CentreNorth ||
+        Map.CentreEast != Stored.CentreEast ||
+        Map.MetresPerPX != Stored.MetresPerPX
+    ) {
+        FLAPConfigValueStore(Config, "centre_north"_s8, Map.CentreNorth);
+        FLAPConfigValueStore(Config, "centre_east"_s8, Map.CentreEast);
+        FLAPConfigValueStore(Config, "metres_per_px"_s8, Map.MetresPerPX);
+    }
+}
+
+APP_VIEW_UI_FUNC_DEF(FLVTable)
+{
+    UNUSED(Eval);
+
+    FLAPViewTabCtx* Ctx = FLAP_VIEW_TAB_CTX;
+
+    if (!Ctx)
+        return;
+
+    FLAPTableViewState* State = GetAppViewState(FLAPTableViewState);
+    ConfigNode* Config = ConfigNodeFromID(Registers()->View);
+    FLVLayoutNode const* Node = &Ctx->Unit->Lowered.Layout[Ctx->Node];
+    UIScrollPoint2D ScrollPosition = AppViewScrollPosition();
+    FLAPTableParams Params = {};
+    ConfigNode* Columns = ConfigNodeChildFromStrOrAlloc(
+        APP_STATE->Config,
+        Config,
+        "columns"_s8
+    );
+    u32 ColumnsCount = Ctx->Items[Ctx->Emit].Table.ColumnCount + 1;
+    f32* Percents = FLAPTablePercentsFromConfig(Columns, ColumnsCount);
+    f32* Stored = ArenaPushArray(UIBuildMemPool(), f32, ColumnsCount);
+    f32** PercentPtrs = ArenaPushArray(
+        UIBuildMemPool(),
+        f32*,
+        ColumnsCount
+    );
+
+    for (AppCommand* Cmd = NULL; AppNextViewCommand(&Cmd); ) {
+        AppCommandKind Kind = AppCommandKindFromStr(Cmd->Name);
+
+        switch (Kind) {
+            default: {} break;
+
+            case APP_COMMAND_KIND_EXPORT_TABLE_CSV: {
+                State->ExportKind = FLAP_EXPORT_KIND_CSV;
+            } break;
+
+            case APP_COMMAND_KIND_EXPORT_TABLE_TXT: {
+                State->ExportKind = FLAP_EXPORT_KIND_TXT;
+            } break;
+        }
+    }
+
+    for (u32 Index = 0; Index < ColumnsCount; ++Index) {
+        Stored[Index] = Percents[Index];
+        PercentPtrs[Index] = &Percents[Index];
+    }
+
+    Params.Acc = Ctx->Acc;
+    Params.FLI = Ctx->FLI;
+    Params.Program = &Ctx->Unit->Lowered.Program[Node->AnalysisIndex];
+    Params.Items = Ctx->Items;
+    Params.Percents = PercentPtrs;
+    Params.Scroll = &ScrollPosition.Y;
+    Params.Cursor = &State->Cursor;
+    Params.Mark = &State->Mark;
+    Params.Flight = Ctx->Keys[Ctx->Flight];
+    Params.HeadEmit = Ctx->Emit;
+    Params.Key = Ctx->Node;
+
+    // NOTE(nc): the export reads all the rows, so all the columns must
+    //         : be loaded. if one is not, the export waits for the next
+    //         : frame.
+    if (State->ExportKind) {
+        TempArena Scratch = GetScratch(NULL, 0);
+        FLAPTableCtx TableCtx = {};
+
+        if (FLAPTableCtxFromParams(Scratch.MemPool, &Params, &TableCtx)) {
+            FLAPExportSource Source = {};
+
+            Source.Table = &Params;
+            FLAPExport(
+                State->ExportKind,
+                &Source,
+                FLAPExportPath(
+                    Scratch.MemPool,
+                    Ctx,
+                    Ctx->Node,
+                    State->ExportKind
+                )
+            );
+            State->ExportKind = FLAP_EXPORT_KIND_NULL;
+        } else {
+            AppRequestFrame();
+        }
+
+        ReleaseScratch(Scratch);
+    }
+
+    FLAPTable(&Params, Rect);
+    FLAPTablePercentsStore(Columns, Stored, Percents, ColumnsCount);
+    AppStoreViewScrollPosition(ScrollPosition);
+}
+
+APP_VIEW_UI_FUNC_DEF(FLVFlags)
+{
+    UNUSED(Eval);
+
+    FLAPViewTabCtx* Ctx = FLAP_VIEW_TAB_CTX;
+
+    if (!Ctx)
+        return;
+
+    FLAPFlagsViewState* State = GetAppViewState(FLAPFlagsViewState);
+    FLVLayoutNode const* Node = &Ctx->Unit->Lowered.Layout[Ctx->Node];
+    UIScrollPoint2D ScrollPosition = AppViewScrollPosition();
+    FLAPFlagListParams Params = {};
+
+    Params.Program = &Ctx->Unit->Lowered.Program[Node->AnalysisIndex];
+    Params.Items = Ctx->Items;
+    Params.Scroll = &ScrollPosition.Y;
+    Params.Cursor = &State->Cursor;
+    Params.Mark = &State->Mark;
+    FLAPFlagList(&Params, Rect);
+    AppStoreViewScrollPosition(ScrollPosition);
+}
+
+// NOTE(nc): the child view of a scope with this name: a config under
+//         : the config of the scope, as a tab is a config under its
+//         : panel. the name is the view rule. the child is built with
+//         : its config as the view, so its state, its memory, its
+//         : scroll and its commands are its own. the child that the
+//         : mouse is over is the focus child of the tab.
+INTERNAL void
+FLAPChildView(
+    FLAPViewTabCtx* Ctx,
+    ConfigNode* Scope,
+    Str8 Name,
+    u32 Emit,
+    r2f32 Rect
+) {
+    ConfigNode* Child = ConfigNodeChildFromStrOrAlloc(
+        APP_STATE->Config,
+        Scope,
+        Name
+    );
+    AppViewUIRule* Rule = AppViewUIRuleFromStr(Name);
+
+    if (InRange(Rect, UIMouse()))
+        Ctx->State->FocusChild = Child->ID;
+
+    Ctx->Emit = Emit;
+
+    if (Rule->ViewUIFunc) {
+        AppRegistersScope(__Registers.View = Child->ID) {
+            Rule->ViewUIFunc(Ctx->Eval, Rect);
+        }
+    } else {
+        UITag("weak"_s8) {
+            UIWidthFill() {
+                UILabel(
+                    "No view is registered for '%S'###no_view_%u",
+                    PRINT_STR(Name),
+                    Ctx->Node
+                );
+            }
+        }
+    }
+}
+
+// NOTE(nc): the focus child of the tab, if it has this name
+INTERNAL ConfigID
+FLAPFocusChildFromName(FLAPViewTabState* State, Str8 Name)
+{
+    ConfigNode* Focus = ConfigNodeFromID(State->FocusChild);
+    ConfigID Result = StrMatch(Focus->String, Name, 0) ? Focus->ID : 0;
+
+    return Result;
+}
+
 INTERNAL void
 FLAPAnalysisUI(
     FLAPViewTabCtx* Ctx,
@@ -584,7 +780,7 @@ FLAPAnalysisUI(
         Node->AnalysisIndex
     ];
     FLAPViewTabState* State = Ctx->State;
-    FLAPScopeState* ScopeState = FLAPScopeStateFromConfig(State, Scope);
+    FLAPGraphState* Graph = &State->Graph;
     Str8 Title = Ctx->Unit->LayoutNames[NodeIndex];
     FLVRenderItem* Items = FLVResultFromUnit(
         Ctx->Acc,
@@ -599,6 +795,9 @@ FLAPAnalysisUI(
     u32 MapEmit = U32_MAX;
     u32 FlagCount = 0;
     u32 CurveCount = 0;
+
+    Ctx->Node = NodeIndex;
+    Ctx->Items = Items;
 
     if (!Title.Size)
         Title = ArenaPushStrFmt(UIBuildMemPool(), "%u", Node->Ordinal);
@@ -640,9 +839,13 @@ FLAPAnalysisUI(
         }
     }
 
+    // NOTE(nc): the child views of the analysis. a graph and a map can
+    //         : be together. a table is alone, and the flags are a list
+    //         : only when there is nothing else.
     b32 IsGraph = (CurveCount != 0);
-    b32 IsTable = (!IsGraph && TableEmit != U32_MAX);
     b32 IsMap = (MapEmit != U32_MAX);
+    b32 IsTable = (!IsGraph && !IsMap && TableEmit != U32_MAX);
+    b32 IsFlags = (!IsGraph && !IsMap && !IsTable && FlagCount != 0);
 
     UISetNextChildLayoutAxis(AXIS_2D_Y);
 
@@ -654,6 +857,9 @@ FLAPAnalysisUI(
 
     UIParent(Box) {
         f32 RowHeight = UIHeadPXHeight();
+        // NOTE(nc): a frame that is drawn for a capture has no tips, so
+        //         : a tip is never in the image.
+        b32 HasTips = !Graph->CaptureKind;
 
         UITag("menu_bar"_s8) {
             UIWidthFill() {
@@ -664,11 +870,11 @@ FLAPAnalysisUI(
                     UILabel(Title);
 
                     if (IsGraph) {
-                        FLAPGraphState* Graph = &State->Graph;
-                        // NOTE(nc): a frame that is drawn for a capture
-                        //         : has no tips, so a tip is never in the
-                        //         : image.
-                        b32 HasTips = !Graph->CaptureKind;
+                        ConfigNode* GraphView = ConfigNodeChildFromStrOrAlloc(
+                            APP_STATE->Config,
+                            Scope,
+                            "flv_graph"_s8
+                        );
                         b32 FitClicked = FLAPToolButton(
                             APP_ICON_KIND_REFRESH,
                             "###fit"_s8,
@@ -700,24 +906,25 @@ FLAPAnalysisUI(
                             AppRequestFrame();
                         }
 
-                        // NOTE(nc): the button makes its own graph the hot
-                        //         : graph. the graph is built after this
+                        // NOTE(nc): the capture is for the graph of this
+                        //         : row. the graph is built after the
                         //         : row, so this frame is the capture.
                         if (
-                            (
-                                CopyClicked || 
-                                PNGClicked
-                            ) && 
+                            (CopyClicked || PNGClicked) &&
                             !Graph->CaptureKind
                         ) {
-                            Graph->HotKey = NodeIndex;
-                            Graph->HasHotKey = TRUE;
+                            Graph->CaptureView = GraphView->ID;
+                            Graph->IsTabCapture = FALSE;
                             Graph->CaptureKind = PNGClicked
                                 ? FLAP_GRAPH_CAPTURE_KIND_FILE
                                 : FLAP_GRAPH_CAPTURE_KIND_CLIPBOARD;
                         }
                     } else if (IsTable) {
-                        b32 HasTips = !State->Graph.CaptureKind;
+                        ConfigNode* TableView = ConfigNodeChildFromStrOrAlloc(
+                            APP_STATE->Config,
+                            Scope,
+                            "flv_table"_s8
+                        );
                         b32 CSVClicked = FLAPToolButton(
                             APP_ICON_KIND_GRID,
                             "###export_csv"_s8,
@@ -735,15 +942,21 @@ FLAPAnalysisUI(
                             ].String
                         );
 
-                        // NOTE(nc): the button makes its own table the hot
-                        //         : table. the export is in the block of
-                        //         : the table, below.
-                        if ((CSVClicked || TXTClicked) && !State->TableExportKind) {
-                            State->HotTable = NodeIndex;
-                            State->HasHotTable = TRUE;
-                            State->TableExportKind = CSVClicked
-                                ? FLAP_EXPORT_KIND_CSV
-                                : FLAP_EXPORT_KIND_TXT;
+                        if (!Ctx->FirstTable)
+                            Ctx->FirstTable = TableView->ID;
+
+                        // NOTE(nc): the export is a command for the view
+                        //         : of the table of this row
+                        if (CSVClicked) {
+                            AppCmd(
+                                APP_COMMAND_KIND_EXPORT_TABLE_CSV,
+                                __Registers.View = TableView->ID
+                            );
+                        } else if (TXTClicked) {
+                            AppCmd(
+                                APP_COMMAND_KIND_EXPORT_TABLE_TXT,
+                                __Registers.View = TableView->ID
+                            );
                         }
                     }
 
@@ -753,9 +966,7 @@ FLAPAnalysisUI(
                         b32 PullOutClicked = FLAPToolButton(
                             APP_ICON_KIND_WINDOW,
                             "###pull_out"_s8,
-                            !State->Graph.CaptureKind
-                                ? "Open in a new tab"_s8
-                                : ""_s8,
+                            HasTips ? "Open in a new tab"_s8 : ""_s8,
                             ""_s8
                         );
 
@@ -830,153 +1041,18 @@ FLAPAnalysisUI(
             }
 
             AppRequestFrame();
-        } else if (IsGraph) {
-            FLAPGraphParams Params = {};
-            ConfigNode* Config = ConfigNodeChildFromStrOrAlloc(
-                APP_STATE->Config,
-                Scope,
-                "flv_graph"_s8
-            );
-            FLAPGraphHold Hold = FLAPGraphHoldFromConfig(Config);
-            FLAPGraphHold Stored = Hold;
-
-            Params.Acc = Ctx->Acc;
-            Params.FLI = Ctx->FLI;
-            Params.Program = Program;
-            Params.Items = Items;
-            Params.State = &State->Graph;
-            Params.Columns = FLAPGraphColumnsArray(
-                ScopeState,
-                Program->EmitCount
-            );
-            Params.Hold = &Hold;
-            Params.Clock = &State->GraphClock;
-            Params.TimeKind = Ctx->GraphTimeKind;
-            Params.MinimapSource = Ctx->MinimapSource;
-            Params.AnalysisIndex = Node->AnalysisIndex;
-            Params.MemPool = AppViewMemPool();
-            Params.UnitHash = Ctx->Unit->Hash;
-            Params.Flight = Ctx->Keys[Ctx->Flight];
-            Params.Key = NodeIndex;
-            Params.Settings = Ctx->GraphSettings;
-            Params.Metrics = FLAPGraphMetricsFromFontSize(
-                UIHeadFontSize()
-            );
-            FLAPGraph(&Params, Rect);
-            FLAPGraphHoldStore(Config, &Stored, &Hold);
+        } else {
+            if (IsGraph)
+                FLAPChildView(Ctx, Scope, "flv_graph"_s8, 0, Rect);
 
             if (IsMap)
-                FLAPAnalysisMap(
-                    Ctx, 
-                    NodeIndex, 
-                    Scope,
-                    Items, 
-                    Program,
-                    MapEmit, 
-                    MapRect
-                );
-        } else if (IsMap) {
-            FLAPAnalysisMap(
-                Ctx, 
-                NodeIndex, 
-                Scope,
-                Items, 
-                Program,
-                MapEmit, 
-                MapRect
-            );
-        } else if (IsTable) {
-            FLAPTableParams Params = {};
-            ConfigNode* Columns = ConfigNodeChildFromStrOrAlloc(
-                APP_STATE->Config,
-                ConfigNodeChildFromStrOrAlloc(
-                    APP_STATE->Config,
-                    Scope,
-                    "flv_table"_s8
-                ),
-                "columns"_s8
-            );
-            u32 ColumnsCount = Items[TableEmit].Table.ColumnCount + 1;
-            f32* Percents = FLAPTablePercentsFromConfig(Columns, ColumnsCount);
-            f32* Stored = ArenaPushArray(UIBuildMemPool(), f32, ColumnsCount);
-            f32** PercentPtrs = ArenaPushArray(
-                UIBuildMemPool(),
-                f32*,
-                ColumnsCount
-            );
+                FLAPChildView(Ctx, Scope, "flv_map"_s8, MapEmit, MapRect);
 
-            for (u32 Index = 0; Index < ColumnsCount; ++Index) {
-                Stored[Index] = Percents[Index];
-                PercentPtrs[Index] = &Percents[Index];
-            }
+            if (IsTable)
+                FLAPChildView(Ctx, Scope, "flv_table"_s8, TableEmit, Rect);
 
-            Params.Acc = Ctx->Acc;
-            Params.FLI = Ctx->FLI;
-            Params.Program = Program;
-            Params.Items = Items;
-            Params.Percents = PercentPtrs;
-            Params.Scroll = &ScopeState->Scroll;
-            Params.Cursor = &ScopeState->Cursor;
-            Params.Mark = &ScopeState->Mark;
-            Params.Flight = Ctx->Keys[Ctx->Flight];
-            Params.HeadEmit = TableEmit;
-            Params.Key = NodeIndex;
-
-            // NOTE(nc): the hot table is the one that the mouse was
-            //         : last over. it is the first table until the
-            //         : mouse is over one.
-            if (!State->HasHotTable || InRange(Box->Rect, UIMouse())) {
-                State->HotTable = NodeIndex;
-                State->HasHotTable = TRUE;
-            }
-
-            if (State->TableExportKind && State->HotTable == NodeIndex) {
-                TempArena Scratch = GetScratch(NULL, 0);
-                FLAPTableCtx TableCtx = {};
-
-                // NOTE(nc): the export reads all the rows, so all the
-                //         : columns must be loaded. if one is not, the
-                //         : export waits for the next frame.
-                if (
-                    FLAPTableCtxFromParams(
-                        Scratch.MemPool,
-                        &Params,
-                        &TableCtx
-                    )
-                ) {
-                    FLAPExportSource Source = {};
-
-                    Source.Table = &Params;
-                    FLAPExport(
-                        State->TableExportKind,
-                        &Source,
-                        FLAPExportPath(
-                            Scratch.MemPool,
-                            Ctx,
-                            NodeIndex,
-                            State->TableExportKind
-                        )
-                    );
-                    State->TableExportKind = FLAP_EXPORT_KIND_NULL;
-                } else {
-                    State->IsTableExportWaiting = TRUE;
-                    AppRequestFrame();
-                }
-
-                ReleaseScratch(Scratch);
-            }
-
-            FLAPTable(&Params, Rect);
-            FLAPTablePercentsStore(Columns, Stored, Percents, ColumnsCount);
-        } else if (FlagCount) {
-            FLAPFlagListParams Params = {};
-
-            Params.Program = Program;
-            Params.Items = Items;
-            Params.Scroll = &ScopeState->Scroll;
-            Params.Cursor = &ScopeState->Cursor;
-            Params.Mark = &ScopeState->Mark;
-            FLAPFlagList(&Params, Rect);
+            if (IsFlags)
+                FLAPChildView(Ctx, Scope, "flv_flags"_s8, 0, Rect);
         }
     }
 }
@@ -1235,7 +1311,7 @@ FLAPGraphCaptureExport(
         SetClipboardImage(Capture->Size, Capture->Pixels);
     } else if (
         Graph->IsTabCapture ||
-        Graph->HotKey < Ctx->Unit->Lowered.LayoutCount
+        Graph->CaptureKey < Ctx->Unit->Lowered.LayoutCount
     ) {
         FLAPExportSource Source = {};
 
@@ -1249,7 +1325,7 @@ FLAPGraphCaptureExport(
                 : FLAPExportPath(
                     MemPool,
                     Ctx,
-                    Graph->HotKey,
+                    Graph->CaptureKey,
                     FLAP_EXPORT_KIND_PNG
                 )
         );
@@ -1444,6 +1520,31 @@ APP_VIEW_UI_FUNC_DEF(FLVView)
         0
     );
     Str8 Message = ""_s8;
+
+    // NOTE(nc): the flight of the tab is the flight register, whose
+    //         : default is the active flight. a tab with a flight
+    //         : setting is pinned to that flight, checked or not.
+    Str8 PinnedPath = ConfigNodeChildFromStr(
+        ConfigNodeFromID(Registers()->View),
+        "flight"_s8
+    )->Head->String;
+    u32 FlightIndex = Registers()->FlightIndex;
+
+    if (PinnedPath.Size) {
+        FlightIndex = U32_MAX;
+
+        for (u64 Index = 0; Index < Flights.Files.Count; ++Index) {
+            if (
+                PathMatchNormalised(
+                    Flights.Files.V[Index]->Head->String,
+                    PinnedPath
+                )
+            ) {
+                FlightIndex = (u32) Index;
+                break;
+            }
+        }
+    }
  
     if (!Unit) {
         Message = "compiling..."_s8;
@@ -1460,12 +1561,18 @@ APP_VIEW_UI_FUNC_DEF(FLVView)
         AppStoreViewScrollPosition(ScrollPosition);
     } else if (!Flights.Keys.Count) {
         Message = "There are no flights in the list."_s8;
-    } else if (Flights.Selected == U32_MAX) {
+    } else if (PinnedPath.Size && FlightIndex == U32_MAX) {
+        Message = ArenaPushStrFmt(
+            Scratch.MemPool,
+            "The pinned flight \"%S\" is not in the list.",
+            PRINT_STR(StrSkipLastSlash(PinnedPath))
+        );
+    } else if (FlightIndex >= Flights.Keys.Count) {
         Message = "No flight is selected."_s8;
     } else {
         FLIParsed* FLI = FLIParsedFromKey(
             Acc,
-            Flights.Keys.V[Flights.Selected],
+            Flights.Keys.V[FlightIndex],
             FALSE,
             0
         );
@@ -1482,7 +1589,7 @@ APP_VIEW_UI_FUNC_DEF(FLVView)
             //         : another flight they are fitted again. a view that
             //         : is loaded has no unit and no flight before it, so
             //         : it keeps what its config has.
-            FLIKey Flight = Flights.Keys.V[Flights.Selected];
+            FLIKey Flight = Flights.Keys.V[FlightIndex];
 
             if (
                 (State->UnitHash && State->UnitHash != Unit->Hash) ||
@@ -1499,38 +1606,17 @@ APP_VIEW_UI_FUNC_DEF(FLVView)
 
             State->Flight = Flight;
             State->HasFlight = TRUE;
-
-            if (State->UnitHash != Unit->Hash) {
-                State->Graph.HasHotKey = FALSE;
-                State->HasHotTable = FALSE;
-                State->UnitHash = Unit->Hash;
-            }
-
-            for (
-                FLAPScopeState* Scope = State->HeadScopeState;
-                Scope;
-                Scope = Scope->Next
-            ) {
-                UIScrollPoint* Scroll = &Scope->Scroll;
-                f32 Diff = -Scroll->Offset;
-
-                Scroll->Offset += Diff * APP_STATE->ScrollingAnimationRate;
-
-                if (AbsF32(Diff) > 0.01f)
-                    AppRequestFrame();
-                else
-                    Scroll->Offset = 0.0f;
-            }
- 
+            State->UnitHash = Unit->Hash;
             Ctx.Acc = Acc;
             Ctx.Unit = Unit;
             Ctx.Keys = Flights.Keys.V;
             Ctx.KeysCount = Flights.Keys.Count;
-            Ctx.Flight = Flights.Selected;
+            Ctx.Flight = FlightIndex;
             Ctx.FLI = FLI;
             Ctx.State = State;
             Ctx.View = View;
             Ctx.Path = Path;
+            Ctx.Eval = Eval;
 
             // NOTE(nc): the scope that the view shows. it is all the
             //         : layout, or the scope at the end of the path in
@@ -1737,14 +1823,25 @@ APP_VIEW_UI_FUNC_DEF(FLVView)
                 switch (Kind) {
                     default: {} break;
 
+                    // NOTE(nc): a capture of one graph is for the graph
+                    //         : that the mouse was last over, or with
+                    //         : none, for the first graph of the tab.
                     case APP_COMMAND_KIND_EXPORT_GRAPH_PNG: {
                         State->Graph.CaptureKind = FLAP_GRAPH_CAPTURE_KIND_FILE;
                         State->Graph.IsTabCapture = FALSE;
+                        State->Graph.CaptureView = FLAPFocusChildFromName(
+                            State,
+                            "flv_graph"_s8
+                        );
                     } break;
 
                     case APP_COMMAND_KIND_COPY_GRAPH_IMAGE: {
                         State->Graph.CaptureKind = FLAP_GRAPH_CAPTURE_KIND_CLIPBOARD;
                         State->Graph.IsTabCapture = FALSE;
+                        State->Graph.CaptureView = FLAPFocusChildFromName(
+                            State,
+                            "flv_graph"_s8
+                        );
                     } break;
 
                     case APP_COMMAND_KIND_EXPORT_TAB_PNG: {
@@ -1755,14 +1852,6 @@ APP_VIEW_UI_FUNC_DEF(FLVView)
                     case APP_COMMAND_KIND_COPY_TAB_IMAGE: {
                         State->Graph.CaptureKind = FLAP_GRAPH_CAPTURE_KIND_CLIPBOARD;
                         State->Graph.IsTabCapture = TRUE;
-                    } break;
-
-                    case APP_COMMAND_KIND_EXPORT_TABLE_CSV: {
-                        State->TableExportKind = FLAP_EXPORT_KIND_CSV;
-                    } break;
-
-                    case APP_COMMAND_KIND_EXPORT_TABLE_TXT: {
-                        State->TableExportKind = FLAP_EXPORT_KIND_TXT;
                     } break;
 
                     // NOTE(nc): the time is in seconds, as the time axis
@@ -1788,8 +1877,6 @@ APP_VIEW_UI_FUNC_DEF(FLVView)
                 }
             }
 
-            State->IsTableExportWaiting = FALSE;
-
             UIFocus(UI_FOCUS_KIND_ON) {
                 if (UIIsFocusActive() && UIText('z'))
                     State->IsFitRequested = TRUE;
@@ -1812,17 +1899,50 @@ APP_VIEW_UI_FUNC_DEF(FLVView)
             if (!State->Graph.IsFitted) {
                 State->Graph.FitRangeUSecs = {};
                 State->Graph.IsFitReady = TRUE;
-                State->IsTimeFitPending = FALSE;
             }
  
             UISetNextPreferredSize(AXIS_2D_X, UI_PERCENT(1.0f, 0.0f));
             UISetNextPreferredSize(AXIS_2D_Y, UI_PERCENT(1.0f, 0.0f));
-            FLAPLayoutUI(&Ctx, Rect);
 
-            // NOTE(nc): no table took the export in this frame and no
-            //         : table waits for data, so the command is dropped.
-            if (!State->IsTableExportWaiting)
-                State->TableExportKind = FLAP_EXPORT_KIND_NULL;
+            // NOTE(nc): the child views, and the commands that they
+            //         : push, have the flight of the tab as the flight
+            //         : register. the scope keeps it from the tabs that
+            //         : are built after this one.
+            FLAP_VIEW_TAB_CTX = &Ctx;
+
+            AppRegistersScope(__Registers.FlightIndex = Ctx.Flight) {
+                FLAPLayoutUI(&Ctx, Rect);
+            }
+
+            FLAP_VIEW_TAB_CTX = NULL;
+
+            // NOTE(nc): an export of a table that came to the tab is for
+            //         : the table that the mouse was last over, or with
+            //         : none, for the first table of the tab. the
+            //         : tables are known after the layout, so the
+            //         : command is passed on here, to the view of the
+            //         : table.
+            for (AppCommand* Cmd = NULL; AppNextViewCommand(&Cmd); ) {
+                AppCommandKind Kind = AppCommandKindFromStr(Cmd->Name);
+
+                if (
+                    Kind != APP_COMMAND_KIND_EXPORT_TABLE_CSV &&
+                    Kind != APP_COMMAND_KIND_EXPORT_TABLE_TXT
+                ) {
+                    continue;
+                }
+
+                ConfigID Target = FLAPFocusChildFromName(
+                    State,
+                    "flv_table"_s8
+                );
+
+                if (!Target)
+                    Target = Ctx.FirstTable;
+
+                if (Target)
+                    AppCmd(Kind, __Registers.View = Target);
+            }
 
             // NOTE(nc): the hot graph asked for a capture in this frame. if
             //         : no graph did, the command is dropped.
@@ -1847,21 +1967,6 @@ APP_VIEW_UI_FUNC_DEF(FLVView)
                 AppRequestFrame();
             }
 
-            // NOTE(nc): the hot graph, or the view, asked for a capture in
-            //         : this frame. if none did, the command is dropped.
-            if (State->Graph.IsCaptureRequested) {
-                r2i32 CaptureRect = {};
-
-                CaptureRect.X0 = (i32) FloorF32(State->Graph.CaptureRect.X0);
-                CaptureRect.Y0 = (i32) FloorF32(State->Graph.CaptureRect.Y0);
-                CaptureRect.X1 = (i32) CeilF32(State->Graph.CaptureRect.X1);
-                CaptureRect.Y1 = (i32) CeilF32(State->Graph.CaptureRect.Y1);
-                RendRequestWindowCapture(WindowState->RendHandle, CaptureRect);
-            } else {
-                State->Graph.CaptureKind = FLAP_GRAPH_CAPTURE_KIND_NULL;
-                State->Graph.IsTabCapture = FALSE;
-            }
-
             if (
                 !State->Graph.IsFitted &&
                 State->Graph.IsFitReady &&
@@ -1875,6 +1980,7 @@ APP_VIEW_UI_FUNC_DEF(FLVView)
                 }
 
                 State->Graph.IsFitted = TRUE;
+                State->IsTimeFitPending = FALSE;
                 AppRequestFrame();
             }
 
@@ -2148,6 +2254,7 @@ APP_VIEW_UI_FUNC_DEF(Explorer)
     FLAPExplorerRow* Accepted = NULL;
     FLAPExplorerRow* Activated = NULL;
     FLAPExplorerRow* Removed = NULL;
+    FLAPExplorerRow* Browsed = NULL;
     Str8 ShowPath = {};
     UIKey ContextMenuKey = UIKeyFromStrFmt(
         EMPTY_UI_KEY_VALUE,
@@ -2174,36 +2281,10 @@ APP_VIEW_UI_FUNC_DEF(Explorer)
         Filter = Str(VS->QueryBuffer, VS->QueryStringSize);
     }
 
-    // NOTE(nc): the active flight is the one that the View tabs show. this
-    //         : is the same rule as FLAPFlightSetFromConfig: the transient
-    //         : flight if it is checked, or else the first checked flight.
-    ConfigNode* ActiveFlight = NULL;
-
-    {
-        Str8 ActivePath = ConfigNodeChildFromStr(
-            ConfigNodeChildFromStr(ConfigNodeRoot(), "transient"_s8),
-            "flight"_s8
-        )->Head->String;
-
-        for (u64 Index = 0; Index < Flights.Count; ++Index) {
-            if (!FLAPFlightIsChecked(Flights.V[Index]))
-                continue;
-
-            if (!ActiveFlight)
-                ActiveFlight = Flights.V[Index];
-
-            if (
-                ActivePath.Size &&
-                PathMatchNormalised(
-                    Flights.V[Index]->Head->String,
-                    ActivePath
-                )
-            ) {
-                ActiveFlight = Flights.V[Index];
-                break;
-            }
-        }
-    }
+    // NOTE(nc): the active flight is the default of the flight register
+    ConfigNode* ActiveFlight = (Registers()->FlightIndex < Flights.Count)
+        ? Flights.V[Registers()->FlightIndex]
+        : NULL;
 
     // NOTE(nc): two headers, and a list has no more folders than files
     Rows.V = ArenaPushArrayZero(
@@ -2679,6 +2760,19 @@ APP_VIEW_UI_FUNC_DEF(Explorer)
                     }
                 }
 
+                if (IsFile && Row->IsFlights) {
+                    UISignal BrowseSig = AppIconButton(
+                        APP_ICON_KIND_BINOCULARS,
+                        NULL,
+                        "Browse data###browse"_s8
+                    );
+
+                    if (UI_CLICKED(BrowseSig)) {
+                        Browsed = Row;
+                        Done = TRUE;
+                    }
+                }
+
                 if (!IsHeader && Row->FilesCount) {
                     UISignal ShowSig = AppIconButton(
                         APP_ICON_KIND_FOLDER_OPEN_OUTLINE,
@@ -2765,6 +2859,33 @@ APP_VIEW_UI_FUNC_DEF(Explorer)
         //         : so making a flight the active flight also checks it.
         if (!Activated->CheckedCount)
             FLAPFlightCheckStore(Activated->Files[0], TRUE);
+
+        // NOTE(nc): the flight register has the new flight in the next
+        //         : frame
+        AppRequestFrame();
+    }
+
+    // NOTE(nc): a watch tab, next to the explorer, whose expression is
+    //         : the flight
+    if (Browsed) {
+        ConfigNode* Tab = ConfigNodeNew(
+            APP_STATE->Config,
+            ConfigNodeFromID(Registers()->Panel),
+            "watch"_s8
+        );
+
+        ConfigNodeNew(
+            APP_STATE->Config,
+            ConfigNodeNew(APP_STATE->Config, Tab, "expression"_s8),
+            "flight:\"%S\"",
+            PRINT_STR(
+                EVEscapedFromRawStr(
+                    Scratch.MemPool,
+                    Browsed->Files[0]->Head->String
+                )
+            )
+        );
+        AppCmd(APP_COMMAND_KIND_FOCUS_TAB, __Registers.Tab = Tab->ID);
     }
 
     if (ToggleExpand && !Filter.Size)

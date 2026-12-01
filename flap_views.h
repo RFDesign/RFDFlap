@@ -6,6 +6,7 @@
 #include "nc_string.h"
 #include "nc_ui.h"
 #include "nc_config.h"
+#include "nc_eval.h"
 
 #include "fli.h"
 
@@ -25,36 +26,42 @@ enum : u32 {
 };
 
 // @types______________________________________________________________________
-struct FLAPScopeState {
-    FLAPScopeState*   Next;
-    ConfigID          ID;
-    FLAPGraphColumns* GraphColumns;
-    UIScrollPoint     Scroll;
-    v2i64             Cursor;
-    v2i64             Mark;
-    u32               GraphColumnsCount;
+struct FLAPGraphViewState {
+    FLAPGraphColumns* Columns;
+    u32               ColumnsCount;
     u32               __Padding;
 };
 
+struct FLAPTableViewState {
+    v2i64          Cursor;
+    v2i64          Mark;
+    FLAPExportKind ExportKind;
+    u32            __Padding;
+};
+
+struct FLAPMapViewState {
+    u64 SettleEndUSecs;
+};
+
+struct FLAPFlagsViewState {
+    v2i64 Cursor;
+    v2i64 Mark;
+};
+
 struct FLAPViewTabState {
-    u64               UnitHash;
-    FLIKey            Flight;
-    FLAPGraphState    Graph;
-    v2i64             ErrorCursor;
-    v2i64             ErrorMark;
-    FLAPScopeState*   HeadScopeState;
-    u32               HotTable;
-    b32               HasHotTable;
-    FLAPExportKind    TableExportKind;
-    b32               IsTableExportWaiting;
-    FLAPGraphClock    GraphClock;
-    u64               MapSettleEndUSecs;
-    b32               IsFitRequested;
-    u32               PrevGraphSettings;
-    b32               HasPrevGraphSettings;
-    b32               HasFlight;
-    b32               IsTimeFitPending;
-    b32               IsCursorSource;
+    u64            UnitHash;
+    FLIKey         Flight;
+    FLAPGraphState Graph;
+    v2i64          ErrorCursor;
+    v2i64          ErrorMark;
+    ConfigID       FocusChild;
+    FLAPGraphClock GraphClock;
+    b32            IsFitRequested;
+    u32            PrevGraphSettings;
+    b32            HasPrevGraphSettings;
+    b32            HasFlight;
+    b32            IsTimeFitPending;
+    b32            IsCursorSource;
 };
 
 struct FLAPViewTabCtx {
@@ -64,20 +71,24 @@ struct FLAPViewTabCtx {
     FLVUnit const*    Unit;
     FLIKey const*     Keys;
     u64               KeysCount;
+    FLVRenderItem*    Items;
+    EvalEval          Eval;
     Str8              MinimapSource;
     Str8              Path;
+    ConfigID          FirstTable;
     u32               Flight;
     u32               GraphSettings;
     FLAPGraphTimeKind GraphTimeKind;
     u32               Root;
+    u32               Node;
+    u32               Emit;
     FLIParsed*        FLI;
     FLAPViewTabState* State;
 };
 
 struct FLAPFlightSet {
-    FLIKeyArray Keys;
-    u32         Selected;
-    u32         __Padding;
+    FLIKeyArray        Keys;
+    ConfigNodePtrArray Files;
 };
 
 struct FLAPFilesViewState {

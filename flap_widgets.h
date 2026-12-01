@@ -6,6 +6,7 @@
 #include "nc_string.h"
 #include "nc_ring.h"
 #include "nc_ui.h"
+#include "nc_config.h"
 
 #include "fli.h"
 
@@ -211,8 +212,9 @@ struct FLAPGraphState {
     b32                  IsFitReady;
     b32                  HasCursor;
     b32                  HasNextCursor;
-    u32                  HotKey;
-    b32                  HasHotKey;
+    ConfigID             CaptureView;
+    u32                  CaptureKey;
+    u32                  __Padding;
     FLAPGraphCaptureKind CaptureKind;
     b32                  IsCaptureRequested;
     b32                  IsMenuOpened;
@@ -232,10 +234,12 @@ struct FLAPGraphParams {
     Str8                  MinimapSource;
     u64                   UnitHash;
     FLIKey                Flight;
+    ConfigID              View;
+    ConfigID              SettingsView;
     FLAPGraphMetrics      Metrics;
     u32                   Key;
-    u32                   Settings;
     u32                   AnalysisIndex;
+    u32                   Settings;
     FLAPGraphTimeKind     TimeKind;
 };
 
@@ -351,19 +355,20 @@ struct FLAPMapSegment {
 };
 
 struct FLAPMapParams {
-    Access*               Acc;
-    FLIParsed*            FLI;
-    FLVProgram const*     Program;
-    FLVRenderItem*        Items;
-    FLVRenderMap const*   Map;
-    r1u64                 TimeRangeUSecs;
-    FLAPMapState*         State;
-    u64                   UnitHash;
-    FLIKey                Flight;
-    u32                   Key;
-    f32                   LineWidth;
-    u32                   Settings;
-    u32                   __Padding;
+    Access*             Acc;
+    FLIParsed*          FLI;
+    FLVProgram const*   Program;
+    FLVRenderItem*      Items;
+    FLVRenderMap const* Map;
+    r1u64               TimeRangeUSecs;
+    FLAPMapState*       State;
+    u64                 UnitHash;
+    FLIKey              Flight;
+    ConfigID            SettingsView;
+    u32                 Key;
+    f32                 LineWidth;
+    u32                 Settings;
+    u32                 __Padding;
 };
 
 struct FLAPMapDrawData {

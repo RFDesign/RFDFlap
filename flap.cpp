@@ -24,6 +24,7 @@
 #include "flap_graph.h"
 #include "flap_widgets.h"
 #include "flap_export.h"
+#include "flap_eval.h"
 #include "flap_views.h"
 #include "flap_raster.h"
 
@@ -54,6 +55,7 @@
 #include "flap_export_png.cpp"
 #include "flap_export_csv.cpp"
 #include "flap_export_txt.cpp"
+#include "flap_eval.cpp"
 #include "flap_views.cpp"
 #include "flap_raster.cpp"
 
@@ -2406,7 +2408,9 @@ AppViewUI(r2f32 Rect)
                                                                     i64 CellOptionHovered = -1;
                                                                     b32 CellIsTheme = FALSE;
                                                                     ConfigNode* CellThemeCfg = EMPTY_CFG_NODE_VALUE;
-
+                                                                    b32 CellIsFlight = FALSE;
+                                                                    ConfigNode* CellFlightCfg = EMPTY_CFG_NODE_VALUE;
+                                                                    ConfigNodePtrArray CellFlights = {};
 
                                                                     if (
                                                                         CellType->Kind == EVAL_TYPE_KIND_LENS &&
@@ -2836,6 +2840,46 @@ AppViewUI(r2f32 Rect)
                                                                                                     CellIsTheme = TRUE;
                                                                                                 }
 
+                                                                                                // NOTE(nc): the flight of a tab is a path, not an index, so its options
+                                                                                                //         : are the flights of the list and the selected one is found by
+                                                                                                //         : its path. the first option is no pin: the active flight.
+                                                                                                if (
+                                                                                                    CellHasFancyEditors &&
+                                                                                                    !CellOptions.Count &&
+                                                                                                    Cell->Eval.Space.Kind == APP_EVAL_SPACE_KIND_META_CFG &&
+                                                                                                    StrMatch(EvalStrFromID(Cell->Eval.Space.U64s[1]), "flight"_s8, 0) &&
+                                                                                                    StrMatch(AppConfigFromEvalSpace(Cell->Eval.Space)->String, "flv_view"_s8, 0)
+                                                                                                ) {
+                                                                                                    CellFlightCfg = AppConfigFromEvalSpace(Cell->Eval.Space);
+
+                                                                                                    Str8 Pinned = ConfigNodeChildFromStr(CellFlightCfg, "flight"_s8)->Head->String;
+                                                                                                    ConfigNodePtrList FileList = ConfigNodeTopLevelListFromStr(
+                                                                                                        Scratch.MemPool,
+                                                                                                        "file"_s8
+                                                                                                    );
+                                                                                                    Str8List Names = {};
+
+                                                                                                    CellFlights = ConfigNodePtrArrayFromList(
+                                                                                                        Scratch.MemPool, 
+                                                                                                        &FileList
+                                                                                                    );
+                                                                                                    ListPush(Scratch.MemPool, &Names, "Active flight"_s8);
+                                                                                                    CellOption = Pinned.Size ? -1 : 0;
+
+                                                                                                    for (u64 I = 0; I < CellFlights.Count; ++I) {
+                                                                                                        Str8 Path = CellFlights.V[I]->Head->String;
+
+                                                                                                        ListPush(Scratch.MemPool, &Names, StrSkipLastSlash(Path));
+
+                                                                                                        if (Pinned.Size && PathMatchNormalised(Path, Pinned))
+                                                                                                            CellOption = (i64) I + 1;
+                                                                                                    }
+
+                                                                                                    CellOptions = StrArrayFromList(Scratch.MemPool, &Names);
+                                                                                                    NextCellOption = CellOption;
+                                                                                                    CellIsFlight = TRUE;
+                                                                                                }
+
                                                                                                 if (CellHasFancyEditors && CellOptions.Count) {
                                                                                                     CellParams.Kind |= APP_CELL_KIND_DROPDOWN;
                                                                                                     CellParams.DropdownIndex = &NextCellOption;
@@ -3234,6 +3278,23 @@ AppViewUI(r2f32 Rect)
                                                                             }
                                                                         } else if (IsPreviewing) {
                                                                             ConfigNodeNewReplace(APP_STATE->Config, Theme, Theme->Head->Next->String);
+                                                                            AppRequestFrame();
+                                                                        }
+                                                                    } else if (CellIsFlight) {
+                                                                        if (NextCellOption != CellOption) {
+                                                                            if (NextCellOption <= 0) {
+                                                                                ConfigNodeRelease(
+                                                                                    APP_STATE->Config,
+                                                                                    ConfigNodeChildFromStr(CellFlightCfg, "flight"_s8)
+                                                                                );
+                                                                            } else {
+                                                                                ConfigNodeNewReplace(
+                                                                                    APP_STATE->Config,
+                                                                                    ConfigNodeChildFromStrOrAlloc(APP_STATE->Config, CellFlightCfg, "flight"_s8),
+                                                                                    CellFlights.V[NextCellOption - 1]->Head->String
+                                                                                );
+                                                                            }
+
                                                                             AppRequestFrame();
                                                                         }
                                                                     } else if (NextCellOption != CellOption) {

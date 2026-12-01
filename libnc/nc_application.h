@@ -21,7 +21,8 @@ enum : u64 {
     APP_EVAL_SPACE_KIND_META_CFG,
     APP_EVAL_SPACE_KIND_META_CMD,
     APP_EVAL_SPACE_KIND_META_THEME,
-    APP_EVAL_SPACE_KIND_META_VIEW
+    APP_EVAL_SPACE_KIND_META_VIEW,
+    APP_EVAL_SPACE_KIND_FLIGHT
 };
 
 #define APP_VIEW_UI_FUNC_SIG(X) void X(EvalEval Eval, r2f32 Rect)
@@ -225,6 +226,7 @@ enum AppCommandKind {
     APP_COMMAND_KIND_EXPORT_TAB_PNG,
     APP_COMMAND_KIND_COPY_TAB_IMAGE,
     APP_COMMAND_KIND_TOGGLE_SOURCE,
+    APP_COMMAND_KIND_PIN_FLIGHT,
     APP_COMMAND_KIND_OPEN_EXPLORER,
     APP_COMMAND_KIND_OPEN_FLV,
     APP_COMMAND_KIND_COUNT,
@@ -1066,7 +1068,7 @@ extern r1u64 APP_REGISTERS_SLOT_RANGE_TABLE[APP_REGISTERS_SLOT_COUNT];
 extern Str8 APP_CODE_COLOUR_SLOT_NAME_TABLE[14];
 extern Str8 APP_TAB_FAST_PATH_VIEW_NAME_TABLE[APP_COMMAND_KIND_COUNT - APP_COMMAND_KIND_FIRST_TAB_FAST_PATH_CMD];
 extern Str8 APP_TAB_FAST_PATH_QUERY_NAME[APP_COMMAND_KIND_COUNT - APP_COMMAND_KIND_FIRST_TAB_FAST_PATH_CMD];
-extern AppVocabInfo APP_VOCAB_INFO_TABLE[185];
+extern AppVocabInfo APP_VOCAB_INFO_TABLE[186];
 extern const Str8 APP_ICON_FONT_BYTES;
 extern const Str8 APP_DEFAULT_CODE_FONT_BYTES;
 extern const Str8 APP_DEFAULT_MAIN_FONT_BYTES;
@@ -1177,7 +1179,7 @@ AppWatchPoint AppWatchPointFromTable(EVBlockRangeList* BlockRanges, v2i64 Table)
 u64 AppIDFromWatchCell(AppWatchCell* Cell);
 AppWatchViewTextEditState* AppWatchViewTextEditStateFromPoint(AppWatchViewState* WV, AppWatchPoint Point);
 EVView* AppViewEvalView(void);
-AppViewUIRule* AppViewUIRuleFomStr(Str8 String);
+AppViewUIRule* AppViewUIRuleFromStr(Str8 String);
 FancyStrList AppTitleFStrFromConfig(Arena* MemPool, ConfigNode* Config, b32 IncludeExtras);
 MDNode* AppThemeTreeFromName(Arena* MemPool, Access* Acc, Str8 Name);
 AppWatchCell* __WatchCellPushNew(Arena* MemPool, AppWatchCellList* List, AppWatchCell* Params);
@@ -1197,9 +1199,17 @@ UISignal AppDropDown(i64* SelectedIndex, Str8Array Options, i64* HoveredIndex, S
 
 APP_VIEW_UI_FUNC_DEF(Explorer);
 APP_VIEW_UI_FUNC_DEF(FLVView);
+APP_VIEW_UI_FUNC_DEF(FLVGraph);
+APP_VIEW_UI_FUNC_DEF(FLVTable);
+APP_VIEW_UI_FUNC_DEF(FLVMap);
+APP_VIEW_UI_FUNC_DEF(FLVFlags);
 
 extern void AppViewUI(r2f32 Rect);
 extern void AppFileRecorded(Str8 Path);
+extern u32 AppActiveFlightIndex(void);
+extern EvalTypeKey AppFlightsTypeKey(void);
+extern u64 AppFlightSpaceGen(void);
+extern b32 AppFlightSpaceRead(EvalSpace Space, OUT void* Data, r1u64 Range);
 
 #if defined(NC_LANG_CPP)
     b32 operator==(MDToken TokenA, MDToken TokenB);

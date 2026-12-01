@@ -1134,6 +1134,13 @@ AppCommandKindInfo APP_COMMAND_KIND_INFO_TABLE[APP_COMMAND_KIND_COUNT] = {
         APP_COMMAND_KIND_FLAG_LIST_IN_UI | APP_COMMAND_KIND_FLAG_LIST_IN_TAB
     },
     {
+        Str8Lit("pin_flight"),
+        Str8Lit("Keeps the tab on the active flight when another flight is made active. On a pinned tab, it takes the pin away."),
+        Str8Lit("pin,flight,compare,lock,keep"),
+        Str8Lit("$tab,"),
+        APP_COMMAND_KIND_FLAG_LIST_IN_UI | APP_COMMAND_KIND_FLAG_LIST_IN_TAB
+    },
+    {
         Str8Lit("explorer"),
         Str8Lit("Opens a tab that shows the flights and the View files."),
         Str8Lit("files,views,logs,bin,fli,flv,flights"),
@@ -2002,7 +2009,7 @@ AppNameSchemaInfo APP_NAME_SCHEMA_INFO_TABLE[12] = {
     {
         Str8Lit("flv_view"),
         FALSE,
-        Str8Lit("@inherit(tab) x:\n{\n  @display_name('View File') @description(\"The FLV file that the tab shows.\")\n  'file': @no_relativise path,\n  @default(0) @display_name('Auto Fit Y') @description(\"Fits the value axis of a graph to the data in view as the view moves. When off, the value axis is held from the last fit.\")\n  @default(0) @display_name('Lock Y Axis') @description(\"Keeps the value axis of a graph where it is. A drag moves the view in time only.\")\n  'lock_y': bool,\n  @default(0) @display_name('Show Minimap') @description(\"Shows a small picture of the whole flight under each graph, with a box for the view.\")\n  'show_minimap': bool,\n   @default(0) @display_name('Show Flags') @description(\"Shows the flags of an analysis as colours on the time scale of its graph, and under the track of its map.\")\n  'show_flags': bool,\n  @default(0) @display_name('Show Modes On Graph') @description(\"Tints the plot of a graph with the flight mode.\")\n  'show_modes_on_graph': bool,\n  @default(0) @display_name('Show Modes On Minimap') @description(\"Tints the minimap of a graph with the flight mode.\")\n  'show_modes_on_minimap': bool,\n  @default(1) @display_name('Show Map Tiles') @description(\"Shows satellite imagery under a map. When off, no tile is downloaded, loaded or drawn.\")\n  'show_map_tiles': bool,\n  @default(0) @display_name('Time') @description(\"Relative Time is the seconds from the start of the file. Local Time is the local time of day, from the GPS time of the flight. A flight with no GPS time shows Relative Time.\")\n  'time_mode': @options('Relative Time', 'Local Time') u64,\n  @default(0) @display_name('Relative To Cursor') @description(\"Shows the time axis of a graph as the time before and after the cursor, with the time of the cursor at its line. With no cursor on a graph, the time axis has no labels. Turning this on sets Time to Local Time.\")\n  'time_from_cursor': bool,\n  @default(0) @display_name('Time Min') @description(\"The start of the time that the graphs show, in microseconds from the start of the file.\")\n  'time_min': u64,\n  @default(0) @display_name('Time Max') @description(\"The end of the time that the graphs show, in microseconds from the start of the file.\")\n  'time_max': u64,\n  @default(0) @display_name('Unlink Time') @description(\"Keeps the time range of the tab its own. When off, the tabs of the same FLV file that are not unlinked show the same time range.\")\n  'unlink_time': bool,\n}\n")
+        Str8Lit("@inherit(tab) x:\n{\n  @display_name('View File') @description(\"The FLV file that the tab shows.\")\n  'file': @no_relativise path,\n  @display_name('Flight') @description(\"The flight that the tab shows. When empty, the tab shows the active flight.\")\n  'flight': @no_relativise path,\n  @default(0) @display_name('Auto Fit Y') @description(\"Fits the value axis of a graph to the data in view as the view moves. When off, the value axis is held from the last fit.\")\n  @default(0) @display_name('Lock Y Axis') @description(\"Keeps the value axis of a graph where it is. A drag moves the view in time only.\")\n  'lock_y': bool,\n  @default(0) @display_name('Show Minimap') @description(\"Shows a small picture of the whole flight under each graph, with a box for the view.\")\n  'show_minimap': bool,\n   @default(0) @display_name('Show Flags') @description(\"Shows the flags of an analysis as colours on the time scale of its graph, and under the track of its map.\")\n  'show_flags': bool,\n  @default(0) @display_name('Show Modes On Graph') @description(\"Tints the plot of a graph with the flight mode.\")\n  'show_modes_on_graph': bool,\n  @default(0) @display_name('Show Modes On Minimap') @description(\"Tints the minimap of a graph with the flight mode.\")\n  'show_modes_on_minimap': bool,\n  @default(1) @display_name('Show Map Tiles') @description(\"Shows satellite imagery under a map. When off, no tile is downloaded, loaded or drawn.\")\n  'show_map_tiles': bool,\n  @default(0) @display_name('Time') @description(\"Relative Time is the seconds from the start of the file. Local Time is the local time of day, from the GPS time of the flight. A flight with no GPS time shows Relative Time.\")\n  'time_mode': @options('Relative Time', 'Local Time') u64,\n  @default(0) @display_name('Relative To Cursor') @description(\"Shows the time axis of a graph as the time before and after the cursor, with the time of the cursor at its line. With no cursor on a graph, the time axis has no labels. Turning this on sets Time to Local Time.\")\n  'time_from_cursor': bool,\n  @default(0) @display_name('Time Min') @description(\"The start of the time that the graphs show, in microseconds from the start of the file.\")\n  'time_min': u64,\n  @default(0) @display_name('Time Max') @description(\"The end of the time that the graphs show, in microseconds from the start of the file.\")\n  'time_max': u64,\n  @default(0) @display_name('Unlink Time') @description(\"Keeps the time range of the tab its own. When off, the tabs of the same FLV file that are not unlinked show the same time range.\")\n  'unlink_time': bool,\n}\n")
     }
 };
 
@@ -2185,7 +2192,7 @@ Str8 APP_TAB_FAST_PATH_QUERY_NAME[APP_COMMAND_KIND_COUNT - APP_COMMAND_KIND_FIRS
     Str8Lit("")
 };
 
-AppVocabInfo APP_VOCAB_INFO_TABLE[185] = {
+AppVocabInfo APP_VOCAB_INFO_TABLE[186] = {
     { 
         Str8Lit("view"),
         Str8Lit("views"),
@@ -3480,6 +3487,13 @@ AppVocabInfo APP_VOCAB_INFO_TABLE[185] = {
         Str8Lit("Copy All Tab Contents as Single Image"),
         Str8Lit(""),
         APP_ICON_KIND_FILE_FILLED
+    },
+    {
+        Str8Lit("pin_flight"),
+        Str8Lit(""),
+        Str8Lit("Pin Flight"),
+        Str8Lit(""),
+        APP_ICON_KIND_PIN
     }
 };
 EXTERN_C_LINK_END
@@ -3566,7 +3580,7 @@ AppViewFromEval(ConfigNode* Parent, EvalEval Eval)
     b32 TypeIsVisualiser = FALSE;
 
     if (__Type->Kind == EVAL_TYPE_KIND_LENS) {
-        AppViewUIRule* ViewUIRule = AppViewUIRuleFomStr(__Type->Name);
+        AppViewUIRule* ViewUIRule = AppViewUIRuleFromStr(__Type->Name);
 
         if (ViewUIRule != EMPTY_APP_VIEW_UI_RULE_VALUE) {
             SchemaName = __Type->Name;
@@ -3685,6 +3699,10 @@ AppEvalSpaceGen(EvalSpace Space)
         default: {
             Result = ConfigChangeGeneration();
         } break;
+
+        case APP_EVAL_SPACE_KIND_FLIGHT: {
+            Result = ConfigChangeGeneration() + AppFlightSpaceGen();
+        } break;
     }
 
     return Result;
@@ -3702,6 +3720,10 @@ AppEvalSpaceRead(
 
     switch (Space.Kind) {
         default: {} break;
+
+        case APP_EVAL_SPACE_KIND_FLIGHT: {
+            Result = AppFlightSpaceRead(Space, Data, Range);
+        } break;
 
         case APP_EVAL_SPACE_KIND_META_CFG: {
             ConfigNode* RootCfg = AppConfigFromEvalSpace(Space);
@@ -4257,11 +4279,11 @@ AppSpaceRangeFromEval(EvalEval Eval)
 }
 
 AppViewUIRule* 
-AppViewUIRuleFomStr(Str8 String)
+AppViewUIRuleFromStr(Str8 String)
 {
     AppViewUIRule* Result = EMPTY_APP_VIEW_UI_RULE_VALUE;
     AppViewUIRuleMap* Map = APP_STATE->ViewUIRuleMap;
-    u64 StringHash = Hash(String);
+    u64 StringHash = DHash(String);
     u64 SlotIndex = StringHash % Map->SlotsCount;
 
     for (
@@ -4627,7 +4649,7 @@ AppInfoFromWatchRowCell(
         __Type->Kind == EVAL_TYPE_KIND_LENS;
         __Type = EvalTypeFromKey(__Type->DirectTypeKey)
     ) {
-        AppViewUIRule* ViewUIRule = AppViewUIRuleFomStr(__Type->Name);
+        AppViewUIRule* ViewUIRule = AppViewUIRuleFromStr(__Type->Name);
 
         if (ViewUIRule != EMPTY_APP_VIEW_UI_RULE_VALUE) {
             Result.ViewUIRule = ViewUIRule;
@@ -4944,6 +4966,37 @@ AppInfoFromWatchRowCell(
                             Result.Flags |= APP_WATCH_CELL_FLAG_IS_NONE_CODE;
                         }
                     }
+
+                    // NOTE(nc): a value of a flight that is not text, and
+                    //         : not a set, is drawn as its string in the
+                    //         : code font.
+                    if (
+                        IsCode &&
+                        Cell->Eval.Space.Kind == APP_EVAL_SPACE_KIND_FLIGHT &&
+                        EvalTypeKindFromKey(
+                            EvalTypeKeyUnwrap(
+                                Cell->Eval.IRTree.TypeKey,
+                                EVAL_TYPE_UNWRAP_FLAG_META
+                            )
+                        ) != EVAL_TYPE_KIND_SET
+                    ) {
+                        FancyStrParams Params = {
+                            AppFontFromSlot(APP_FONT_SLOT_CODE),
+                            AppRasterKindFromSlot(APP_FONT_SLOT_CODE),
+                            UIColourFromName("text"_s8),
+                            FontSize,
+                            0,
+                            0
+                        };
+
+                        ListPush(
+                            MemPool,
+                            &EvalFStrings,
+                            &Params,
+                            NULL,
+                            String
+                        );
+                    }
                 }
 
                 if (Cell->Flags & APP_WATCH_CELL_FLAG_NO_EVAL) {
@@ -5143,7 +5196,7 @@ AppWatchRowInfoFromRow(Arena* MemPool, EVRow* Row)
         }
     }
 
-    Result.ViewUIRule = AppViewUIRuleFomStr(Row->Block->VisualExpandRule->String);
+    Result.ViewUIRule = AppViewUIRuleFromStr(Row->Block->VisualExpandRule->String);
 
     EvalType* MaybeTableType = BlockType;
 
@@ -5715,28 +5768,6 @@ MapInsert(
         Map->Slots[SlotIndex].Tail,
         Node
     );
-}
-
-AppViewUIRule*
-AppViewUIRuleFromStr(Str8 String)
-{
-    AppViewUIRule* Result = EMPTY_APP_VIEW_UI_RULE_VALUE;
-    AppViewUIRuleMap* Map = APP_STATE->ViewUIRuleMap;
-    u64 StringHash = DHash(String);
-    u64 SlotIndex = StringHash % Map->SlotsCount;
-
-    for (
-        AppViewUIRuleNode* Node = Map->Slots[SlotIndex].Head;
-        Node;
-        Node = Node->Next
-    ) {
-        if (StrMatch(Node->V.Name, String, 0)) {
-            Result = &Node->V;
-            break;
-        }
-    }
-
-    return Result;
 }
 
 Str8 
@@ -9568,6 +9599,18 @@ AppFrame(void)
         }
 
         {
+            EvalExpr* Expr = EvalPushExpr(
+                Scratch.MemPool,
+                EVAL_EXPR_KIND_LEAF_OFFSET,
+                Rng((u64) 0, (u64) 0)
+            );
+
+            Expr->TypeKey = AppFlightsTypeKey();
+            Expr->Space = EvalSpaceAlloc(APP_EVAL_SPACE_KIND_FLIGHT);
+            MapInsert(Scratch.MemPool, MacroMap, "flight"_s8, Expr);
+        }
+
+        {
             Str8 Name = "config"_s8;
             EvalTypeKey TypeKey = EvalTypeKeyConstruct(
                 __Params.Name = Name,
@@ -10077,6 +10120,22 @@ AppFrame(void)
                 {
                     "explorer"_s8,
                     APP_VIEW_UI_FUNC_NAME(Explorer)
+                },
+                {
+                    "flv_graph"_s8,
+                    APP_VIEW_UI_FUNC_NAME(FLVGraph)
+                },
+                {
+                    "flv_table"_s8,
+                    APP_VIEW_UI_FUNC_NAME(FLVTable)
+                },
+                {
+                    "flv_map"_s8,
+                    APP_VIEW_UI_FUNC_NAME(FLVMap)
+                },
+                {
+                    "flv_flags"_s8,
+                    APP_VIEW_UI_FUNC_NAME(FLVFlags)
                 }
             };
 
@@ -12393,6 +12452,44 @@ AppFrame(void)
                         }
                     } break;
 
+                    case APP_COMMAND_KIND_PIN_FLIGHT: {
+                        ConfigNode* Tab = ConfigNodeFromID(Registers()->Tab);
+                        ConfigNode* Flight = ConfigNodeChildFromStr(
+                            Tab,
+                            "flight"_s8
+                        );
+                        ConfigNodePtrList FileList = ConfigNodeTopLevelListFromStr(
+                            Scratch.MemPool,
+                            "file"_s8
+                        );
+                        ConfigNodePtrArray Files = ConfigNodePtrArrayFromList(
+                            Scratch.MemPool,
+                            &FileList
+                        );
+                        u32 Active = AppActiveFlightIndex();
+
+                        // NOTE(nc): a tab with no pin shows the active
+                        //         : flight, so that is the flight that it
+                        //         : is pinned to.
+                        if (!StrMatch(Tab->String, "flv_view"_s8, 0)) {
+                            LogError("only a tab of an FLV file has a flight to pin");
+                        } else if (Flight->Head->String.Size) {
+                            ConfigNodeRelease(APP_STATE->Config, Flight);
+                        } else if (Active >= Files.Count) {
+                            LogError("there is no active flight to pin");
+                        } else {
+                            ConfigNodeNewReplace(
+                                APP_STATE->Config,
+                                ConfigNodeChildFromStrOrAlloc(
+                                    APP_STATE->Config,
+                                    Tab,
+                                    "flight"_s8
+                                ),
+                                Files.V[Active]->Head->String
+                            );
+                        }
+                    } break;
+
                     case APP_COMMAND_KIND_SET_TAB_FILE: {
                         ConfigNode* Tab = ConfigNodeFromID(Registers()->Tab);
                         ConfigNode* TabFile = ConfigNodeChildFromStr(
@@ -14157,6 +14254,11 @@ AppFrame(void)
         ++APP_STATE->CommandsGeneration;
     }
 
+    // NOTE(nc): the default of the flight register is the active flight.
+    //         : it is set after the commands, which can change the list
+    //         : of the flights, and before the windows are built.
+    Registers()->FlightIndex = AppActiveFlightIndex();
+
     f32 MasterAnimationsF = (f32) !!AppSettingFromNameB32("animations"_s8);
     f32 MenuAnimationsF = (f32) !!AppSettingFromNameB32("menu_animations"_s8);
     f32 ScrollingAnimationsF = (f32) !!AppSettingFromNameB32("scrolling_animations"_s8);
@@ -14922,6 +15024,24 @@ AppTitleFStrFromConfig(Arena* MemPool, ConfigNode* Config, b32 IncludeExtras)
             if (FileName.Size) {
                 ListPush(MemPool, &Result, &DimParams, NULL, " "_s8);
                 ListPush(MemPool, &Result, &DimParams, NULL, FileName);
+            }
+
+            // NOTE(nc): a tab that is pinned to a flight shows the name
+            //         : of the flight too
+            Str8 PinnedFlight = ConfigNodeChildFromStr(
+                Config,
+                "flight"_s8
+            )->Head->String;
+
+            if (PinnedFlight.Size) {
+                ListPush(MemPool, &Result, &DimParams, NULL, " : "_s8);
+                ListPush(
+                    MemPool,
+                    &Result,
+                    &DimParams,
+                    NULL,
+                    StrSkipLastSlash(PinnedFlight)
+                );
             }
 
             ReleaseScratch(Scratch);
@@ -16973,7 +17093,7 @@ AppWindowFrame(void)
 
         if (BuildHoverEval) {
             EVExpandRule* ExpandRule = EVExpandRuleFromTypeKey(HoverEval.IRTree.TypeKey);
-            AppViewUIRule* ViewUIRule = AppViewUIRuleFomStr(ExpandRule->String);
+            AppViewUIRule* ViewUIRule = AppViewUIRuleFromStr(ExpandRule->String);
             ConfigNode* Root = AppImmediateConfigFromKey("hover_eval_view_%llx", WS->CfgID);
             ConfigNode* View = AppViewFromEval(Root, HoverEval);
 
