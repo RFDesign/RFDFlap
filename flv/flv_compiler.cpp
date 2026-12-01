@@ -71,6 +71,7 @@ FLVCompilerInit(void)
     ParserStateInit(Result->Parser);
     FLVCompilerSelect(Result);
     FLV_COMPILER_SHARED = Result;
+    FLVShapeTableInit();
 }
 
 FLVCompiler* 

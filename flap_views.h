@@ -53,6 +53,8 @@ struct FLAPViewTabState {
     u32               PrevGraphSettings;
     b32               HasPrevGraphSettings;
     b32               HasFlight;
+    b32               IsTimeFitPending;
+    b32               IsCursorSource;
 };
 
 struct FLAPViewTabCtx {
@@ -63,6 +65,7 @@ struct FLAPViewTabCtx {
     FLIKey const*     Keys;
     u64               KeysCount;
     Str8              MinimapSource;
+    Str8              Path;
     u32               Flight;
     u32               GraphSettings;
     FLAPGraphTimeKind GraphTimeKind;

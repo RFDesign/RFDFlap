@@ -118,6 +118,22 @@ AppViewUI(r2f32 Rect)
     Str8 ExprString = AppExpressionFromConfig(View);
     b32 ViewIsFloating = FALSE;
 
+    // NOTE(nc): a tab that has a file and no expression shows its file.
+    //         : the file is made the expression here, so every view gets
+    //         : its input the same way, as its eval. it is the file and
+    //         : not its data: the file type has no data member yet.
+    if (!ExprString.Size) {
+        Str8 FilePath = ConfigNodeChildFromStr(View, "file"_s8)->Head->String;
+
+        if (FilePath.Size) {
+            ExprString = ArenaPushStrFmt(
+                AppFrameMemPool(),
+                "file:\"%S\"",
+                PRINT_STR(EscapedFromRawStr8(AppFrameMemPool(), FilePath))
+            );
+        }
+    }
+
     for (
         ConfigNode* Parent = View->Parent;
         Parent != EMPTY_CFG_NODE_VALUE;

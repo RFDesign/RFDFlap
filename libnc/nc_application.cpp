@@ -1127,6 +1127,13 @@ AppCommandKindInfo APP_COMMAND_KIND_INFO_TABLE[APP_COMMAND_KIND_COUNT] = {
         APP_COMMAND_KIND_FLAG_LIST_IN_UI
     },
     {
+        Str8Lit("toggle_source"),
+        Str8Lit("Flips the tab between the analysis of its FLV file and the text of the file."),
+        Str8Lit("source,text,code,flv,analysis,view"),
+        Str8Lit("$tab,"),
+        APP_COMMAND_KIND_FLAG_LIST_IN_UI | APP_COMMAND_KIND_FLAG_LIST_IN_TAB
+    },
+    {
         Str8Lit("explorer"),
         Str8Lit("Opens a tab that shows the flights and the View files."),
         Str8Lit("files,views,logs,bin,fli,flv,flights"),
@@ -2014,6 +2021,7 @@ Str8 APP_REGISTERS_SLOT_CODE_NAME_TABLE[APP_REGISTERS_SLOT_COUNT] = {
     Str8Lit("Cursor"),
     Str8Lit("Mark"),
     Str8Lit("FlightIndex"),
+    Str8Lit("TimeUSecs"),
     Str8Lit("TextKey"),
     Str8Lit("Expression"),
     Str8Lit("UI"),
@@ -2087,6 +2095,10 @@ r1u64 APP_REGISTERS_SLOT_RANGE_TABLE[APP_REGISTERS_SLOT_COUNT] = {
     {
         OFFSETOF(AppRegisters, FlightIndex),
         OFFSETOF(AppRegisters, FlightIndex) + sizeof(u32)
+    },
+    {
+        OFFSETOF(AppRegisters, TimeUSecs),
+        OFFSETOF(AppRegisters, TimeUSecs) + sizeof(u64)
     },
     {
         OFFSETOF(AppRegisters, TextKey),
@@ -2173,7 +2185,7 @@ Str8 APP_TAB_FAST_PATH_QUERY_NAME[APP_COMMAND_KIND_COUNT - APP_COMMAND_KIND_FIRS
     Str8Lit("")
 };
 
-AppVocabInfo APP_VOCAB_INFO_TABLE[184] = {
+AppVocabInfo APP_VOCAB_INFO_TABLE[185] = {
     { 
         Str8Lit("view"),
         Str8Lit("views"),
@@ -2276,6 +2288,13 @@ AppVocabInfo APP_VOCAB_INFO_TABLE[184] = {
         Str8Lit("flv"),
         Str8Lit(""),
         Str8Lit("FLV"),
+        Str8Lit(""),
+        APP_ICON_KIND_FILE_OUTLINE
+    },
+    { 
+        Str8Lit("toggle_source"),
+        Str8Lit(""),
+        Str8Lit("Toggle Source"),
         Str8Lit(""),
         APP_ICON_KIND_FILE_OUTLINE
     },
@@ -10005,6 +10024,26 @@ AppFrame(void)
                 NULL,
                 NULL,
                 {}
+            },
+            {
+                "text"_s8,
+                FALSE,
+                FALSE,
+                FALSE,
+                NULL,
+                NULL,
+                {},
+                APP_VIEW_UI_FUNC_NAME(Text)
+            },
+            {
+                "flv_view"_s8,
+                FALSE,
+                FALSE,
+                FALSE,
+                NULL,
+                NULL,
+                {},
+                APP_VIEW_UI_FUNC_NAME(FLVView)
             }
         };
 
@@ -10038,10 +10077,6 @@ AppFrame(void)
                 {
                     "explorer"_s8,
                     APP_VIEW_UI_FUNC_NAME(Explorer)
-                },
-                {
-                    "flv_view"_s8,
-                    APP_VIEW_UI_FUNC_NAME(FLVView)
                 }
             };
 
@@ -12072,7 +12107,7 @@ AppFrame(void)
                                 StrMatch(Child->String, Registers()->String, 0) &&
                                 ConfigNodeChildFromStr(
                                     Child,
-                                    "root"_s8
+                                    "scope"_s8
                                 ) == EMPTY_CFG_NODE_VALUE &&
                                 StrMatch(
                                     ConfigNodeChildFromStr(
@@ -12326,6 +12361,35 @@ AppFrame(void)
                             VS->TailArenaExt = NULL;
                             VS->ScrollPosition = {};
                             VS->QueryIsOpen = FALSE;
+                        }
+                    } break;
+
+                    case APP_COMMAND_KIND_TOGGLE_SOURCE: {
+                        ConfigNode* Tab = ConfigNodeFromID(Registers()->Tab);
+                        Str8 Path = ConfigNodeChildFromStr(
+                            Tab, 
+                            "file"_s8
+                        )->Head->String;
+                        b32 IsFLV = StrMatch(
+                            StrSkipLastDot(Path),
+                            "flv"_s8,
+                            STR_MATCH_ALL_CASES
+                        );
+
+                        // NOTE(nc): the tab keeps its file and its config.
+                        //         : only the view of the file is another
+                        //         : one, so the layout and the ranges are
+                        //         : there when the tab is flipped back.
+                        if (IsFLV && StrMatch(Tab->String, "flv_view"_s8, 0)) {
+                            AppCmd(
+                                APP_COMMAND_KIND_SET_TAB_VIEW,
+                                __Registers.String = "text"_s8
+                            );
+                        } else if (IsFLV && StrMatch(Tab->String, "text"_s8, 0)) {
+                            AppCmd(
+                                APP_COMMAND_KIND_SET_TAB_VIEW,
+                                __Registers.String = "flv_view"_s8
+                            );
                         }
                     } break;
 

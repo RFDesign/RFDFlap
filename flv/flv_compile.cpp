@@ -3,6 +3,7 @@
 #include "nc_memory.h"
 #include "nc_content.h"
 #include "nc_file_stream.h"
+#include "nc_sync.h"
 
 #include "flv_compile.h"
 #include "flv_schema.h"
@@ -14,6 +15,7 @@
 #include "flv_symbol_table.h"
 
 FLVClosureTable FLV_CLOSURES = {};
+FLVShapeTable FLV_SHAPES = {};
 
 INTERNAL void
 FLVCompilerSchemaSet(
@@ -227,12 +229,157 @@ FLVClosureUpdate(Str8 Path, FLVUnit const* Unit)
     }
 }
 
+void
+FLVShapeTableInit(void)
+{
+    FLV_SHAPES.MemPool = ArenaAlloc();
+    FLV_SHAPES.Mtx = MutexAlloc();
+    FLV_SHAPES.SlotsCount = 256;
+    FLV_SHAPES.Slots = ArenaPushArrayZero(
+        FLV_SHAPES.MemPool,
+        FLVShape*,
+        FLV_SHAPES.SlotsCount
+    );
+}
+
+// NOTE(nc): the shape set of a list of flights: the shapes that its
+//         : flights have, each one time, with one flight for each. the
+//         : key of the set is from the shapes alone, so a flight with a
+//         : shape that the list has already does not change it. a flight
+//         : that is not loaded has no shape yet and is left out, and it
+//         : is not waited for. the result is FALSE when the list has
+//         : flights and none of them is loaded.
+INTERNAL b32
+FLVShapeSetKeyFromFlights(
+    Access* Acc,
+    FLIKey const* Keys,
+    u64 KeysCount,
+    OUT u64* SetKey
+) {
+    TempArena Scratch = GetScratch(NULL, 0);
+    u64* Hashes = ArenaPushArray(Scratch.MemPool, u64, KeysCount);
+    FLIKey* Flights = ArenaPushArray(Scratch.MemPool, FLIKey, KeysCount);
+    u32 Count = 0;
+
+    MutexLock(FLV_SHAPES.Mtx);
+
+    for (u64 Index = 0; Index < KeysCount; ++Index) {
+        FLIKey Flight = Keys[Index];
+        u64 SlotIndex = (
+            (Flight.U64[0] ^ Flight.U64[1]) % FLV_SHAPES.SlotsCount
+        );
+        FLVShape* Shape = FLV_SHAPES.Slots[SlotIndex];
+
+        for ( ; Shape && Shape->Flight != Flight; Shape = Shape->Next);
+
+        if (!Shape) {
+            FLIParsed* FLI = FLIParsedFromKey(Acc, Flight, FALSE, 0);
+
+            if (FLI == EMPTY_FLI_PARSED_VALUE)
+                continue;
+
+            Shape = ArenaPushArrayZero(FLV_SHAPES.MemPool, FLVShape, 1);
+            Shape->Flight = Flight;
+            Shape->Hash = Hash(FLI);
+            SLL_STACK_PUSH(FLV_SHAPES.Slots[SlotIndex], Shape);
+        }
+
+        // NOTE(nc): the shapes are kept in order, so the key is the same
+        //         : for any order of the flights
+        u32 Cursor = 0;
+
+        for (
+            ; 
+            Cursor < Count && Hashes[Cursor] < Shape->Hash; 
+            ++Cursor
+        );
+
+        if (Cursor < Count && Hashes[Cursor] == Shape->Hash)
+            continue;
+
+        for (u32 Move = Count; Move > Cursor; --Move) {
+            Hashes[Move] = Hashes[Move - 1];
+            Flights[Move] = Flights[Move - 1];
+        }
+
+        Hashes[Cursor] = Shape->Hash;
+        Flights[Cursor] = Flight;
+        ++Count;
+    }
+
+    b32 Result = (Count || !KeysCount);
+
+    if (Result) {
+        u64 Key = Count;
+
+        for (u32 Index = 0; Index < Count; ++Index)
+            Key = (Key * 0x9E3779B97F4A7C15ULL) ^ Hashes[Index];
+
+        FLVShapeSet* Set = FLV_SHAPES.HeadSet;
+
+        for ( ; Set && Set->Key != Key; Set = Set->Next);
+
+        if (!Set) {
+            Set = ArenaPushArrayZero(FLV_SHAPES.MemPool, FLVShapeSet, 1);
+            Set->Key = Key;
+            Set->Count = Count;
+
+            if (Count) {
+                Set->Flights = ArenaPushArray(
+                    FLV_SHAPES.MemPool,
+                    FLIKey,
+                    Count
+                );
+            }
+
+            SLL_STACK_PUSH(FLV_SHAPES.HeadSet, Set);
+        }
+
+        // NOTE(nc): the flights of the set are the ones of the newest
+        //         : list, so a flight that was taken out of the list is
+        //         : not asked for again
+        MemCpy(
+            Set->Flights,
+            Flights,
+            MIN(Count, Set->Count) * sizeof(FLIKey)
+        );
+        *SetKey = Key;
+    }
+
+    MutexUnlock(FLV_SHAPES.Mtx);
+    ReleaseScratch(Scratch);
+
+    return Result;
+}
+
+INTERNAL b32
+FLVShapeSetFlights(Arena* MemPool, u64 Key, OUT FLIKeyArray* Flights)
+{
+    b32 Result = FALSE;
+
+    MutexLock(FLV_SHAPES.Mtx);
+
+    FLVShapeSet* Set = FLV_SHAPES.HeadSet;
+
+    for ( ; Set && Set->Key != Key; Set = Set->Next);
+
+    if (Set) {
+        Flights->Count = Set->Count;
+        Flights->V = ArenaPushArray(MemPool, FLIKey, Set->Count);
+        MemCpy(Flights->V, Set->Flights, Set->Count * sizeof(FLIKey));
+        Result = TRUE;
+    }
+
+    MutexUnlock(FLV_SHAPES.Mtx);
+
+    return Result;
+}
+
 INTERNAL Str8
 FLVUnitKey(
     Arena* MemPool, 
     Str8 Path, 
-    FLIKey const* Keys, 
-    u64 KeysCount,
+    u64 ShapeSetKey,
     u128 RootHash,
     u64 ImportsHash,
     Str8 const* SearchPaths,
@@ -242,7 +389,7 @@ FLVUnitKey(
 
     ListPush(MemPool, &Parts, Str8Struct(&Path.Size));
     ListPush(MemPool, &Parts, Path);
-    ListPush(MemPool, &Parts, FLVFlightSetKey(MemPool, Keys, KeysCount));
+    ListPush(MemPool, &Parts, Str8Struct(&ShapeSetKey));
     ListPush(MemPool, &Parts, Str8Struct(&RootHash));
     ListPush(MemPool, &Parts, Str8Struct(&ImportsHash));
     ListPush(MemPool, &Parts, Str8Struct(&SearchPathsCount));
@@ -442,17 +589,13 @@ FLVUnitObjectCreate(
     Access* Acc = AccessOpen();
     u64 Offset = 0;
     Str8 Path = {};
-    u64 KeysCount = 0;
+    u64 ShapeSetKey = 0;
     u128 RootHash = {};
 
     Offset += SerialPopStruct(Key, Offset, &Path.Size);
     Path.Str = ArenaPushArray(Scratch.MemPool, u8, Path.Size);
     Offset += SerialPop(Key, Offset, Path.Str, Path.Size, 1);
-    Offset += SerialPopStruct(Key, Offset, &KeysCount);
-
-    FLIKey* Keys = ArenaPushArray(Scratch.MemPool, FLIKey, KeysCount);
-
-    Offset += SerialPop(Key, Offset, Keys, KeysCount * sizeof(FLIKey), 1);
+    Offset += SerialPopStruct(Key, Offset, &ShapeSetKey);
     Offset += SerialPopStruct(Key, Offset, &RootHash);
     Offset += sizeof(u64);
 
@@ -484,15 +627,27 @@ FLVUnitObjectCreate(
         );
     }
 
-    FLVCompiler* Compiler = FLVCompilerLock();
-    u64 SetHash = Hash(FLVFlightSetKey(Scratch.MemPool, Keys, KeysCount));
-    b32 SchemaReady = FLVCompilerSchemaUpdate(
-        Compiler, 
-        Acc, 
-        Keys, 
-        KeysCount, 
-        SetHash
+    FLIKeyArray Flights = {};
+    b32 SchemaReady = FLVShapeSetFlights(
+        Scratch.MemPool,
+        ShapeSetKey,
+        &Flights
     );
+    FLVCompiler* Compiler = FLVCompilerLock();
+
+    // NOTE(nc): the schema is made from one flight of each shape. the
+    //         : compiler keeps it for as long as the units that it makes
+    //         : have this shape set.
+    if (SchemaReady) {
+        SchemaReady = FLVCompilerSchemaUpdate(
+            Compiler, 
+            Acc, 
+            Flights.V, 
+            Flights.Count, 
+            ShapeSetKey
+        );
+    }
+
     Str8 Source = CDataFromHash(Acc, RootHash);
 
     if (!SchemaReady || !Source.Size) {
@@ -729,6 +884,11 @@ FLVUnitFromPath(
     if (RootHash == u128{})
         return NULL;
 
+    u64 ShapeSetKey = 0;
+
+    if (!FLVShapeSetKeyFromFlights(Acc, Keys, KeysCount, &ShapeSetKey))
+        return NULL;
+
     TempArena Scratch = GetScratch(NULL, 0);
     FLVClosure* Closure = FLVClosureFromPath(Path);
     u64 ImportsHash = 0;
@@ -749,8 +909,7 @@ FLVUnitFromPath(
     Str8 Key = FLVUnitKey(
         Scratch.MemPool, 
         Path, 
-        Keys, 
-        KeysCount, 
+        ShapeSetKey, 
         RootHash, 
         ImportsHash,
         SearchPaths,

@@ -51,6 +51,7 @@ enum AppRegistersSlot {
     APP_REGISTERS_SLOT_CURSOR,
     APP_REGISTERS_SLOT_MARK,
     APP_REGISTERS_SLOT_FLIGHT_INDEX,
+    APP_REGISTERS_SLOT_TIME_USECS,
     APP_REGISTERS_SLOT_TEXT_KEY,
     APP_REGISTERS_SLOT_EXPRESSION,
     APP_REGISTERS_SLOT_UI_KEY,
@@ -223,6 +224,7 @@ enum AppCommandKind {
     APP_COMMAND_KIND_EXPORT_TABLE_TXT,
     APP_COMMAND_KIND_EXPORT_TAB_PNG,
     APP_COMMAND_KIND_COPY_TAB_IMAGE,
+    APP_COMMAND_KIND_TOGGLE_SOURCE,
     APP_COMMAND_KIND_OPEN_EXPLORER,
     APP_COMMAND_KIND_OPEN_FLV,
     APP_COMMAND_KIND_COUNT,
@@ -245,7 +247,7 @@ enum : u32 {
     APP_COMMAND_KIND_FLAG_LIST_IN_TAB        = (1 << 1),
     APP_COMMAND_KIND_FLAG_LIST_IN_TEXT_POINT = (1 << 2),
     APP_COMMAND_KIND_FLAG_LIST_IN_TEXT_RANGE = (1 << 3),
-    APP_COMMAND_KIND_FLAG_LIST_IN_FILE = (1 << 4)
+    APP_COMMAND_KIND_FLAG_LIST_IN_FILE       = (1 << 4)
 };
 
 typedef u32 AppCommandBindingButtonFlag;
@@ -397,6 +399,7 @@ enum AppCodeColourSlotKind {
     X.Cursor = Registers()->Cursor,                                   \
     X.Mark = Registers()->Mark,                                       \
     X.FlightIndex = Registers()->FlightIndex,                         \
+    X.TimeUSecs = Registers()->TimeUSecs,                             \
     X.TextKey = Registers()->TextKey,                                 \
     X.Expression = Registers()->Expression,                           \
     X.UI = Registers()->UI,                                           \
@@ -552,6 +555,7 @@ struct AppRegisters {
     TextPoint            Cursor;
     TextPoint            Mark;
     u32                  FlightIndex;
+    u64                  TimeUSecs;
     CKey                 TextKey;
     Str8                 Expression;
     UIKey                UI;
@@ -1062,7 +1066,7 @@ extern r1u64 APP_REGISTERS_SLOT_RANGE_TABLE[APP_REGISTERS_SLOT_COUNT];
 extern Str8 APP_CODE_COLOUR_SLOT_NAME_TABLE[14];
 extern Str8 APP_TAB_FAST_PATH_VIEW_NAME_TABLE[APP_COMMAND_KIND_COUNT - APP_COMMAND_KIND_FIRST_TAB_FAST_PATH_CMD];
 extern Str8 APP_TAB_FAST_PATH_QUERY_NAME[APP_COMMAND_KIND_COUNT - APP_COMMAND_KIND_FIRST_TAB_FAST_PATH_CMD];
-extern AppVocabInfo APP_VOCAB_INFO_TABLE[184];
+extern AppVocabInfo APP_VOCAB_INFO_TABLE[185];
 extern const Str8 APP_ICON_FONT_BYTES;
 extern const Str8 APP_DEFAULT_CODE_FONT_BYTES;
 extern const Str8 APP_DEFAULT_MAIN_FONT_BYTES;

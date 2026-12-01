@@ -54,7 +54,9 @@ FLAPFlightCheckStore(ConfigNode* File, b32 IsChecked)
     ConfigNodeNewReplace(
         APP_STATE->Config,
         Enabled,
-        IsChecked ? "1"_s8 : "0"_s8
+        IsChecked 
+            ? "1"_s8 
+            : "0"_s8
     );
 }
 
@@ -212,9 +214,8 @@ FLAPExportPath(
     u32 NodeIndex,
     FLAPExportKind Kind
 ) {
-    Str8 Path = AppViewFilePath();
-    Str8 Folder = StrChopLastSlash(Path);
-    Str8 Name = StrSkipLastSlash(Path);
+    Str8 Folder = StrChopLastSlash(Ctx->Path);
+    Str8 Name = StrSkipLastSlash(Ctx->Path);
     Str8 Title = Ctx->Unit->LayoutNames[NodeIndex];
 
     // NOTE(nc): the name of the FLV file with no extension
@@ -248,9 +249,8 @@ FLAPExportPath(
 
 // NOTE(nc): <folder of the FLV>/<name of the FLV>_<timestamp>.png
 INTERNAL Str8
-FLAPTabExportPath(Arena* MemPool)
+FLAPTabExportPath(Arena* MemPool, Str8 Path)
 {
-    Str8 Path = AppViewFilePath();
     Str8 Result = ArenaPushStrFmt(
         MemPool,
         "%S/%S_%llu.%S",
@@ -475,74 +475,93 @@ FLAPAnalysisMap(
     }
 }
 
-// NOTE(nc): the config of a child scope, by its place in its parent. it
-//         : is made when there is none.
-INTERNAL ConfigNode*
-FLAPScopeChildConfig(ConfigNode* Parent, u32 Ordinal)
+// NOTE(nc): what a scope is found by: its name, or for a scope with no
+//         : name, its place in its parent. a name stays when a scope is
+//         : added next to it, and a place does not.
+INTERNAL Str8
+FLAPScopeKey(Arena* MemPool, FLVUnit const* Unit, u32 NodeIndex)
 {
-    ConfigNode* Result = EMPTY_CFG_NODE_VALUE;
-    ConfigNode* Scope = Parent->Head;
+    Str8 Result = Unit->LayoutNames[NodeIndex];
 
-    for (u32 Index = 0; Index <= Ordinal; ++Index) {
-        for (
-            ;
-            Scope != EMPTY_CFG_NODE_VALUE &&
-            !StrMatch(Scope->String, "flv_scope"_s8, 0);
-            Scope = Scope->Next
+    if (!Result.Size) {
+        Result = ArenaPushStrFmt(
+            MemPool,
+            "%u",
+            Unit->Lowered.Layout[NodeIndex].Ordinal
         );
-
-        if (Scope == EMPTY_CFG_NODE_VALUE) {
-            Scope = ConfigNodeNew(
-                APP_STATE->Config,
-                Parent,
-                "flv_scope"_s8
-            );
-        }
-
-        Result = Scope;
-        Scope = Scope->Next;
     }
 
     return Result;
 }
 
-// NOTE(nc): a copy of the view as a new tab, next to it, that shows one
-//         : scope of the layout. the copy has all the config of the view,
-//         : so it starts with the same ranges and cameras. its root is
-//         : the path to the scope: the place of each scope in its parent,
-//         : from the top of the layout.
-INTERNAL void
-FLAPViewPullOut(FLAPViewTabCtx* Ctx, u32 NodeIndex)
+// NOTE(nc): the config of a child scope, by its key. it is made when
+//         : there is none.
+INTERNAL ConfigNode*
+FLAPScopeChildConfig(ConfigNode* Parent, Str8 Key)
 {
-    FLVLayoutNode const* Layout = Ctx->Unit->Lowered.Layout;
-    ConfigNode* Tab = ConfigNodeCpy(APP_STATE->Config, Ctx->View);
-    ConfigNode* Root = ConfigNodeChildFromStrOrAlloc(
-        APP_STATE->Config,
-        Tab,
-        "root"_s8
-    );
+    ConfigNode* Result = EMPTY_CFG_NODE_VALUE;
 
-    ConfigNodeReleaseAllChildren(APP_STATE->Config, Root);
+    for (
+        ConfigNode* Child = Parent->Head;
+        Child != EMPTY_CFG_NODE_VALUE;
+        Child = Child->Next
+    ) {
+        if (
+            StrMatch(Child->String, "flv_scope"_s8, 0) &&
+            StrMatch(
+                ConfigNodeChildFromStr(Child, "name"_s8)->Head->String,
+                Key,
+                0
+            )
+        ) {
+            Result = Child;
+            break;
+        }
+    }
 
-    // NOTE(nc): the path is read from the scope up, so each step goes in
-    //         : at the head
-    for (u32 Index = NodeIndex; Index != 0; Index = Layout[Index].Parent) {
-        ConfigNode* Step = ConfigNodeAlloc(APP_STATE->Config);
-
-        ConfigNodeEquipStr(
+    if (Result == EMPTY_CFG_NODE_VALUE) {
+        Result = ConfigNodeNew(APP_STATE->Config, Parent, "flv_scope"_s8);
+        ConfigNodeNew(
             APP_STATE->Config,
-            Step,
-            "%u",
-            Layout[Index].Ordinal
-        );
-        ConfigNodeInsertChild(
-            APP_STATE->Config,
-            Root,
-            EMPTY_CFG_NODE_VALUE,
-            Step
+            ConfigNodeNew(APP_STATE->Config, Result, "name"_s8),
+            Key
         );
     }
 
+    return Result;
+}
+
+// NOTE(nc): a new tab, next to the view, that shows one scope of the
+//         : layout. it is a copy of the view, so it has its settings, its
+//         : ranges and its cameras. its scope is the path to the scope:
+//         : the key of each scope from the top of the layout, with a
+//         : slash between two of them.
+INTERNAL void
+FLAPScopeOpenTab(FLAPViewTabCtx* Ctx, u32 NodeIndex)
+{
+    TempArena Scratch = GetScratch(NULL, 0);
+    FLVLayoutNode const* Layout = Ctx->Unit->Lowered.Layout;
+    ConfigNode* Tab = ConfigNodeCpy(APP_STATE->Config, Ctx->View);
+    Str8 Path = {};
+
+    for (u32 Index = NodeIndex; Index != 0; Index = Layout[Index].Parent) {
+        Str8 Key = FLAPScopeKey(Scratch.MemPool, Ctx->Unit, Index);
+
+        Path = Path.Size
+            ? ArenaPushStrFmt(
+                Scratch.MemPool,
+                "%S/%S",
+                PRINT_STR(Key),
+                PRINT_STR(Path)
+            )
+            : Key;
+    }
+
+    ConfigNodeNewReplace(
+        APP_STATE->Config,
+        ConfigNodeChildFromStrOrAlloc(APP_STATE->Config, Tab, "scope"_s8),
+        Path
+    );
     ConfigNodeInsertChild(
         APP_STATE->Config,
         Ctx->View->Parent,
@@ -550,6 +569,7 @@ FLAPViewPullOut(FLAPViewTabCtx* Ctx, u32 NodeIndex)
         Tab
     );
     AppCmd(APP_COMMAND_KIND_FOCUS_TAB, __Registers.Tab = Tab->ID);
+    ReleaseScratch(Scratch);
 }
 
 INTERNAL void
@@ -740,7 +760,7 @@ FLAPAnalysisUI(
                         );
 
                         if (PullOutClicked)
-                            FLAPViewPullOut(Ctx, NodeIndex);
+                            FLAPScopeOpenTab(Ctx, NodeIndex);
                     }
 
                     UISpacer(UI_EM(0.5f, 1.0f));
@@ -1005,34 +1025,6 @@ FLAPLayoutRecDepthFirstPre(
     return Result;
 }
 
-internal Str8
-FLAPLayoutShape(Arena* MemPool, FLVUnit const* Unit) {
-    FLVLayoutNode const* Layout = Unit->Lowered.Layout;
-    Str8 Result = {};
-
-    for (
-        u32 Index = 0;
-        Index != U32_MAX;
-        Index = FLAPLayoutRecDepthFirstPre(Layout, 0, Index).Next
-    ) {
-        FLVLayoutNode const* Node = &Layout[Index];
-
-        if (Node->AnalysisIndex != U32_MAX)
-            continue;
-
-        Result = Result.Size
-            ? ArenaPushStrFmt(
-                MemPool,
-                "%S.%u",
-                PRINT_STR(Result),
-                Node->ChildCount
-            )
-            : ArenaPushStrFmt(MemPool, "%u", Node->ChildCount);
-    }
-
-    return Result;
-}
-
 internal void
 FLAPLayoutUI(FLAPViewTabCtx* Ctx, r2f32 Rect) {
     TempArena Scratch = GetScratch(NULL, 0);
@@ -1144,7 +1136,7 @@ FLAPLayoutUI(FLAPViewTabCtx* Ctx, r2f32 Rect) {
         } else {
             Axis2D Axis = (Node->Depth & 1) ? AXIS_2D_X : AXIS_2D_Y;
             u32 Count = Node->ChildCount;
-            f32 Remaining = 1.0f;
+            f32 Sum = 0.0f;
             f32 Offset = 0.0f;
             u32 FreeCount = 0;
 
@@ -1153,51 +1145,55 @@ FLAPLayoutUI(FLAPViewTabCtx* Ctx, r2f32 Rect) {
             if (Count)
                 Task->ChildrenSize -= (f32) (Count - 1) * Boundary;
 
-            ConfigNode* Scope = Task->Config->Head;
-
+            // NOTE(nc): a scope with no size takes an equal share, and
+            //         : then all the sizes are scaled so that they fill
+            //         : the parent. so a scope that is added gets room
+            //         : from the others, and a scope that is taken away
+            //         : gives its room to them.
             for (u32 Child = 0; Child < Count; ++Child) {
-                FLAPLayoutTask* ChildTask = &Tasks[Node->HeadChild + Child];
+                u32 ChildIndex = Node->HeadChild + Child;
+                FLAPLayoutTask* ChildTask = &Tasks[ChildIndex];
 
-                for (
-                    ;
-                    (
-                        Scope != EMPTY_CFG_NODE_VALUE &&
-                        !StrMatch(Scope->String, "flv_scope"_s8, 0)
-                    );
-                    Scope = Scope->Next
+                ChildTask->Config = FLAPScopeChildConfig(
+                    Task->Config,
+                    FLAPScopeKey(Scratch.MemPool, Ctx->Unit, ChildIndex)
                 );
-
-                if (Scope == EMPTY_CFG_NODE_VALUE) {
-                    Scope = ConfigNodeNew(
-                        APP_STATE->Config,
-                        Task->Config,
-                        "flv_scope"_s8
-                    );
-                }
-
-                ChildTask->Config = Scope;
-                Scope = Scope->Next;
 
                 Str8 Value = ConfigNodeChildFromStr(
                     ChildTask->Config,
                     "size"_s8
                 )->Head->String;
 
-                if (Value.Size) {
+                if (Value.Size)
                     ChildTask->PercentOfParent = (f32) F64FromStr(Value);
-                    Remaining -= ChildTask->PercentOfParent;
-                } else {
+
+                if (!(ChildTask->PercentOfParent > 0.0f)) {
+                    ChildTask->PercentOfParent = 1.0f / (f32) Count;
                     ++FreeCount;
                 }
+
+                Sum += ChildTask->PercentOfParent;
             }
 
-            Remaining = CLAMP_BOT(0.0f, Remaining);
+            // NOTE(nc): the scaled sizes are stored, so that a drag of a
+            //         : boundary moves only its two scopes. a parent with
+            //         : no size in it stores none.
+            b32 IsStored = (
+                FreeCount != Count &&
+                (FreeCount || AbsF32(Sum - 1.0f) > 0.001f)
+            );
 
             for (u32 Child = 0; Child < Count; ++Child) {
                 FLAPLayoutTask* ChildTask = &Tasks[Node->HeadChild + Child];
 
-                if (ChildTask->PercentOfParent == 0.0f)
-                    ChildTask->PercentOfParent = Remaining / (f32) FreeCount;
+                ChildTask->PercentOfParent /= Sum;
+
+                if (IsStored) {
+                    FLAPScopeSizeStore(
+                        ChildTask->Config,
+                        ChildTask->PercentOfParent
+                    );
+                }
 
                 ChildTask->Rect = Task->Rect;
                 ChildTask->Rect.Point0.V[Axis] = RoundF32(
@@ -1249,7 +1245,7 @@ FLAPGraphCaptureExport(
             FLAP_EXPORT_KIND_PNG,
             &Source,
             Graph->IsTabCapture
-                ? FLAPTabExportPath(MemPool)
+                ? FLAPTabExportPath(MemPool, Ctx->Path)
                 : FLAPExportPath(
                     MemPool,
                     Ctx,
@@ -1327,75 +1323,99 @@ FLAPGraphSettingsFromView(void)
     return Result;
 }
 
-// NOTE(nc): the other tabs, in all the windows, that show the FLV file of
-//         : the view and whose time is not unlinked.
-INTERNAL ConfigNodePtrList
-FLAPTimeLinkedViews(Arena* MemPool, ConfigNode* View)
+// NOTE(nc): the time range that the linked tabs of an FLV file share. it
+//         : is one config of the session, found by the file, so a tab
+//         : in any window reads and writes the same range. it is made
+//         : when there is none.
+INTERNAL ConfigNode*
+FLAPTimeConfigFromPath(Str8 Path)
 {
-    ConfigNodePtrList Result = {};
-    Str8 Path = ConfigNodeChildFromStr(View, "file"_s8)->Head->String;
-    ConfigNodePtrList Windows = ConfigNodeTopLevelListFromStr(
-        MemPool,
-        "window"_s8
+    ConfigNode* Session = ConfigNodeChildFromStr(
+        ConfigNodeRoot(),
+        "session"_s8
     );
+    ConfigNode* Result = EMPTY_CFG_NODE_VALUE;
 
-    for (ConfigNodePtrNode* N = Windows.Head; N; N = N->Next) {
-        ConfigPanelTree Panels = ConfigPanelTreeFromConfig(MemPool, N->V);
-
-        for (
-            ConfigPanelNode* Panel = Panels.Root;
-            Panel != EMPTY_CFG_PANEL_NODE_VALUE;
-            Panel = ConfigPanelNodeRecDepthFirstPre(Panels.Root, Panel).Next
+    for (
+        ConfigNode* Child = Session->Head;
+        Child != EMPTY_CFG_NODE_VALUE;
+        Child = Child->Next
+    ) {
+        if (
+            StrMatch(Child->String, "flv_time"_s8, 0) &&
+            PathMatchNormalised(
+                ConfigNodeChildFromStr(Child, "file"_s8)->Head->String,
+                Path
+            )
         ) {
-            for (
-                ConfigNodePtrNode* TabNode = Panel->Tabs.Head;
-                TabNode;
-                TabNode = TabNode->Next
-            ) {
-                ConfigNode* Tab = TabNode->V;
-                Str8 Unlink = ConfigNodeChildFromStr(
-                    Tab,
-                    "unlink_time"_s8
-                )->Head->String;
-
-                if (
-                    Tab == View ||
-                    !StrMatch(Tab->String, View->String, 0) ||
-                    !StrMatch(
-                        ConfigNodeChildFromStr(Tab, "file"_s8)->Head->String,
-                        Path,
-                        0
-                    )
-                ) {
-                    continue;
-                }
-
-                if (
-                    Unlink.Size &&
-                    EvalValueFromStrFmt(
-                        "raw((bool)(%S))",
-                        PRINT_STR(Unlink)
-                    ).U64
-                ) {
-                    continue;
-                }
-
-                ListPush(MemPool, &Result, Tab);
-            }
+            Result = Child;
+            break;
         }
+    }
+
+    if (Result == EMPTY_CFG_NODE_VALUE) {
+        Result = ConfigNodeNew(APP_STATE->Config, Session, "flv_time"_s8);
+        ConfigNodeNew(
+            APP_STATE->Config,
+            ConfigNodeNew(APP_STATE->Config, Result, "file"_s8),
+            Path
+        );
     }
 
     return Result;
 }
 
+// NOTE(nc): a time range has the same two children in the config of a
+//         : link and in the config of a tab, so it is read and stored
+//         : here only. a config with no range gives an empty one.
+INTERNAL r1u64
+FLAPTimeRangeFromConfig(ConfigNode* Config)
+{
+    Str8 Min = ConfigNodeChildFromStr(Config, "time_min"_s8)->Head->String;
+    Str8 Max = ConfigNodeChildFromStr(Config, "time_max"_s8)->Head->String;
+    r1u64 Result = {};
+
+    if (Min.Size && Max.Size) {
+        Result = Rng(
+            EvalValueFromStrFmt("raw((uint64)(%S))", PRINT_STR(Min)).U64,
+            EvalValueFromStrFmt("raw((uint64)(%S))", PRINT_STR(Max)).U64
+        );
+    }
+
+    return Result;
+}
+
+INTERNAL void
+FLAPTimeRangeStore(ConfigNode* Config, r1u64 Range)
+{
+    ConfigNodeNewReplace(
+        APP_STATE->Config,
+        ConfigNodeChildFromStrOrAlloc(
+            APP_STATE->Config,
+            Config,
+            "time_min"_s8
+        ),
+        "0x%llX",
+        Range.Min
+    );
+    ConfigNodeNewReplace(
+        APP_STATE->Config,
+        ConfigNodeChildFromStrOrAlloc(
+            APP_STATE->Config,
+            Config,
+            "time_max"_s8
+        ),
+        "0x%llX",
+        Range.Max
+    );
+}
+
 APP_VIEW_UI_FUNC_DEF(FLVView)
 {
-    UNUSED(Eval);
-
     TempArena Scratch = GetScratch(NULL, 0);
     FLAPViewTabState* State = GetAppViewState(FLAPViewTabState);
     Access* Acc = APP_STATE->FrameAccess;
-    Str8 Path = AppViewFilePath();
+    Str8 Path = AppFilePathFromEval(Scratch.MemPool, Eval);
     FLAPFlightSet Flights = FLAPFlightSetFromConfig(Scratch.MemPool);
     ConfigNodePtrList SearchPathList = ConfigNodeTopLevelListFromStr(
         Scratch.MemPool,
@@ -1481,25 +1501,6 @@ APP_VIEW_UI_FUNC_DEF(FLVView)
             State->HasFlight = TRUE;
 
             if (State->UnitHash != Unit->Hash) {
-                Str8 Shape = FLAPLayoutShape(Scratch.MemPool, Unit);
-                ConfigNode* ShapeNode = ConfigNodeChildFromStrOrAlloc(
-                    APP_STATE->Config,
-                    View,
-                    "shape"_s8
-                );
-
-                if (!StrMatch(ShapeNode->Head->String, Shape, 0)) {
-                    ConfigNodeRelease(
-                        APP_STATE->Config,
-                        ConfigNodeChildFromStr(View, "flv_scope"_s8)
-                    );
-                    ConfigNodeNewReplace(
-                        APP_STATE->Config, 
-                        ShapeNode, 
-                        Shape
-                    );
-                }
-
                 State->Graph.HasHotKey = FALSE;
                 State->HasHotTable = FALSE;
                 State->UnitHash = Unit->Hash;
@@ -1529,90 +1530,104 @@ APP_VIEW_UI_FUNC_DEF(FLVView)
             Ctx.FLI = FLI;
             Ctx.State = State;
             Ctx.View = View;
+            Ctx.Path = Path;
 
             // NOTE(nc): the scope that the view shows. it is all the
-            //         : layout, or for a view that was pulled out, the
-            //         : scope at the end of the path in its config. each
-            //         : scope has a config under the config of its parent
-            //         : scope, in the order of the layout, and the first
-            //         : scope is under the view. a step that the layout
-            //         : does not have ends the path.
+            //         : layout, or the scope at the end of the path in
+            //         : the scope setting of the view. each scope has a
+            //         : config under the config of its parent scope,
+            //         : found by its key, and the first scope is under
+            //         : the view. a step that the layout does not have
+            //         : ends the path.
             Ctx.RootConfig = ConfigNodeChildFromStrOrAlloc(
                 APP_STATE->Config,
                 View,
                 "flv_scope"_s8
             );
 
-            for (
-                ConfigNode* Step = ConfigNodeChildFromStr(View, "root"_s8)->Head;
-                Step != EMPTY_CFG_NODE_VALUE;
-                Step = Step->Next
-            ) {
-                FLVLayoutNode const* Node = &Unit->Lowered.Layout[Ctx.Root];
-                u32 Ordinal = (u32) U64FromStr(Step->String);
-
-                if (
-                    Node->AnalysisIndex != U32_MAX ||
-                    Ordinal >= Node->ChildCount
-                ) {
-                    break;
-                }
-
-                Ctx.Root = Node->HeadChild + Ordinal;
-                Ctx.RootConfig = FLAPScopeChildConfig(Ctx.RootConfig, Ordinal);
-            }
-
-            r1u64 StoredTimeRange = Rng(
-                AppViewSettingFromNameU64("time_min"_s8),
-                AppViewSettingFromNameU64("time_max"_s8)
+            Str8 ScopePath = ArenaPushStrCpy(
+                Scratch.MemPool,
+                ConfigNodeChildFromStr(View, "scope"_s8)->Head->String
             );
 
-            State->Graph.TimeRangeUSecs = StoredTimeRange;
+            for (u64 Start = 0; Start < ScopePath.Size; ) {
+                FLVLayoutNode const* Node = &Unit->Lowered.Layout[Ctx.Root];
+                u64 End = Start;
+                u32 Next = U32_MAX;
 
-            // NOTE(nc): a view on its first frame that has no time range
-            //         : takes the one of a linked view, so a new tab of a
-            //         : file starts where its other tabs are. the range
-            //         : is not the stored one, so the end of the frame
-            //         : stores it.
-            if (
-                !State->HasPrevGraphSettings &&
-                StoredTimeRange.Min >= StoredTimeRange.Max &&
-                !AppViewSettingFromNameb32("unlink_time"_s8)
-            ) {
-                ConfigNodePtrList Linked = FLAPTimeLinkedViews(
-                    Scratch.MemPool,
-                    View
+                for (
+                    ;
+                    End < ScopePath.Size && ScopePath.Str[End] != '/';
+                    ++End
                 );
 
-                for (ConfigNodePtrNode* N = Linked.Head; N; N = N->Next) {
-                    Str8 Min = ConfigNodeChildFromStr(
-                        N->V,
-                        "time_min"_s8
-                    )->Head->String;
-                    Str8 Max = ConfigNodeChildFromStr(
-                        N->V,
-                        "time_max"_s8
-                    )->Head->String;
+                Str8 Key = StrSub(ScopePath, Rng(Start, End));
 
-                    if (!Min.Size || !Max.Size)
-                        continue;
-
-                    r1u64 Range = Rng(
-                        EvalValueFromStrFmt(
-                            "raw((uint64)(%S))",
-                            PRINT_STR(Min)
-                        ).U64,
-                        EvalValueFromStrFmt(
-                            "raw((uint64)(%S))",
-                            PRINT_STR(Max)
-                        ).U64
+                for (
+                    u32 Child = 0;
+                    Node->AnalysisIndex == U32_MAX && Child < Node->ChildCount;
+                    ++Child
+                ) {
+                    Str8 ChildKey = FLAPScopeKey(
+                        Scratch.MemPool,
+                        Unit,
+                        Node->HeadChild + Child
                     );
 
-                    if (Range.Min < Range.Max) {
-                        State->Graph.TimeRangeUSecs = Range;
+                    if (StrMatch(ChildKey, Key, 0)) {
+                        Next = Node->HeadChild + Child;
                         break;
                     }
                 }
+
+                if (Next == U32_MAX)
+                    break;
+
+                Ctx.Root = Next;
+                Ctx.RootConfig = FLAPScopeChildConfig(Ctx.RootConfig, Key);
+                Start = End + 1;
+            }
+
+            // NOTE(nc): the time range is in the config of the link of
+            //         : the file, or for a tab whose time is unlinked,
+            //         : in the config of the tab. a tab whose own config
+            //         : has no range starts from the other one, so the
+            //         : time stays when the link is turned on or off.
+            //         : a tab that waits for its fit has no range until
+            //         : the fit is done.
+            b32 IsLinked = !AppViewSettingFromNameb32("unlink_time"_s8);
+            ConfigNode* LinkConfig = FLAPTimeConfigFromPath(Path);
+            ConfigNode* TimeConfig = IsLinked ? LinkConfig : View;
+            r1u64 StoredTimeRange = FLAPTimeRangeFromConfig(TimeConfig);
+            r1u64 TimeRange = StoredTimeRange;
+
+            if (TimeRange.Min >= TimeRange.Max) {
+                TimeRange = FLAPTimeRangeFromConfig(
+                    IsLinked 
+                        ? View 
+                        : LinkConfig
+                );
+            }
+
+            if (State->IsTimeFitPending)
+                TimeRange = {};
+
+            State->Graph.TimeRangeUSecs = TimeRange;
+
+            // NOTE(nc): the cursor of the linked tabs of a file is the
+            //         : hover register that the graph under the mouse
+            //         : set in the frame before. a tab whose time is
+            //         : unlinked has its own cursor.
+            if (IsLinked) {
+                AppRegisters* Hover = AppGetHoverRegisters();
+
+                State->Graph.HasCursor = (
+                    APP_STATE->HoverRegistersSlot == APP_REGISTERS_SLOT_TIME_USECS &&
+                    PathMatchNormalised(Hover->FilePath, Path)
+                );
+
+                if (State->Graph.HasCursor)
+                    State->Graph.CursorTimeUSecs = Hover->TimeUSecs;
             }
 
             Ctx.GraphSettings = FLAPGraphSettingsFromView();
@@ -1787,6 +1802,7 @@ APP_VIEW_UI_FUNC_DEF(FLVView)
                 State->Graph.IsFitted = FALSE;
                 State->Graph.TimeRangeUSecs = {};
                 State->IsFitRequested = FALSE;
+                State->IsTimeFitPending = TRUE;
                 FLAPScopeConfigsRelease(
                     ConfigNodeChildFromStr(View, "flv_scope"_s8),
                     "flv_graph"_s8
@@ -1796,6 +1812,7 @@ APP_VIEW_UI_FUNC_DEF(FLVView)
             if (!State->Graph.IsFitted) {
                 State->Graph.FitRangeUSecs = {};
                 State->Graph.IsFitReady = TRUE;
+                State->IsTimeFitPending = FALSE;
             }
  
             UISetNextPreferredSize(AXIS_2D_X, UI_PERCENT(1.0f, 0.0f));
@@ -1861,64 +1878,56 @@ APP_VIEW_UI_FUNC_DEF(FLVView)
                 AppRequestFrame();
             }
 
-            if (
-                State->Graph.HasCursor != State->Graph.HasNextCursor ||
-                State->Graph.CursorTimeUSecs != State->Graph.NextCursorTimeUSecs
-            ) {
+            // NOTE(nc): a graph of this tab has the mouse. a linked tab
+            //         : gives the time to the hover register, for all
+            //         : the linked tabs in the next frame. only the tab
+            //         : with the mouse asks for that frame, and for one
+            //         : more when the mouse leaves, so a tab that only
+            //         : shows the cursor asks for none.
+            b32 IsCursorMoved = State->Graph.HasNextCursor
+                ? (
+                    !State->Graph.HasCursor ||
+                    State->Graph.CursorTimeUSecs != State->Graph.NextCursorTimeUSecs
+                )
+                : State->IsCursorSource;
+
+            if (IsCursorMoved)
                 AppRequestFrame();
+
+            if (IsLinked && State->Graph.HasNextCursor) {
+                AppRegistersScope(
+                    __Registers.TimeUSecs = State->Graph.NextCursorTimeUSecs,
+                    __Registers.FilePath = Path,
+                    __Registers.UI = {}
+                ) {
+                    AppSetHoverRegisters(APP_REGISTERS_SLOT_TIME_USECS);
+                }
             }
 
-            State->Graph.HasCursor = State->Graph.HasNextCursor;
-            State->Graph.CursorTimeUSecs = State->Graph.NextCursorTimeUSecs;
+            if (!IsLinked) {
+                State->Graph.HasCursor = State->Graph.HasNextCursor;
+                State->Graph.CursorTimeUSecs = State->Graph.NextCursorTimeUSecs;
+            }
+
+            State->IsCursorSource = State->Graph.HasNextCursor;
             State->Graph.HasNextCursor = FALSE;
 
+            // NOTE(nc): an empty range is one that waits for its fit, so
+            //         : it is not stored: the linked tabs keep theirs
+            //         : until the fit is done.
+            r1u64 NewTimeRange = State->Graph.TimeRangeUSecs;
+
             if (
-                State->Graph.TimeRangeUSecs.Min != StoredTimeRange.Min ||
-                State->Graph.TimeRangeUSecs.Max != StoredTimeRange.Max
+                NewTimeRange.Min < NewTimeRange.Max &&
+                (
+                    NewTimeRange.Min != StoredTimeRange.Min ||
+                    NewTimeRange.Max != StoredTimeRange.Max
+                )
             ) {
-                r1u64 TimeRange = State->Graph.TimeRangeUSecs;
+                FLAPTimeRangeStore(TimeConfig, NewTimeRange);
 
-                AppStoreViewParameterU64("time_min"_s8, TimeRange.Min);
-                AppStoreViewParameterU64("time_max"_s8, TimeRange.Max);
-
-                // NOTE(nc): the linked views get the range too. an empty
-                //         : range is one that waits for its fit, so it is
-                //         : not given: the views keep theirs until the
-                //         : fit is done.
-                if (
-                    TimeRange.Min < TimeRange.Max &&
-                    !AppViewSettingFromNameb32("unlink_time"_s8)
-                ) {
-                    ConfigNodePtrList Linked = FLAPTimeLinkedViews(
-                        Scratch.MemPool,
-                        View
-                    );
-
-                    for (ConfigNodePtrNode* N = Linked.Head; N; N = N->Next) {
-                        ConfigNodeNewReplace(
-                            APP_STATE->Config,
-                            ConfigNodeChildFromStrOrAlloc(
-                                APP_STATE->Config,
-                                N->V,
-                                "time_min"_s8
-                            ),
-                            "0x%llX",
-                            TimeRange.Min
-                        );
-                        ConfigNodeNewReplace(
-                            APP_STATE->Config,
-                            ConfigNodeChildFromStrOrAlloc(
-                                APP_STATE->Config,
-                                N->V,
-                                "time_max"_s8
-                            ),
-                            "0x%llX",
-                            TimeRange.Max
-                        );
-                    }
-
+                if (IsLinked)
                     AppRequestFrame();
-                }
             }
         }
     }
