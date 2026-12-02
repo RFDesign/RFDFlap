@@ -65,6 +65,9 @@ struct FLAPViewTabState {
 };
 
 struct FLAPViewTabCtx {
+    EvalEval          Eval;
+    Str8              MinimapSource;
+    Str8              Path;
     Access*           Acc;
     ConfigNode*       View;
     ConfigNode*       RootConfig;
@@ -72,18 +75,16 @@ struct FLAPViewTabCtx {
     FLIKey const*     Keys;
     u64               KeysCount;
     FLVRenderItem*    Items;
-    EvalEval          Eval;
-    Str8              MinimapSource;
-    Str8              Path;
+    FLIParsed*        FLI;
+    FLAPViewTabState* State;
     ConfigID          FirstTable;
+    ConfigID          FirstGraph;
     u32               Flight;
     u32               GraphSettings;
     FLAPGraphTimeKind GraphTimeKind;
     u32               Root;
     u32               Node;
     u32               Emit;
-    FLIParsed*        FLI;
-    FLAPViewTabState* State;
 };
 
 struct FLAPFlightSet {

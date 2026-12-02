@@ -2076,19 +2076,6 @@ RendSubmitWindow(
     }
 }
 
-
-
-void
-RendRequestWindowCapture(RendHandle Renderer, r2i32 Rect)
-{
-    OGLWindow* Window = (OGLWindow*) PTR_FROM_INT(Renderer.U64[0]);
-
-    if (Window) {
-        Window->CaptureRect = Rect;
-        Window->IsCapturePending = TRUE;
-    }
-}
-
 b32
 RendTakeWindowCapture(
     RendHandle Renderer,

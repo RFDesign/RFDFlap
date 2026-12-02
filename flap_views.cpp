@@ -9,10 +9,12 @@
 #include "flv_run.h"
 
 #include "flap_export.h"
+#include "flap_raster.h"
 #include "flap_views.h"
 #include "flap_widgets.h"
 
 global FLAPViewTabCtx* FLAP_VIEW_TAB_CTX = NULL;
+global FLAPRasterFont* FLAP_VIEW_RASTER_FONT = NULL;
 
 global readonly Str8 FLAP_GRAPH_HOLD_NAME_TABLE[2][2] = {
     {
@@ -238,6 +240,131 @@ FLAPTabExportPath(Arena* MemPool, Str8 Path)
     );
 
     return Result;
+}
+
+// NOTE(nc): the glyphs of the text of an image, made one time, from the
+//         : main font of the app. with no font an image has no text.
+INTERNAL FLAPRasterOptions
+FLAPRasterOptionsFromCtx(FLAPViewTabCtx* Ctx)
+{
+    FLAPRasterOptions Result = {};
+
+    if (!FLAP_VIEW_RASTER_FONT) {
+        FPHandle Handle = FontOpen((Str8*) &APP_DEFAULT_MAIN_FONT_BYTES);
+
+        if (Handle != EMPTY_FPHANDLE_VALUE) {
+            FLAP_VIEW_RASTER_FONT = FLAPRasterFontFromHandle(
+                APP_STATE->MemPool,
+                Handle,
+                FLAP_RASTER_FONT_SIZE
+            );
+            CloseFont(Handle);
+        }
+    }
+
+    Result.Font = FLAP_VIEW_RASTER_FONT;
+    Result.TimeRangeUSecs = Ctx->State->Graph.TimeRangeUSecs;
+    Result.HasFlags = !!(
+        Ctx->GraphSettings & (1 << FLAP_GRAPH_SETTING_KIND_SHOW_FLAGS)
+    );
+    Result.HasModes = !!(
+        Ctx->GraphSettings & (
+            1 << FLAP_GRAPH_SETTING_KIND_SHOW_MODES_ON_GRAPH
+        )
+    );
+
+    return Result;
+}
+
+INTERNAL void
+FLAPImageExport(
+    FLAPGraphCaptureKind Kind,
+    FLAPRasterImage const* Image,
+    Str8 FilePath
+) {
+    v2i32 Size = Vec((i32) Image->Width, (i32) Image->Height);
+
+    if (Kind == FLAP_GRAPH_CAPTURE_KIND_CLIPBOARD) {
+        SetClipboardImage(Size, (u8*) Image->Pixels);
+    } else {
+        FLAPExportSource Source = {};
+
+        Source.Pixels = (u8*) Image->Pixels;
+        Source.Size = Size;
+        FLAPExport(FLAP_EXPORT_KIND_PNG, &Source, FilePath);
+    }
+}
+
+// NOTE(nc): the picture of the scope that the tab shows, as the CLI makes
+//         : it. an analysis whose result is not made yet is empty.
+INTERNAL void
+FLAPTabImageExport(FLAPViewTabCtx* Ctx, FLAPGraphCaptureKind Kind)
+{
+    TempArena Scratch = GetScratch(NULL, 0);
+    FLVUnit const* Unit = Ctx->Unit;
+    FLIKey Flight = Ctx->Keys[Ctx->Flight];
+    FLAPRasterOptions Options = FLAPRasterOptionsFromCtx(Ctx);
+    v2i32 Size = Vec(
+        (i32) FLAP_RASTER_TAB_WIDTH,
+        (i32) FLAP_RASTER_TAB_HEIGHT
+    );
+    FLAPRasterImage Tab = FLAPRasterImageAlloc(
+        Scratch.MemPool,
+        (u32) Size.X,
+        (u32) Size.Y
+    );
+    r2i32* Rects = FLAPRasterTabRects(
+        Scratch.MemPool,
+        Unit,
+        Ctx->Root,
+        Size
+    );
+
+    FLAPRasterFill(
+        &Tab,
+        Rng(0, 0, Size.X, Size.Y),
+        FLAPRasterPixelFromColour(FLAP_RASTER_COLOUR_PLOT)
+    );
+
+    for (u32 Node = 0; Node < Unit->Lowered.LayoutCount; ++Node) {
+        u32 Program = Unit->Lowered.Layout[Node].AnalysisIndex;
+
+        if (Program == U32_MAX || Rects[Node].X1 <= Rects[Node].X0)
+            continue;
+
+        FLVRenderItem* Items = FLVResultFromUnit(
+            Ctx->Acc,
+            Unit,
+            Ctx->Keys,
+            Ctx->KeysCount,
+            Flight,
+            Program,
+            0
+        );
+
+        if (!Items)
+            continue;
+
+        FLAPRasterTabAnalysis(
+            Scratch.MemPool,
+            &Options,
+            &Tab,
+            Ctx->Acc,
+            Flight,
+            Ctx->FLI,
+            Unit,
+            Node,
+            Items,
+            Rects[Node]
+        );
+    }
+
+    FLAPImageExport(
+        Kind,
+        &Tab,
+        FLAPTabExportPath(Scratch.MemPool, Ctx->Path)
+    );
+    ReleaseScratch(Scratch);
 }
 
 INTERNAL b32
@@ -483,6 +610,23 @@ APP_VIEW_UI_FUNC_DEF(FLVGraph)
     FLAPGraphParams Params = {};
     FLAPGraphHold Hold = FLAPGraphHoldFromConfig(Config);
     FLAPGraphHold Stored = Hold;
+    FLAPGraphCaptureKind Export = FLAP_GRAPH_CAPTURE_KIND_NULL;
+
+    for (AppCommand* Cmd = NULL; AppNextViewCommand(&Cmd); ) {
+        AppCommandKind Kind = AppCommandKindFromStr(Cmd->Name);
+
+        switch (Kind) {
+            default: {} break;
+
+            case APP_COMMAND_KIND_EXPORT_GRAPH_PNG: {
+                Export = FLAP_GRAPH_CAPTURE_KIND_FILE;
+            } break;
+
+            case APP_COMMAND_KIND_COPY_GRAPH_IMAGE: {
+                Export = FLAP_GRAPH_CAPTURE_KIND_CLIPBOARD;
+            } break;
+        }
+    }
 
     if (State->ColumnsCount != Program->EmitCount) {
         State->Columns = ArenaPushArrayZero(
@@ -514,7 +658,46 @@ APP_VIEW_UI_FUNC_DEF(FLVGraph)
     Params.Metrics = FLAPGraphMetricsFromFontSize(UIHeadFontSize());
     FLAPGraph(&Params, Rect);
     FLAPGraphHoldStore(Config, &Stored, &Hold);
+
+
+    // NOTE(nc): the image is all the curves of the analysis, at the time
+    //         : and the values that the graph has after this frame.
+    if (Export) {
+        TempArena Scratch = GetScratch(NULL, 0);
+        FLAPRasterOptions Options = FLAPRasterOptionsFromCtx(Ctx);
+        FLAPRasterCanvas Canvas = FLAPRasterCanvasAlloc(
+            Scratch.MemPool,
+            FLAP_RASTER_GRAPH_WIDTH,
+            FLAP_RASTER_GRAPH_HEIGHT
+        );
+
+        Options.Hold = &Hold;
+        FLAPRasterGraphImage(
+            Scratch.MemPool,
+            &Options,
+            &Canvas,
+            Ctx->Acc,
+            Ctx->Keys[Ctx->Flight],
+            Ctx->FLI,
+            Program,
+            Ctx->Items,
+            0,
+            Program->EmitCount
+        );
+        FLAPImageExport(
+            Export,
+            &Canvas.Image,
+            FLAPExportPath(
+                Scratch.MemPool,
+                Ctx,
+                Ctx->Node,
+                FLAP_EXPORT_KIND_PNG
+            )
+        );
+        ReleaseScratch(Scratch);
+    }
 }
+
 
 APP_VIEW_UI_FUNC_DEF(FLVMap)
 {
@@ -780,7 +963,6 @@ FLAPAnalysisUI(
         Node->AnalysisIndex
     ];
     FLAPViewTabState* State = Ctx->State;
-    FLAPGraphState* Graph = &State->Graph;
     Str8 Title = Ctx->Unit->LayoutNames[NodeIndex];
     FLVRenderItem* Items = FLVResultFromUnit(
         Ctx->Acc,
@@ -857,9 +1039,6 @@ FLAPAnalysisUI(
 
     UIParent(Box) {
         f32 RowHeight = UIHeadPXHeight();
-        // NOTE(nc): a frame that is drawn for a capture has no tips, so
-        //         : a tip is never in the image.
-        b32 HasTips = !Graph->CaptureKind;
 
         UITag("menu_bar"_s8) {
             UIWidthFill() {
@@ -878,13 +1057,13 @@ FLAPAnalysisUI(
                         b32 FitClicked = FLAPToolButton(
                             APP_ICON_KIND_REFRESH,
                             "###fit"_s8,
-                            HasTips ? "Fit to data (Z)"_s8 : ""_s8,
+                            "Fit to data (Z)"_s8,
                             ""_s8
                         );
                         b32 CopyClicked = FLAPToolButton(
                             APP_ICON_KIND_CLIPBOARD,
                             "###copy_image"_s8,
-                            HasTips ? "Copy graph as image"_s8 : ""_s8,
+                            "Copy graph as image"_s8,
                             APP_COMMAND_KIND_INFO_TABLE[
                                 APP_COMMAND_KIND_COPY_GRAPH_IMAGE
                             ].String
@@ -892,11 +1071,14 @@ FLAPAnalysisUI(
                         b32 PNGClicked = FLAPToolButton(
                             APP_ICON_KIND_BITMAP,
                             "###export_png"_s8,
-                            HasTips ? "Export graph as PNG"_s8 : ""_s8,
+                            "Export graph as PNG"_s8,
                             APP_COMMAND_KIND_INFO_TABLE[
                                 APP_COMMAND_KIND_EXPORT_GRAPH_PNG
                             ].String
                         );
+
+                        if (!Ctx->FirstGraph)
+                            Ctx->FirstGraph = GraphView->ID;
 
                         // NOTE(nc): the fit is for all the graphs of the
                         //         : tab, so the view starts it at the top
@@ -906,18 +1088,18 @@ FLAPAnalysisUI(
                             AppRequestFrame();
                         }
 
-                        // NOTE(nc): the capture is for the graph of this
-                        //         : row. the graph is built after the
-                        //         : row, so this frame is the capture.
-                        if (
-                            (CopyClicked || PNGClicked) &&
-                            !Graph->CaptureKind
-                        ) {
-                            Graph->CaptureView = GraphView->ID;
-                            Graph->IsTabCapture = FALSE;
-                            Graph->CaptureKind = PNGClicked
-                                ? FLAP_GRAPH_CAPTURE_KIND_FILE
-                                : FLAP_GRAPH_CAPTURE_KIND_CLIPBOARD;
+                        // NOTE(nc): the image is a command for the view
+                        //         : of the graph of this row
+                        if (CopyClicked) {
+                            AppCmd(
+                                APP_COMMAND_KIND_COPY_GRAPH_IMAGE,
+                                __Registers.View = GraphView->ID
+                            );
+                        } else if (PNGClicked) {
+                            AppCmd(
+                                APP_COMMAND_KIND_EXPORT_GRAPH_PNG,
+                                __Registers.View = GraphView->ID
+                            );
                         }
                     } else if (IsTable) {
                         ConfigNode* TableView = ConfigNodeChildFromStrOrAlloc(
@@ -928,7 +1110,7 @@ FLAPAnalysisUI(
                         b32 CSVClicked = FLAPToolButton(
                             APP_ICON_KIND_GRID,
                             "###export_csv"_s8,
-                            HasTips ? "Export table as CSV"_s8 : ""_s8,
+                            "Export table as CSV"_s8,
                             APP_COMMAND_KIND_INFO_TABLE[
                                 APP_COMMAND_KIND_EXPORT_TABLE_CSV
                             ].String
@@ -936,7 +1118,7 @@ FLAPAnalysisUI(
                         b32 TXTClicked = FLAPToolButton(
                             APP_ICON_KIND_LIST,
                             "###export_txt"_s8,
-                            HasTips ? "Export table as text"_s8 : ""_s8,
+                            "Export table as text"_s8,
                             APP_COMMAND_KIND_INFO_TABLE[
                                 APP_COMMAND_KIND_EXPORT_TABLE_TXT
                             ].String
@@ -966,7 +1148,7 @@ FLAPAnalysisUI(
                         b32 PullOutClicked = FLAPToolButton(
                             APP_ICON_KIND_WINDOW,
                             "###pull_out"_s8,
-                            HasTips ? "Open in a new tab"_s8 : ""_s8,
+                            "Open in a new tab"_s8,
                             ""_s8
                         );
 
@@ -1297,39 +1479,6 @@ FLAPLayoutUI(FLAPViewTabCtx* Ctx, r2f32 Rect) {
     }
 
     ReleaseScratch(Scratch);
-}
-
-INTERNAL void
-FLAPGraphCaptureExport(
-    Arena* MemPool,
-    FLAPViewTabCtx* Ctx,
-    RendCapture* Capture
-) {
-    FLAPGraphState* Graph = &Ctx->State->Graph;
-
-    if (Graph->CaptureKind == FLAP_GRAPH_CAPTURE_KIND_CLIPBOARD) {
-        SetClipboardImage(Capture->Size, Capture->Pixels);
-    } else if (
-        Graph->IsTabCapture ||
-        Graph->CaptureKey < Ctx->Unit->Lowered.LayoutCount
-    ) {
-        FLAPExportSource Source = {};
-
-        Source.Pixels = Capture->Pixels;
-        Source.Size = Capture->Size;
-        FLAPExport(
-            FLAP_EXPORT_KIND_PNG,
-            &Source,
-            Graph->IsTabCapture
-                ? FLAPTabExportPath(MemPool, Ctx->Path)
-                : FLAPExportPath(
-                    MemPool,
-                    Ctx,
-                    Graph->CaptureKey,
-                    FLAP_EXPORT_KIND_PNG
-                )
-        );
-    }
 }
 
 INTERNAL u64
@@ -1793,66 +1942,11 @@ APP_VIEW_UI_FUNC_DEF(FLVView)
                 Ctx.MinimapSource = StrListJoin(Scratch.MemPool, &Parts, NULL);
             }
 
-            AppWindowState* WindowState = AppWindowStateFromConfig(
-                AppWindowFromConfig(View)
-            );
-
-            // NOTE(nc): the frame before this one was drawn for a capture,
-            //         : and the renderer made the copy at its end.
-            if (State->Graph.IsCaptureRequested) {
-                RendCapture Capture = {};
-
-                if (
-                    RendTakeWindowCapture(
-                        WindowState->RendHandle,
-                        Scratch.MemPool,
-                        &Capture
-                    )
-                ) {
-                    FLAPGraphCaptureExport(Scratch.MemPool, &Ctx, &Capture);
-                }
-
-                State->Graph.CaptureKind = FLAP_GRAPH_CAPTURE_KIND_NULL;
-                State->Graph.IsCaptureRequested = FALSE;
-                State->Graph.IsTabCapture = FALSE;
-            }
-
             for (AppCommand* Cmd = NULL; AppNextViewCommand(&Cmd); ) {
                 AppCommandKind Kind = AppCommandKindFromStr(Cmd->Name);
 
                 switch (Kind) {
                     default: {} break;
-
-                    // NOTE(nc): a capture of one graph is for the graph
-                    //         : that the mouse was last over, or with
-                    //         : none, for the first graph of the tab.
-                    case APP_COMMAND_KIND_EXPORT_GRAPH_PNG: {
-                        State->Graph.CaptureKind = FLAP_GRAPH_CAPTURE_KIND_FILE;
-                        State->Graph.IsTabCapture = FALSE;
-                        State->Graph.CaptureView = FLAPFocusChildFromName(
-                            State,
-                            "flv_graph"_s8
-                        );
-                    } break;
-
-                    case APP_COMMAND_KIND_COPY_GRAPH_IMAGE: {
-                        State->Graph.CaptureKind = FLAP_GRAPH_CAPTURE_KIND_CLIPBOARD;
-                        State->Graph.IsTabCapture = FALSE;
-                        State->Graph.CaptureView = FLAPFocusChildFromName(
-                            State,
-                            "flv_graph"_s8
-                        );
-                    } break;
-
-                    case APP_COMMAND_KIND_EXPORT_TAB_PNG: {
-                        State->Graph.CaptureKind = FLAP_GRAPH_CAPTURE_KIND_FILE;
-                        State->Graph.IsTabCapture = TRUE;
-                    } break;
-
-                    case APP_COMMAND_KIND_COPY_TAB_IMAGE: {
-                        State->Graph.CaptureKind = FLAP_GRAPH_CAPTURE_KIND_CLIPBOARD;
-                        State->Graph.IsTabCapture = TRUE;
-                    } break;
 
                     // NOTE(nc): the time is in seconds, as the time axis
                     //         : of the graphs shows it. the view keeps its
@@ -1916,55 +2010,58 @@ APP_VIEW_UI_FUNC_DEF(FLVView)
 
             FLAP_VIEW_TAB_CTX = NULL;
 
-            // NOTE(nc): an export of a table that came to the tab is for
-            //         : the table that the mouse was last over, or with
-            //         : none, for the first table of the tab. the
-            //         : tables are known after the layout, so the
-            //         : command is passed on here, to the view of the
-            //         : table.
+            // NOTE(nc): an export that came to the tab is for the child
+            //         : that the mouse was last over, or with none, for
+            //         : the first child of its kind. the children are
+            //         : known after the layout, so the command is passed
+            //         : on here. the image of the tab is made here too,
+            //         : with the time that the graphs have now.
             for (AppCommand* Cmd = NULL; AppNextViewCommand(&Cmd); ) {
                 AppCommandKind Kind = AppCommandKindFromStr(Cmd->Name);
+                ConfigID Target = 0;
 
-                if (
-                    Kind != APP_COMMAND_KIND_EXPORT_TABLE_CSV &&
-                    Kind != APP_COMMAND_KIND_EXPORT_TABLE_TXT
-                ) {
-                    continue;
+                switch (Kind) {
+                    default: {} break;
+
+                    case APP_COMMAND_KIND_EXPORT_TABLE_CSV:
+                    case APP_COMMAND_KIND_EXPORT_TABLE_TXT: {
+                        Target = FLAPFocusChildFromName(
+                            State,
+                            "flv_table"_s8
+                        );
+
+                        if (!Target)
+                            Target = Ctx.FirstTable;
+                    } break;
+
+                    case APP_COMMAND_KIND_EXPORT_GRAPH_PNG:
+                    case APP_COMMAND_KIND_COPY_GRAPH_IMAGE: {
+                        Target = FLAPFocusChildFromName(
+                            State,
+                            "flv_graph"_s8
+                        );
+
+                        if (!Target)
+                            Target = Ctx.FirstGraph;
+                    } break;
+
+                    case APP_COMMAND_KIND_EXPORT_TAB_PNG: {
+                        FLAPTabImageExport(
+                            &Ctx,
+                            FLAP_GRAPH_CAPTURE_KIND_FILE
+                        );
+                    } break;
+
+                    case APP_COMMAND_KIND_COPY_TAB_IMAGE: {
+                        FLAPTabImageExport(
+                            &Ctx,
+                            FLAP_GRAPH_CAPTURE_KIND_CLIPBOARD
+                        );
+                    } break;
                 }
-
-                ConfigID Target = FLAPFocusChildFromName(
-                    State,
-                    "flv_table"_s8
-                );
-
-                if (!Target)
-                    Target = Ctx.FirstTable;
 
                 if (Target)
                     AppCmd(Kind, __Registers.View = Target);
-            }
-
-            // NOTE(nc): the hot graph asked for a capture in this frame. if
-            //         : no graph did, the command is dropped.
-            if (State->Graph.IsCaptureRequested) {
-                r2i32 CaptureRect = {};
-
-                CaptureRect.X0 = (i32) FloorF32(State->Graph.CaptureRect.X0);
-                CaptureRect.Y0 = (i32) FloorF32(State->Graph.CaptureRect.Y0);
-                CaptureRect.X1 = (i32) CeilF32(State->Graph.CaptureRect.X1);
-                CaptureRect.Y1 = (i32) CeilF32(State->Graph.CaptureRect.Y1);
-                RendRequestWindowCapture(WindowState->RendHandle, CaptureRect);
-            } else {
-                State->Graph.CaptureKind = FLAP_GRAPH_CAPTURE_KIND_NULL;
-            }
-
-            // NOTE(nc): a capture of the tab is all of the view, with the
-            //         : tables as they are on the screen. the view asks
-            //         : for it, so a tab with no graph has one too.
-            if (State->Graph.IsTabCapture && State->Graph.CaptureKind) {
-                State->Graph.CaptureRect = Rect;
-                State->Graph.IsCaptureRequested = TRUE;
-                AppRequestFrame();
             }
 
             if (

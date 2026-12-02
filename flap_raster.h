@@ -4,9 +4,15 @@
 #include "nc_types.h"
 #include "nc_math.h"
 
+#include "fli.h"
+
+#include "flv_compile.h"
+#include "flv_visualisation.h"
+
 struct Arena;
 struct Str8;
 struct FPHandle;
+struct FLAPGraphHold;
 
 // @defines____________________________________________________________________
 #define FLAP_RASTER_LANE_WIDTH     8
@@ -14,9 +20,19 @@ struct FPHandle;
 #define FLAP_RASTER_GLYPH_FIRST   32
 #define FLAP_RASTER_GLYPH_COUNT   95
 
+#define FLAP_RASTER_FONT_SIZE  12.0f
+#define FLAP_RASTER_ROW_HEIGHT (2.0f * FLAP_RASTER_FONT_SIZE)
+#define FLAP_RASTER_GRID_ALPHA 0.15f
+#define FLAP_RASTER_ROW_ALPHA  0.15f
+
 #define FLAP_RASTER_COLOUR_BACKGROUND 0x0A0E14FF
 #define FLAP_RASTER_COLOUR_PLOT       0x131721FF
 #define FLAP_RASTER_COLOUR_LABEL      0xB3B1ADFF
+
+#define FLAP_RASTER_GRAPH_WIDTH  1600
+#define FLAP_RASTER_GRAPH_HEIGHT  900
+#define FLAP_RASTER_TAB_WIDTH    1920
+#define FLAP_RASTER_TAB_HEIGHT   1080
 
 // @types______________________________________________________________________
 struct FLAPRasterImage {
@@ -52,6 +68,25 @@ struct FLAPRasterCanvas {
     FLAPRasterMask  Mask;
 };
 
+struct FLAPRasterTicks {
+    u64 TimeStepUSecs;
+    u64 TimeFirstUSecs;
+    f32 ValueSteps[2];
+    f32 ValueFirsts[2];
+    u32 TimeDigits;
+    u32 __Padding;
+};
+
+struct FLAPRasterOptions {
+    FLAPRasterFont const* Font;
+    FLAPGraphHold const*  Hold;
+    r1u64                 TimeRangeUSecs;
+    b32                   HasGrid;
+    b32                   HasFlags;
+    b32                   HasModes;
+    u32                   __Padding;
+};
+
 // @runtime____________________________________________________________________
 extern u32 FLAP_RASTER_CURVE_COLOUR_TABLE[FLAP_RASTER_CURVE_COLOURS];
 
@@ -70,5 +105,8 @@ v4f32 FLAPRasterVecFromColour(u32 Colour);
 FLAPRasterFont* FLAPRasterFontFromHandle(Arena* MemPool, FPHandle Handle, f32 Size);
 f32 FLAPRasterTextWidth(FLAPRasterFont const* Font, Str8 String);
 void FLAPRasterText(FLAPRasterImage* Image, FLAPRasterFont const* Font, v2f32 Position, Str8 String, u32 Pixel);
+b32 FLAPRasterGraphImage(Arena* MemPool, FLAPRasterOptions const* Options, FLAPRasterCanvas* Canvas, Access* Acc, FLIKey Flight, FLIParsed* FLI, FLVProgram const* P, FLVRenderItem* Items, u32 Head, u32 Tail);
+r2i32* FLAPRasterTabRects(Arena* MemPool, FLVUnit const* Unit, u32 Root, v2i32 Size);
+b32 FLAPRasterTabAnalysis(Arena* MemPool, FLAPRasterOptions const* Options, FLAPRasterImage* Tab, Access* Acc, FLIKey Flight, FLIParsed* FLI, FLVUnit const* Unit, u32 NodeIndex, FLVRenderItem* Items, r2i32 Rect);
 
 #endif // __FLAP_RASTER_H__

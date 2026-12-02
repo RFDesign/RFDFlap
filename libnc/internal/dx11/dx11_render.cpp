@@ -3791,19 +3791,6 @@ RendSubmitWindow(Handle WindowHandle, RendHandle Renderer, RendPassList* Passes)
     }
 }
 
-void
-RendRequestWindowCapture(RendHandle Renderer, r2i32 Rect)
-{
-    LOCK_SCOPE_W(DX11_STATE->RWMtx) {
-        DX11Window* Wnd = DX11WindowFromRendHandle(Renderer);
-
-        if (Wnd != &DX11_EMPTY_WINDOW_VALUE) {
-            Wnd->CaptureRect = Rect;
-            Wnd->IsCapturePending = TRUE;
-        }
-    }
-}
-
 b32
 RendTakeWindowCapture(
     RendHandle Renderer,

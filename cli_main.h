@@ -16,17 +16,8 @@ struct FLAPRasterFont;
 
 // @defines____________________________________________________________________
 #define CLI_FLIGHT_SLOTS_COUNT  4096
-#define CLI_GRAPH_WIDTH         1600
-#define CLI_GRAPH_HEIGHT         900
 #define CLI_GRAPH_SIZE_MIN       256
 #define CLI_GRAPH_SIZE_MAX     16384
-#define CLI_GRAPH_FONT_SIZE       12.0f
-#define CLI_TAB_WIDTH           1920
-#define CLI_TAB_HEIGHT          1080
-
-#define CLI_GRAPH_ROW_HEIGHT (2.0f * CLI_GRAPH_FONT_SIZE)
-#define CLI_GRAPH_GRID_ALPHA 0.15f
-#define CLI_TAB_ROW_ALPHA    0.15f
 
 // @types______________________________________________________________________
 struct CLIThreadParams {
@@ -66,15 +57,6 @@ struct CLIRunTask {
     CLIFlight* Flight;
     CLIScript* Script;
     u64        FlightIndex;
-};
-
-struct CLIGraphTicks {
-    u64 TimeStepUSecs;
-    u64 TimeFirstUSecs;
-    f32 ValueSteps[2];
-    f32 ValueFirsts[2];
-    u32 TimeDigits;
-    u32 __Padding;
 };
 
 struct CLIShared {

@@ -341,15 +341,12 @@ FLIThreadEntryPoint(void* __Params)
         case FLI_OUTPUT_KIND_NULL: {
             if (!LaneIndex()) {
                 PrintErr(
-                    "USAGE EXAMPLES\n"
-                    "-------------------------------------------------------------------------------\n"
-                    "fli_convert flight.bin\n"
-                    "Converts `flight.bin` to FLI format.\n\n"
-                    "fli_convert flight.bin --out:flight.fli\n"
-                    "Converts `flight.bin` to FLI, and stores it in `flight.fli`.\n\n"
-                    "fli_convert --dump flight.fli\n"
-                    "Outputs the textual dump of the data stored in `flight.fli`.\n"
-                    "-------------------------------------------------------------------------------\n"
+                    "FLI converter tool\n"
+                    "-------------------------------------------------------------------------------\n\n"_s8
+                    "USAGE\n"
+                    "-------------------------------------------------------------------------------\n"_s8
+                    "fli [options] <file>\n\n"
+                    "-------------------------------------------------------------------------------\n"_s8
                     "DESCRIPTION\n\n"
                     "This utility converts ArduPilot DataFlash logs to the Flight Log Index format (.fli).\n"
                     "Supported input formats: BIN.\n"

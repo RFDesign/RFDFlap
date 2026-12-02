@@ -203,22 +203,16 @@ struct FLAPGraphMinimapDrawData {
 
 // TODO(nc): can squash the bools into an bitmask
 struct FLAPGraphState {
-    r1u64                TimeRangeUSecs;
-    r1u64                FitRangeUSecs;
-    u64                  CursorTimeUSecs;
-    u64                  NextCursorTimeUSecs;
-    r2f32                CaptureRect;
-    b32                  IsFitted;
-    b32                  IsFitReady;
-    b32                  HasCursor;
-    b32                  HasNextCursor;
-    ConfigID             CaptureView;
-    u32                  CaptureKey;
-    u32                  __Padding;
-    FLAPGraphCaptureKind CaptureKind;
-    b32                  IsCaptureRequested;
-    b32                  IsMenuOpened;
-    b32                  IsTabCapture;
+    r1u64 TimeRangeUSecs;
+    r1u64 FitRangeUSecs;
+    u64   CursorTimeUSecs;
+    u64   NextCursorTimeUSecs;
+    b32   IsFitted;
+    b32   IsFitReady;
+    b32   HasCursor;
+    b32   HasNextCursor;
+    b32   IsMenuOpened;
+    u32   __Padding;
 };
 
 struct FLAPGraphParams {

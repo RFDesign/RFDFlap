@@ -335,7 +335,6 @@ void RendEndFrame(void);
 void RendBeginWindowFrame(Handle WindowHandle, RendHandle Renderer);
 void RendEndWindowFrame(Handle WindowHandle, RendHandle Renderer);
 void RendSubmitWindow(Handle WindowHandle, RendHandle Renderer, RendPassList* Passes);
-void RendRequestWindowCapture(RendHandle Renderer, r2i32 Rect);
 b32 RendTakeWindowCapture(RendHandle Renderer, Arena* MemPool, OUT RendCapture* Capture);
 u64 ByteCountFromTex2DFmt(RendTex2DFmt Format, v2i32 Size);
 EXTERN_C_LINK_END

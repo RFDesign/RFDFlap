@@ -14,6 +14,7 @@
 #include "flv_run.h"
 
 #include "flap_graph.h"
+#include "flap_raster.h"
 #include "flap_widgets.h"
 
 global readonly FLAPGraphSettingInfo FLAP_GRAPH_SETTING_INFO_TABLE[FLAP_GRAPH_SETTING_KIND_COUNT] = {
@@ -64,7 +65,7 @@ FLAPStrFromTimeOffset(Arena* MemPool, u64 USecs)
     return Result;
 }
  
-internal b32
+INTERNAL b32
 FLAPScalarKindIsChar(FLIScalarKind Kind)
 {
     b32 Result = (
@@ -871,8 +872,93 @@ FLAPGraphCursorValue(
     return Result;
 }
 
+// NOTE(nc): a shape of a curve goes to the mask of the raster when there
+//         : is one, and to the CAD pass when there is none. so the app
+//         : and the image have one curve loop.
+INTERNAL void
+FLAPGraphRibbon(
+    FLAPRasterMask* Mask,
+    v2f32 Top0,
+    v2f32 Top1,
+    f32 Bottom0,
+    f32 Bottom1,
+    v4f32 Colour,
+    f32 LineWidth
+) {
+    if (Mask) {
+        FLAPRasterRibbon(
+            Mask, 
+            Top0, 
+            Top1, 
+            Bottom0, 
+            Bottom1, 
+            0.5f * LineWidth
+        );
+    } else {
+        DrawCADRibbon(
+            Top0, 
+            Top1, 
+            Bottom0, 
+            Bottom1, 
+            Colour, 
+            LineWidth, 
+            1.0f
+        );
+    }
+}
+
+INTERNAL void
+FLAPGraphLine(
+    FLAPRasterMask* Mask,
+    v2f32 From,
+    v2f32 To,
+    v4f32 Colour,
+    f32 LineWidth
+) {
+    if (Mask) {
+        FLAPRasterLine(
+            Mask, 
+            From, 
+            To, 
+            0.5f * LineWidth
+        );
+    } else {
+        DrawCADRibbon(
+            From, 
+            To, 
+            From.Y, 
+            To.Y, 
+            Colour, 
+            LineWidth, 
+            1.0f
+        );
+    }
+}
+
+INTERNAL void
+FLAPGraphDisc(FLAPRasterMask* Mask, v2f32 Centre, f32 Radius, v4f32 Colour)
+{
+    if (Mask) {
+        FLAPRasterDisc(
+            Mask, 
+            Centre, 
+            Radius
+        );
+    } else {
+        DrawCADDisc(
+            Centre, 
+            Radius, 
+            Colour, 
+            1.0f
+        );
+    }
+}
+
+// NOTE(nc): an end of the line can be far from the rect, so it is cut in
+//         : f64 before it is a shape.
 INTERNAL void
 FLAPGraphEdgeLine(
+    FLAPRasterMask* Mask,
     r2f32 Rect,
     f64 FromX,
     f64 FromY,
@@ -881,53 +967,33 @@ FLAPGraphEdgeLine(
     v4f32 Colour,
     f32 LineWidth
 ) {
-    f64 Pad = 2.0 * (f64) LineWidth;
-    f64 DeltaX = ToX - FromX;
-    f64 DeltaY = ToY - FromY;
-    f64 Deltas[4] = {
-        -DeltaX,
-        DeltaX,
-        -DeltaY,
-        DeltaY
-    };
-    f64 Distances[4] = {
-        FromX - ((f64) Rect.X0 - Pad),
-        ((f64) Rect.X1 + Pad) - FromX,
-        FromY - ((f64) Rect.Y0 - Pad),
-        ((f64) Rect.Y1 + Pad) - FromY
-    };
-    f64 Enter = 0.0;
-    f64 Leave = 1.0;
-    b32 IsVisible = TRUE;
+    if (
+        FLAPGraphClipLine(
+            Rect,
+            2.0 * (f64) LineWidth,
+            &FromX,
+            &FromY,
+            &ToX,
+            &ToY
+        )
+    ) {
+        v2f32 From = Vec((f32) FromX, (f32) FromY);
+        v2f32 To = Vec((f32) ToX, (f32) ToY);
 
-    for (u32 Index = 0; Index < 4 && IsVisible; ++Index) {
-        if (Deltas[Index] == 0.0) {
-            IsVisible = (Distances[Index] >= 0.0);
-        } else if (Deltas[Index] < 0.0) {
-            Enter = MAX(Enter, Distances[Index] / Deltas[Index]);
+        if (Mask) {
+            FLAPRasterLine(Mask, From, To, 0.5f * LineWidth);
         } else {
-            Leave = MIN(Leave, Distances[Index] / Deltas[Index]);
+            DrawCADLine(
+                From,
+                To,
+                Colour,
+                LineWidth,
+                1.0f,
+                CAD_LINE_CAP_ROUND
+            );
         }
     }
-
-    if (IsVisible && Enter < Leave) {
-        DrawCADLine(
-            Vec(
-                (f32) (FromX + Enter * DeltaX),
-                (f32) (FromY + Enter * DeltaY)
-            ),
-            Vec(
-                (f32) (FromX + Leave * DeltaX),
-                (f32) (FromY + Leave * DeltaY)
-            ),
-            Colour,
-            LineWidth,
-            1.0f,
-            CAD_LINE_CAP_ROUND
-        );
-    }
 }
-
 // NOTE(nc): the name of a mode, from the table of the vehicle. a mode that
 //         : the table does not have is its number.
 INTERNAL Str8
@@ -1042,6 +1108,279 @@ FLAPGraphFlagMasks(Arena* MemPool, FLAPGraphDrawData const* Data)
     return Result;
 }
 
+// NOTE(nc): one curve, as shapes. the plot is PlotRect: the rect of the
+//         : plot on the screen, or from zero for a mask that is the plot.
+INTERNAL void
+FLAPGraphCurveDraw(
+    FLAPRasterMask* Mask,
+    FLAPGraphDrawData const* Data,
+    FLAPGraphDrawCurve const* Curve,
+    r2f32 PlotRect
+) {
+    FLAPGraphColumns const* Columns = Curve->Columns;
+    FLAPGraphMetrics Metrics = Data->Metrics;
+    r1u64 View = Data->View;
+    r1u64 ViewRange = Data->TimeRangeUSecs;
+    u64 Step = Data->StepUSecs;
+    r1f32 Range = Data->ValueRanges[Curve->Axis];
+    f32 Scale = (f32) (Data->Height - 1) / (Range.Max - Range.Min);
+
+    if (Scale * 0.0f != 0.0f)
+        return;
+
+    f64 PXPerUSec = (f64) Data->Width / (f64) Length(ViewRange);
+    f32 ColumnPX = (f32) ((f64) Step * PXPerUSec);
+    f32 HalfColumnPX = 0.5f * ColumnPX;
+    // NOTE(nc): one column more at each side, so that a curve does not
+    //         : stop at the edge of the plot. the clip cuts it.
+    u64 ColumnMin = View.Min - (View.Min ? 1 : 0);
+    u64 ColumnMax = View.Max + 1;
+    b32 HasMarkers = (
+        Curve->Samples &&
+        (f32) Curve->Samples * Metrics.MarkerSpacing <= (f32) Data->Width
+    );
+    b32 HasPrev = FALSE;
+    b32 HasPoint = FALSE;
+    b32 IsPrevEdge = FALSE;
+    b32 IsPrevRange = FALSE;
+    u64 PrevColumn = 0;
+    f64 PrevEdgeX = 0.0;
+    f32 PrevX = 0.0f;
+    f32 PrevTop = 0.0f;
+    f32 PrevBottom = 0.0f;
+    f32 PrevLast = 0.0f;
+
+    // NOTE(nc): the sample before the columns is the column before the
+    //         : first one. its X is far from the plot, so it stays in f64.
+    if (Columns->Lead.Has) {
+        PrevEdgeX = (f64) PlotRect.X0 + (
+            (f64) Columns->Lead.TimeUSecs - (f64) ViewRange.Min
+        ) * PXPerUSec;
+        PrevLast = FLAPGraphPlotY(
+            PlotRect,
+            Range.Max,
+            Scale,
+            Columns->Lead.Value
+        );
+        HasPrev = TRUE;
+        IsPrevEdge = TRUE;
+    }
+
+    for (u64 Column = ColumnMin; Column < ColumnMax; ++Column) {
+        u64 Slot = 0;
+
+        if (!FLAPGraphColumnHas(Columns, Column, &Slot))
+            continue;
+
+        // NOTE(nc): one sample is a point at its time. more than one
+        //         : sample is a range, at the middle of the column.
+        b32 IsRange = (Columns->Samples[Slot] != 1);
+        f32 Offset = IsRange
+            ? 0.5f
+            : Columns->Phase[Slot];
+        f32 X = PlotRect.X0 + (f32) (
+            (f64) (
+                (i64) (Column * Step) - (i64) ViewRange.Min
+            ) * PXPerUSec
+        ) + Offset * ColumnPX;
+        f32 Top = FLAPGraphPlotY(
+            PlotRect, 
+            Range.Max, 
+            Scale, 
+            Columns->Max[Slot]
+        );
+        f32 Bottom = FLAPGraphPlotY(
+            PlotRect, 
+            Range.Max, 
+            Scale, 
+            Columns->Min[Slot]
+        );
+        f32 First = FLAPGraphPlotY(
+            PlotRect, 
+            Range.Max, 
+            Scale, 
+            Columns->First[Slot]
+        );
+        f32 Last = FLAPGraphPlotY(
+            PlotRect, 
+            Range.Max, 
+            Scale, 
+            Columns->Last[Slot]
+        );
+        b32 IsJoined = (
+            HasPrev &&
+            (Columns->Join[Slot >> 6] & (1ULL << (Slot & 63))) != 0
+        );
+
+        // NOTE(nc): two columns that touch share one band from range to
+        //         : range. all other joins are a line from the last
+        //         : sample to the first sample.
+        b32 IsAdjacent = (
+            IsJoined &&
+            !IsPrevEdge &&
+            Column == PrevColumn + 1
+        );
+
+        // NOTE(nc): the column before was one value and no line comes to
+        //         : it or goes from it. a disc, or it draws nothing.
+        if (HasPoint && !IsJoined) {
+            FLAPGraphDisc(
+                Mask,
+                Vec(PrevX, PrevTop),
+                0.5f * Metrics.LineWidth,
+                Curve->Colour
+            );
+        }
+
+        // NOTE(nc): a range with no band at one side has a cap there, so
+        //         : that it is one column wide.
+        if (IsPrevRange && !IsAdjacent) {
+            FLAPGraphRibbon(
+                Mask,
+                Vec(PrevX, PrevTop),
+                Vec(PrevX + HalfColumnPX, PrevTop),
+                PrevBottom,
+                PrevBottom,
+                Curve->Colour,
+                Metrics.LineWidth
+            );
+        }
+
+        if (IsAdjacent) {
+            FLAPGraphRibbon(
+                Mask,
+                Vec(PrevX, PrevTop),
+                Vec(X, Top),
+                PrevBottom,
+                Bottom,
+                Curve->Colour,
+                Metrics.LineWidth
+            );
+        } else if (IsJoined && IsPrevEdge) {
+            FLAPGraphEdgeLine(
+                Mask,
+                PlotRect,
+                PrevEdgeX,
+                (f64) PrevLast,
+                (f64) X,
+                (f64) First,
+                Curve->Colour,
+                Metrics.LineWidth
+            );
+        } else if (IsJoined) {
+            FLAPGraphLine(
+                Mask,
+                Vec(PrevX, PrevLast),
+                Vec(X, First),
+                Curve->Colour,
+                Metrics.LineWidth
+            );
+        }
+
+        if (IsRange && !IsAdjacent) {
+            FLAPGraphRibbon(
+                Mask,
+                Vec(X - HalfColumnPX, Top),
+                Vec(X, Top),
+                Bottom,
+                Bottom,
+                Curve->Colour,
+                Metrics.LineWidth
+            );
+        }
+
+        // NOTE(nc): the arcs draw before the ribbons and the lines in the
+        //         : pass, so a marker is below them.
+        if (HasMarkers) {
+            FLAPGraphDisc(
+                Mask,
+                Vec(X, Top),
+                2.0f * Metrics.LineWidth,
+                Curve->Colour
+            );
+        }
+
+        HasPoint = (!IsRange && !IsJoined && !HasMarkers);
+        HasPrev = TRUE;
+        IsPrevEdge = FALSE;
+        IsPrevRange = IsRange;
+        PrevColumn = Column;
+        PrevX = X;
+        PrevTop = Top;
+        PrevBottom = Bottom;
+        PrevLast = Last;
+    }
+
+    if (IsPrevRange) {
+        FLAPGraphRibbon(
+            Mask,
+            Vec(PrevX, PrevTop),
+            Vec(PrevX + HalfColumnPX, PrevTop),
+            PrevBottom,
+            PrevBottom,
+            Curve->Colour,
+            Metrics.LineWidth
+        );
+    }
+
+    // NOTE(nc): the sample after the columns. it joins the last column,
+    //         : or Lead when no column has a value.
+    if (HasPrev && Columns->Trail.Has) {
+        f64 TrailX = (f64) PlotRect.X0 + (
+            (f64) Columns->Trail.TimeUSecs - (f64) ViewRange.Min
+        ) * PXPerUSec;
+        f32 TrailY = (
+            PlotRect.Y0 +
+            (Range.Max - Columns->Trail.Value) * Scale +
+            0.5f
+        );
+
+        FLAPGraphEdgeLine(
+            Mask,
+            PlotRect,
+            IsPrevEdge
+                ? PrevEdgeX
+                : (f64) PrevX,
+            (f64) PrevLast,
+            TrailX,
+            (f64) TrailY,
+            Curve->Colour,
+            Metrics.LineWidth
+        );
+    } else if (HasPoint) {
+        FLAPGraphDisc(
+            Mask,
+            Vec(PrevX, PrevTop),
+            0.5f * Metrics.LineWidth,
+            Curve->Colour
+        );
+    }
+
+    // NOTE(nc): the sample that the hover box gives the value of. an
+    //         : image has no hover.
+    if (!Mask && Curve->HasHoverPoint) {
+        f32 HoverX = PlotRect.X0 + (f32) (
+            (
+                (f64) Curve->HoverTimeUSecs - (f64) ViewRange.Min
+            ) * PXPerUSec
+        );
+        f32 HoverY = FLAPGraphPlotY(
+            PlotRect,
+            Range.Max,
+            Scale,
+            Curve->HoverValue
+        );
+
+        DrawCADCircle(
+            Vec(HoverX, HoverY),
+            3.0f * Metrics.LineWidth,
+            Curve->Colour,
+            Metrics.LineWidth,
+            1.0f
+        );
+    }
+}
+
 INTERNAL
 UI_BOX_CUSTOM_DRAW(FLAPGraphDraw)
 {
@@ -1065,13 +1404,13 @@ UI_BOX_CUSTOM_DRAW(FLAPGraphDraw)
     r1u64 View = Data->View;
     r1u64 ViewRange = Data->TimeRangeUSecs;
     u64 Step = Data->StepUSecs;
+
     // NOTE(nc): the columns are at fixed steps of time and the view is not.
     //         : so a position on the screen comes from a time, and not from
     //         : the index of a column.
     f64 PXPerUSec = Step
         ? (f64) Width / (f64) Length(ViewRange)
         : 0.0;
-    f32 ColumnPX = (f32) ((f64) Step * PXPerUSec);
 
     if (Step) {
         // NOTE(nc): the modes, as a tint of the plot from one mode record
@@ -1209,247 +1548,17 @@ UI_BOX_CUSTOM_DRAW(FLAPGraphDraw)
         Pass->Clip = Clip;
 
         PROFILE(FLAPGraphDrawCurvesTimer) {
-            // NOTE(nc): one column more at each side, so that a curve does
-            //         : not stop at the edge of the plot. the Clip cuts it.
-            u64 ColumnMin = View.Min - (
-                View.Min
-                    ? 1
-                    : 0
-            );
-            u64 ColumnMax = View.Max + 1;
-            f32 HalfColumnPX = 0.5f * ColumnPX;
-
             for (
                 u32 CurveIndex = 0;
                 Step && CurveIndex < Data->CurvesCount;
                 ++CurveIndex
             ) {
-                FLAPGraphDrawCurve* Curve = &Data->Curves[CurveIndex];
-                FLAPGraphColumns const* Columns = Curve->Columns;
-                r1f32 Range = Data->ValueRanges[Curve->Axis];
-                f32 Scale = (f32) (Height - 1) / (Range.Max - Range.Min);
-
-                if (Scale * 0.0f != 0.0f)
-                    continue;
-
-                b32 HasMarkers = (
-                    Curve->Samples &&
-                    (f32) Curve->Samples * Metrics.MarkerSpacing <= (f32) Width
+                FLAPGraphCurveDraw(
+                    NULL,
+                    Data,
+                    &Data->Curves[CurveIndex],
+                    PlotRect
                 );
-                b32 HasPrev = FALSE;
-                b32 HasPoint = FALSE;
-                b32 IsPrevEdge = FALSE;
-                b32 IsPrevRange = FALSE;
-                u64 PrevColumn = 0;
-                f64 PrevEdgeX = 0.0;
-                f32 PrevX = 0.0f;
-                f32 PrevTop = 0.0f;
-                f32 PrevBottom = 0.0f;
-                f32 PrevLast = 0.0f;
-
-                // NOTE(nc): the sample before the columns is the column
-                //         : before the first one. its X is far from the
-                //         : plot, so it stays in f64.
-                if (Columns->Lead.Has) {
-                    PrevEdgeX = (f64) PlotRect.X0 + (
-                        (f64) Columns->Lead.TimeUSecs - (f64) ViewRange.Min
-                    ) * PXPerUSec;
-                    PrevLast = FLAPGraphPlotY(PlotRect, Range.Max, Scale, Columns->Lead.Value);
-                    HasPrev = TRUE;
-                    IsPrevEdge = TRUE;
-                }
-
-                for (u64 Column = ColumnMin; Column < ColumnMax; ++Column) {
-                    u64 Slot = 0;
-
-                    if (!FLAPGraphColumnHas(Columns, Column, &Slot))
-                        continue;
-
-                    // NOTE(nc): one sample is a point at its time. more
-                    //         : than one sample is a range, at the middle
-                    //         : of the column.
-                    b32 IsRange = (Columns->Samples[Slot] != 1);
-                    f32 Offset = IsRange
-                        ? 0.5f
-                        : Columns->Phase[Slot];
-                    f32 X = PlotRect.X0 + (f32) (
-                        (f64) (
-                            (i64) (Column * Step) - (i64) ViewRange.Min
-                        ) * PXPerUSec
-                    ) + Offset * ColumnPX;
-                    f32 Top = FLAPGraphPlotY(PlotRect, Range.Max, Scale, Columns->Max[Slot]);
-                    f32 Bottom = FLAPGraphPlotY(PlotRect, Range.Max, Scale, Columns->Min[Slot]);
-                    f32 First = FLAPGraphPlotY(PlotRect, Range.Max, Scale, Columns->First[Slot]);
-                    f32 Last = FLAPGraphPlotY(PlotRect, Range.Max, Scale, Columns->Last[Slot]);
-                    b32 IsJoined = (
-                        HasPrev &&
-                        (Columns->Join[Slot >> 6] & (1ULL << (Slot & 63))) != 0
-                    );
-                    // NOTE(nc): two columns that touch share one band from
-                    //         : range to range. all other joins are a line
-                    //         : from the last sample to the first sample.
-                    b32 IsAdjacent = (
-                        IsJoined &&
-                        !IsPrevEdge &&
-                        Column == PrevColumn + 1
-                    );
-
-                    // NOTE(nc): the column before was one value and no line
-                    //         : comes to it or goes from it. a disc, or it
-                    //         : draws nothing.
-                    if (HasPoint && !IsJoined) {
-                        DrawCADDisc(
-                            Vec(PrevX, PrevTop),
-                            0.5f * Metrics.LineWidth,
-                            Curve->Colour,
-                            1.0f
-                        );
-                    }
-
-                    // NOTE(nc): a range with no band at one side has a cap
-                    //         : there, so that it is one column wide. the
-                    //         : cap ends on a pixel edge.
-                    if (IsPrevRange && !IsAdjacent) {
-                        DrawCADRibbon(
-                            Vec(PrevX, PrevTop),
-                            Vec(PrevX + HalfColumnPX, PrevTop),
-                            PrevBottom,
-                            PrevBottom,
-                            Curve->Colour,
-                            Metrics.LineWidth,
-                            1.0f
-                        );
-                    }
-
-                    if (IsAdjacent) {
-                        DrawCADRibbon(
-                            Vec(PrevX, PrevTop),
-                            Vec(X, Top),
-                            PrevBottom,
-                            Bottom,
-                            Curve->Colour,
-                            Metrics.LineWidth,
-                            1.0f
-                        );
-                    } else if (IsJoined && IsPrevEdge) {
-                        FLAPGraphEdgeLine(
-                            PlotRect,
-                            PrevEdgeX,
-                            (f64) PrevLast,
-                            (f64) X,
-                            (f64) First,
-                            Curve->Colour,
-                            Metrics.LineWidth
-                        );
-                    } else if (IsJoined) {
-                        DrawCADRibbon(
-                            Vec(PrevX, PrevLast),
-                            Vec(X, First),
-                            PrevLast,
-                            First,
-                            Curve->Colour,
-                            Metrics.LineWidth,
-                            1.0f
-                        );
-                    }
-
-                    if (IsRange && !IsAdjacent) {
-                        DrawCADRibbon(
-                            Vec(X - HalfColumnPX, Top),
-                            Vec(X, Top),
-                            Bottom,
-                            Bottom,
-                            Curve->Colour,
-                            Metrics.LineWidth,
-                            1.0f
-                        );
-                    }
-
-                    // NOTE(nc): the arcs draw before the ribbons and the
-                    //         : lines in the pass, so a marker is below them.
-                    if (HasMarkers) {
-                        DrawCADDisc(
-                            Vec(X, Top),
-                            2.0f * Metrics.LineWidth,
-                            Curve->Colour,
-                            1.0f
-                        );
-                    }
-
-                    HasPoint = (!IsRange && !IsJoined && !HasMarkers);
-                    HasPrev = TRUE;
-                    IsPrevEdge = FALSE;
-                    IsPrevRange = IsRange;
-                    PrevColumn = Column;
-                    PrevX = X;
-                    PrevTop = Top;
-                    PrevBottom = Bottom;
-                    PrevLast = Last;
-                }
-
-                if (IsPrevRange) {
-                    DrawCADRibbon(
-                        Vec(PrevX, PrevTop),
-                        Vec(PrevX + HalfColumnPX, PrevTop),
-                        PrevBottom,
-                        PrevBottom,
-                        Curve->Colour,
-                        Metrics.LineWidth,
-                        1.0f
-                    );
-                }
-
-                // NOTE(nc): the sample after the columns. it joins the last
-                //         : column, or Lead when no column has a value.
-                if (HasPrev && Columns->Trail.Has) {
-                    f64 TrailX = (f64) PlotRect.X0 + (
-                        (f64) Columns->Trail.TimeUSecs - (f64) ViewRange.Min
-                    ) * PXPerUSec;
-                    f32 TrailY = (
-                        PlotRect.Y0 + 
-                        (Range.Max - Columns->Trail.Value) * Scale + 
-                        0.5f
-                    );
-
-                    FLAPGraphEdgeLine(
-                        PlotRect,
-                        IsPrevEdge
-                            ? PrevEdgeX
-                            : (f64) PrevX,
-                        (f64) PrevLast,
-                        TrailX,
-                        (f64) TrailY,
-                        Curve->Colour,
-                        Metrics.LineWidth
-                    );
-                } else if (HasPoint) {
-                    DrawCADDisc(
-                        Vec(PrevX, PrevTop),
-                        0.5f * Metrics.LineWidth,
-                        Curve->Colour,
-                        1.0f
-                    );
-                }
-
-                // NOTE(nc): the sample that the hover box gives the value
-                //         : of. the arcs draw before the ribbons, so the
-                //         : ring is wider than a marker.
-                if (Curve->HasHoverPoint) {
-                    f32 HoverX = PlotRect.X0 + (f32) (
-                        (
-                            (f64) Curve->HoverTimeUSecs - (f64) ViewRange.Min
-                        ) * PXPerUSec
-                    );
-                    f32 HoverY = FLAPGraphPlotY(PlotRect, Range.Max, Scale, Curve->HoverValue);
-
-                    DrawCADCircle(
-                        Vec(HoverX, HoverY),
-                        3.0f * Metrics.LineWidth,
-                        Curve->Colour,
-                        Metrics.LineWidth,
-                        1.0f
-                    );
-                }
             }
         }
     }
@@ -2227,20 +2336,6 @@ FLAPGraph(FLAPGraphParams* Params, r2f32 Rect)
 
     f32 RowHeight = UIHeadPXHeight();
     b32 IsReady = TRUE;
-
-    // NOTE(nc): a capture of the tab is a capture for all its graphs, so
-    //         : none of them has a box or a ring in the image. a capture
-    //         : of one graph is for the view that it names, or with no
-    //         : name, for the first graph that is built.
-    b32 IsCapture = (
-        State->CaptureKind &&
-        !State->IsCaptureRequested &&
-        (
-            State->IsTabCapture ||
-            !State->CaptureView ||
-            State->CaptureView == Params->View
-        )
-    );
     b32 HasCursor = State->HasCursor;
     FLAPGraphClock const* Clock = (
         Params->TimeKind == FLAP_GRAPH_TIME_KIND_LOCAL
@@ -2609,15 +2704,6 @@ FLAPGraph(FLAPGraphParams* Params, r2f32 Rect)
     if (UI_PRESSED(Sig))
         AppCmd(APP_COMMAND_KIND_FOCUS_PANEL);
 
-    // NOTE(nc): the view asks for the capture of a tab, with its own rect
-    if (IsCapture && !State->IsTabCapture) {
-        State->CaptureRect = Box->Rect;
-        State->CaptureView = Params->View;
-        State->CaptureKey = Params->Key;
-        State->IsCaptureRequested = TRUE;
-        AppRequestFrame();
-    }
-
     if (Count && Step) {
         f64 USecsPerPX = (f64) Span / (f64) Data->Width;
         v2f32 Mouse = UIMouse();
@@ -2675,132 +2761,129 @@ FLAPGraph(FLAPGraphParams* Params, r2f32 Rect)
             State->NextCursorTimeUSecs = HoverUSecs;
             State->HasNextCursor = TRUE;
 
-            // NOTE(nc): the frame of a capture has no box and no ring
-            if (!IsCapture) {
-                // NOTE(nc): a snap reads the column of the sample. with no
-                //         : snap, the box is for the time of one pixel.
-                r1u64 HoverRange = IsSnapped
-                    ? Rng(HoverUSecs, HoverUSecs + 1)
-                    : Rng(
-                        HoverUSecs - MIN(HoverUSecs, HalfPixelUSecs),
-                        HoverUSecs + HalfPixelUSecs + 1
+            // NOTE(nc): a snap reads the column of the sample. with no
+            //         : snap, the box is for the time of one pixel.
+            r1u64 HoverRange = IsSnapped
+                ? Rng(HoverUSecs, HoverUSecs + 1)
+                : Rng(
+                    HoverUSecs - MIN(HoverUSecs, HalfPixelUSecs),
+                    HoverUSecs + HalfPixelUSecs + 1
+                );
+
+            UITooltip() {
+                UIPreferredWidth(UI_TEXT_DIM(10.0f, 1.0f)) {
+                    UILabel(
+                        "%S###hover_time",
+                        PRINT_STR(
+                            FLAPGraphStrFromTime(
+                                UIBuildMemPool(),
+                                Clock,
+                                HoverUSecs,
+                                IsSnapped ? 6 : 3,
+                                TRUE
+                            )
+                        )
                     );
 
-                UITooltip() {
-                    UIPreferredWidth(UI_TEXT_DIM(10.0f, 1.0f)) {
-                        UILabel(
-                            "%S###hover_time",
-                            PRINT_STR(
-                                FLAPGraphStrFromTime(
-                                    UIBuildMemPool(),
-                                    Clock,
-                                    HoverUSecs,
-                                    IsSnapped ? 6 : 3,
-                                    TRUE
-                                )
-                            )
-                        );
+                    // NOTE(nc): the mode at the time of the cursor is
+                    //         : the last record that is not after it
+                    if (Data->ModesCount) {
+                        u32 ModeIndex = 0;
+                        b32 HasMode = FALSE;
 
-                        // NOTE(nc): the mode at the time of the cursor is
-                        //         : the last record that is not after it
-                        if (Data->ModesCount) {
-                            u32 ModeIndex = 0;
-                            b32 HasMode = FALSE;
+                        for (u32 Index = 0; Index < Data->ModesCount; ++Index) {
+                            if (Data->Modes[Index].TimeUSecs > HoverUSecs)
+                                break;
 
-                            for (u32 Index = 0; Index < Data->ModesCount; ++Index) {
-                                if (Data->Modes[Index].TimeUSecs > HoverUSecs)
-                                    break;
-
-                                ModeIndex = Index;
-                                HasMode = TRUE;
-                            }
-
-                            if (HasMode) {
-                                UITag("weak"_s8) {
-                                    UILabel(
-                                        "%S###hover_mode",
-                                        PRINT_STR(
-                                            FLAPGraphModeName(
-                                                UIBuildMemPool(),
-                                                Data->ModeNames,
-                                                Data->ModeNamesCount,
-                                                Data->Modes[ModeIndex].Mode
-                                            )
-                                        )
-                                    );
-                                }
-                            }
+                            ModeIndex = Index;
+                            HasMode = TRUE;
                         }
 
-                        // NOTE(nc): the flags that have a range at the
-                        //         : time of the box, each name in the
-                        //         : colour of its flag
-                        for (
-                            u32 Index = 0;
-                            Index < Data->FlagsCount;
-                            ++Index
-                        ) {
-                            FLVRenderFlag const* Flag = Data->Flags[Index];
-                            b32 IsFlagged = FALSE;
-
-                            for (
-                                u64 Range = 0;
-                                Range < Flag->Count && !IsFlagged;
-                                ++Range
-                            ) {
-                                IsFlagged = (
-                                    Flag->Ranges[Range].Min < HoverRange.Max &&
-                                    Flag->Ranges[Range].Max > HoverRange.Min
+                        if (HasMode) {
+                            UITag("weak"_s8) {
+                                UILabel(
+                                    "%S###hover_mode",
+                                    PRINT_STR(
+                                        FLAPGraphModeName(
+                                            UIBuildMemPool(),
+                                            Data->ModeNames,
+                                            Data->ModeNamesCount,
+                                            Data->Modes[ModeIndex].Mode
+                                        )
+                                    )
                                 );
                             }
-
-                            if (IsFlagged) {
-                                UITextColour(FlagColours[Index]) {
-                                    UILabel(
-                                        "%S###hover_flag_%u",
-                                        PRINT_STR(FlagNames[Index]),
-                                        Index
-                                    );
-                                }
-                            }
                         }
+                    }
+
+                    // NOTE(nc): the flags that have a range at the
+                    //         : time of the box, each name in the
+                    //         : colour of its flag
+                    for (
+                        u32 Index = 0;
+                        Index < Data->FlagsCount;
+                        ++Index
+                    ) {
+                        FLVRenderFlag const* Flag = Data->Flags[Index];
+                        b32 IsFlagged = FALSE;
 
                         for (
-                            u32 Index = 0;
-                            Index < Data->CurvesCount;
-                            ++Index
+                            u64 Range = 0;
+                            Range < Flag->Count && !IsFlagged;
+                            ++Range
                         ) {
-                            FLAPGraphDrawCurve* Curve = &Data->Curves[Index];
-                            FLAPGraphProbe Probe = {};
-
-                            FLAPGraphProbeFromTimeRange(
-                                Curve->Columns,
-                                HoverRange,
-                                &Probe
+                            IsFlagged = (
+                                Flag->Ranges[Range].Min < HoverRange.Max &&
+                                Flag->Ranges[Range].Max > HoverRange.Min
                             );
+                        }
 
-                            if (Probe.Count == 1) {
-                                Curve->HasHoverPoint = TRUE;
-                                Curve->HoverTimeUSecs = Probe.TimeUSecs;
-                                Curve->HoverValue = Probe.Low;
-                                UITextColour(Curve->Colour) {
-                                    UILabel(
-                                        "%.3f###hover_%u",
-                                        (f64) Probe.Low,
-                                        Index
-                                    );
-                                }
-                            } else if (Probe.Count > 1) {
-                                UITextColour(Curve->Colour) {
-                                    UILabel(
-                                        "min %.3f  max %.3f  mean %.3f  n %u###hover_%u",
-                                        (f64) Probe.Low,
-                                        (f64) Probe.High,
-                                        (f64) (Probe.Sum / (f32) Probe.Count),
-                                        Probe.Count,
-                                        Index
-                                    );
-                                }
+                        if (IsFlagged) {
+                            UITextColour(FlagColours[Index]) {
+                                UILabel(
+                                    "%S###hover_flag_%u",
+                                    PRINT_STR(FlagNames[Index]),
+                                    Index
+                                );
+                            }
+                        }
+                    }
+
+                    for (
+                        u32 Index = 0;
+                        Index < Data->CurvesCount;
+                        ++Index
+                    ) {
+                        FLAPGraphDrawCurve* Curve = &Data->Curves[Index];
+                        FLAPGraphProbe Probe = {};
+
+                        FLAPGraphProbeFromTimeRange(
+                            Curve->Columns,
+                            HoverRange,
+                            &Probe
+                        );
+
+                        if (Probe.Count == 1) {
+                            Curve->HasHoverPoint = TRUE;
+                            Curve->HoverTimeUSecs = Probe.TimeUSecs;
+                            Curve->HoverValue = Probe.Low;
+                            UITextColour(Curve->Colour) {
+                                UILabel(
+                                    "%.3f###hover_%u",
+                                    (f64) Probe.Low,
+                                    Index
+                                );
+                            }
+                        } else if (Probe.Count > 1) {
+                            UITextColour(Curve->Colour) {
+                                UILabel(
+                                    "min %.3f  max %.3f  mean %.3f  n %u###hover_%u",
+                                    (f64) Probe.Low,
+                                    (f64) Probe.High,
+                                    (f64) (Probe.Sum / (f32) Probe.Count),
+                                    Probe.Count,
+                                    Index
+                                );
                             }
                         }
                     }
