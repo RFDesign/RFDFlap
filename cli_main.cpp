@@ -2243,7 +2243,7 @@ CLITabRects(Arena* MemPool, FLVUnit const* Unit, v2i32 Size)
     for (
         u32 Index = 0;
         Index != U32_MAX;
-        Index = FLAPLayoutRecDepthFirstPre(Layout, Index).Next
+        Index = FLAPLayoutRecDepthFirstPre(Layout, 0, Index).Next
     ) {
         FLVLayoutNode const* Node = &Layout[Index];
 
