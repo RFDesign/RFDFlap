@@ -1055,21 +1055,9 @@ FLAPRasterGraphData(
             );
         }
 
-        if (Time.IsMissing)
-            continue;
-
-        for (
-            u64 RangeIndex = 0;
-            RangeIndex < Curve->RangesCount;
-            ++RangeIndex
-        ) {
-            r1u64 Range = Curve->Ranges[RangeIndex];
-
-            if (Range.Min == Range.Max)
-                continue;
-
-            Fit.Min = MIN(Fit.Min, FLVTimeAt(&Time, Range.Min));
-            Fit.Max = MAX(Fit.Max, FLVTimeAt(&Time, Range.Max - 1) + 1);
+        if (Curve->TimeRangeUSecs.Min < Curve->TimeRangeUSecs.Max) {
+            Fit.Min = MIN(Fit.Min, Curve->TimeRangeUSecs.Min);
+            Fit.Max = MAX(Fit.Max, Curve->TimeRangeUSecs.Max);
         }
     }
 

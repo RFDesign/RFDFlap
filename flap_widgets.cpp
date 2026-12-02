@@ -609,54 +609,6 @@ FLAPGraphEmitIsCurve(
     return Result;
 }
 
-INTERNAL b32
-FLAPGraphFitTimeRange(FLAPGraphParams* Params, OUT r1u64* TimeRange)
-{
-    b32 Result = TRUE;
-    r1u64 Fit = {};
-
-    Fit.Min = U64_MAX;
-
-    for (u32 Index = 0; Index < Params->Program->EmitCount; ++Index) {
-        if (!FLAPGraphEmitIsCurve(Params->Program, Params->Items, Index))
-            continue;
-
-        FLVRenderCurve const* Curve = &Params->Items[Index].Curve;
-        FLVColumn Time = {};
-
-        Result &= FLVColumnInit(
-            Params->Acc,
-            Params->Flight,
-            Params->FLI,
-            Curve->TimeColumn,
-            0,
-            &Time
-        );
-
-        if (Time.IsMissing)
-            continue;
-
-        for (
-            u64 RangeIndex = 0; 
-            RangeIndex < Curve->RangesCount; 
-            ++RangeIndex
-        ) {
-            r1u64 Range = Curve->Ranges[RangeIndex];
-
-            if (Range.Min == Range.Max)
-                continue;
-
-            Fit.Min = MIN(Fit.Min, FLVTimeAt(&Time, Range.Min));
-            Fit.Max = MAX(Fit.Max, FLVTimeAt(&Time, Range.Max - 1) + 1);
-        }
-    }
-
-    if (Result && Fit.Min < Fit.Max)
-        *TimeRange = Fit;
-
-    return Result;
-}
-
 INTERNAL f32
 FLAPGraphTickStep(f32 Range, u32 MaxTicks)
 {
@@ -2520,29 +2472,6 @@ FLAPGraph(FLAPGraphParams* Params, r2f32 Rect)
             TRUE
         );
         Label->Colour = Data->LabelColour;
-    }
-
-    if (!State->IsFitted) {
-        r1u64 Fit = {};
-        b32 IsFitReady = FLAPGraphFitTimeRange(Params, &Fit);
-
-        IsReady &= IsFitReady;
-        State->IsFitReady &= IsFitReady;
-
-        if (Fit.Min < Fit.Max) {
-            if (State->FitRangeUSecs.Min < State->FitRangeUSecs.Max) {
-                State->FitRangeUSecs.Min = MIN(
-                    State->FitRangeUSecs.Min, 
-                    Fit.Min
-                );
-                State->FitRangeUSecs.Max = MAX(
-                    State->FitRangeUSecs.Max, 
-                    Fit.Max
-                );
-            } else {
-                State->FitRangeUSecs = Fit;
-            }
-        }
     }
 
     // NOTE(nc): Count is the columns that the plot asks for. the step comes

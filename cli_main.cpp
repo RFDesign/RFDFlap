@@ -1663,6 +1663,13 @@ CLIRunFlights(Arena* MemPool)
                 U64_MAX
             );
             FLVLaneRun(&Lane);
+            FLVResultTimeRanges(
+                Acc,
+                Flight->Key,
+                &FLI,
+                Lane.Items,
+                P->EmitCount
+            );
 
             for (u32 Head = 0; Head < P->EmitCount; ++Ordinal) {
                 u32 Tail = CLIDirectiveTail(P, Head);

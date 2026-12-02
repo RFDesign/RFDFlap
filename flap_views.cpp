@@ -332,15 +332,7 @@ FLAPTabImageExport(FLAPViewTabCtx* Ctx, FLAPGraphCaptureKind Kind)
         if (Program == U32_MAX || Rects[Node].X1 <= Rects[Node].X0)
             continue;
 
-        FLVRenderItem* Items = FLVResultFromUnit(
-            Ctx->Acc,
-            Unit,
-            Ctx->Keys,
-            Ctx->KeysCount,
-            Flight,
-            Program,
-            0
-        );
+        FLVRenderItem* Items = Ctx->NodeItems[Node];
 
         if (!Items)
             continue;
@@ -964,15 +956,7 @@ FLAPAnalysisUI(
     ];
     FLAPViewTabState* State = Ctx->State;
     Str8 Title = Ctx->Unit->LayoutNames[NodeIndex];
-    FLVRenderItem* Items = FLVResultFromUnit(
-        Ctx->Acc,
-        Ctx->Unit,
-        Ctx->Keys,
-        Ctx->KeysCount,
-        Ctx->Keys[Ctx->Flight],
-        Node->AnalysisIndex,
-        0
-    );
+    FLVRenderItem* Items = Ctx->NodeItems[NodeIndex];
     u32 TableEmit = U32_MAX;
     u32 MapEmit = U32_MAX;
     u32 FlagCount = 0;
@@ -1823,13 +1807,78 @@ APP_VIEW_UI_FUNC_DEF(FLVView)
                 Start = End + 1;
             }
 
+            // NOTE(nc): the results of the analyses that the view shows,
+            //         : asked for one time in a frame, and the fit of
+            //         : the tab: the time that their curves have samples
+            //         : in. a curve has its time in its result, so the
+            //         : fit reads no column. there is a fit when all the
+            //         : results are made and one of them has a curve.
+            r1u64 Fit = {};
+            b32 IsFitWhole = TRUE;
+
+            Fit.Min = U64_MAX;
+            Ctx.NodeItems = ArenaPushArrayZero(
+                Scratch.MemPool,
+                FLVRenderItem*,
+                Unit->Lowered.LayoutCount
+            );
+
+            for (
+                u32 Index = Ctx.Root;
+                Index != U32_MAX;
+                Index = FLAPLayoutRecDepthFirstPre(
+                    Unit->Lowered.Layout,
+                    Ctx.Root,
+                    Index
+                ).Next
+            ) {
+                u32 Analysis = Unit->Lowered.Layout[Index].AnalysisIndex;
+
+                if (Analysis == U32_MAX)
+                    continue;
+
+                FLVProgram const* Program = &Unit->Lowered.Program[Analysis];
+                FLVRenderItem* Items = FLVResultFromUnit(
+                    Acc,
+                    Unit,
+                    Flights.Keys.V,
+                    Flights.Keys.Count,
+                    Flight,
+                    Analysis,
+                    0
+                );
+
+                Ctx.NodeItems[Index] = Items;
+
+                if (!Items) {
+                    IsFitWhole = FALSE;
+                    continue;
+                }
+
+                for (u32 Emit = 0; Emit < Program->EmitCount; ++Emit) {
+                    if (!FLAPGraphEmitIsCurve(Program, Items, Emit))
+                        continue;
+
+                    r1u64 Range = Items[Emit].Curve.TimeRangeUSecs;
+
+                    if (Range.Min < Range.Max) {
+                        Fit.Min = MIN(Fit.Min, Range.Min);
+                        Fit.Max = MAX(Fit.Max, Range.Max);
+                    }
+                }
+            }
+
+            State->Graph.IsFitted = (IsFitWhole && Fit.Min < Fit.Max);
+            State->Graph.FitRangeUSecs = {};
+
+            if (State->Graph.IsFitted)
+                State->Graph.FitRangeUSecs = Fit;
+
             // NOTE(nc): the time range is in the config of the link of
             //         : the file, or for a tab whose time is unlinked,
             //         : in the config of the tab. a tab whose own config
             //         : has no range starts from the other one, so the
             //         : time stays when the link is turned on or off.
-            //         : a tab that waits for its fit has no range until
-            //         : the fit is done.
             b32 IsLinked = !AppViewSettingFromNameb32("unlink_time"_s8);
             ConfigNode* LinkConfig = FLAPTimeConfigFromPath(Path);
             ConfigNode* TimeConfig = IsLinked ? LinkConfig : View;
@@ -1844,8 +1893,8 @@ APP_VIEW_UI_FUNC_DEF(FLVView)
                 );
             }
 
-            if (State->IsTimeFitPending)
-                TimeRange = {};
+            if (TimeRange.Min >= TimeRange.Max)
+                TimeRange = State->Graph.FitRangeUSecs;
 
             State->Graph.TimeRangeUSecs = TimeRange;
 
@@ -1976,23 +2025,17 @@ APP_VIEW_UI_FUNC_DEF(FLVView)
                     State->IsFitRequested = TRUE;
             }
 
-            // NOTE(nc): a fit that the user asks for takes the time range
-            //         : and the value ranges away, so the fit gives new
-            //         : ones. a view that is loaded with them keeps them.
-            if (State->IsFitRequested) {
-                State->Graph.IsFitted = FALSE;
-                State->Graph.TimeRangeUSecs = {};
+            // NOTE(nc): a fit that the user asks for gives the time
+            //         : range the fit, and takes the value ranges away
+            //         : so that each graph fits them again. with no fit
+            //         : yet, it waits for one.
+            if (State->IsFitRequested && State->Graph.IsFitted) {
+                State->Graph.TimeRangeUSecs = State->Graph.FitRangeUSecs;
                 State->IsFitRequested = FALSE;
-                State->IsTimeFitPending = TRUE;
                 FLAPScopeConfigsRelease(
                     ConfigNodeChildFromStr(View, "flv_scope"_s8),
                     "flv_graph"_s8
                 );
-            }
-
-            if (!State->Graph.IsFitted) {
-                State->Graph.FitRangeUSecs = {};
-                State->Graph.IsFitReady = TRUE;
             }
  
             UISetNextPreferredSize(AXIS_2D_X, UI_PERCENT(1.0f, 0.0f));
@@ -2062,23 +2105,6 @@ APP_VIEW_UI_FUNC_DEF(FLVView)
 
                 if (Target)
                     AppCmd(Kind, __Registers.View = Target);
-            }
-
-            if (
-                !State->Graph.IsFitted &&
-                State->Graph.IsFitReady &&
-                State->Graph.FitRangeUSecs.Min < State->Graph.FitRangeUSecs.Max
-            ) {
-                if (
-                    State->Graph.TimeRangeUSecs.Min >=
-                    State->Graph.TimeRangeUSecs.Max
-                ) {
-                    State->Graph.TimeRangeUSecs = State->Graph.FitRangeUSecs;
-                }
-
-                State->Graph.IsFitted = TRUE;
-                State->IsTimeFitPending = FALSE;
-                AppRequestFrame();
             }
 
             // NOTE(nc): a graph of this tab has the mouse. a linked tab

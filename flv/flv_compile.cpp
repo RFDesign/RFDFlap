@@ -720,6 +720,60 @@ FLVResultKey(
  
     return StrListJoin(MemPool, &Parts, NULL);
 }
+
+// NOTE(nc): the time that each curve of a result has samples in, from
+//         : the first sample of its ranges to the last. it is made one
+//         : time with the result, so a fit reads no column. a curve with
+//         : no samples, or with no time column, has no time.
+void
+FLVResultTimeRanges(
+    Access* Acc,
+    FLIKey Flight,
+    FLIParsed* FLI,
+    FLVRenderItem* Items,
+    u32 Count
+) {
+    for (u32 Index = 0; Index < Count; ++Index) {
+        FLVRenderItem* Item = &Items[Index];
+
+        if (Item->IsMissing || Item->Kind != FLV_RENDER_KIND_CURVE)
+            continue;
+
+        FLVRenderCurve* Curve = &Item->Curve;
+        FLVColumn Time = {};
+        r1u64 Fit = {};
+        b32 IsReady = FLVColumnInit(
+            Acc,
+            Flight,
+            FLI,
+            Curve->TimeColumn,
+            U64_MAX,
+            &Time
+        );
+
+        if (!IsReady || Time.IsMissing)
+            continue;
+
+        Fit.Min = U64_MAX;
+
+        for (
+            u64 RangeIndex = 0;
+            RangeIndex < Curve->RangesCount;
+            ++RangeIndex
+        ) {
+            r1u64 Range = Curve->Ranges[RangeIndex];
+
+            if (Range.Min == Range.Max)
+                continue;
+
+            Fit.Min = MIN(Fit.Min, FLVTimeAt(&Time, Range.Min));
+            Fit.Max = MAX(Fit.Max, FLVTimeAt(&Time, Range.Max - 1) + 1);
+        }
+
+        if (Fit.Min < Fit.Max)
+            Curve->TimeRangeUSecs = Fit;
+    }
+}
  
 INTERNAL OCObject
 FLVResultObjectCreate(
@@ -783,8 +837,15 @@ FLVResultObjectCreate(
             return Result;
         }
 
-        FLVLaneRun(&CompilerLane);
-        ArenaRelease(RunMemPool);
+         FLVLaneRun(&CompilerLane);
+         FLVResultTimeRanges(
+             Acc,
+             Flight,
+             FLI,
+             CompilerLane.Items,
+             Unit->Lowered.Program[Program].EmitCount
+         );
+         ArenaRelease(RunMemPool);
         Result.V[0] = INT_FROM_PTR(MemPool);
         Result.V[1] = INT_FROM_PTR(CompilerLane.Items);
         Result.V[2] = Unit->Lowered.Program[Program].EmitCount;

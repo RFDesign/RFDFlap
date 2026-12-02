@@ -33,6 +33,7 @@ struct FLVRenderCurve {
     f32*   Values;
     u64    SampleCount;
     u64    Count;
+    r1u64  TimeRangeUSecs;
     u32    TimeColumn;
     u32    ValueColumn;
     u32    LabelStringIndex;

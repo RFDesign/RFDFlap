@@ -208,11 +208,9 @@ struct FLAPGraphState {
     u64   CursorTimeUSecs;
     u64   NextCursorTimeUSecs;
     b32   IsFitted;
-    b32   IsFitReady;
     b32   HasCursor;
     b32   HasNextCursor;
     b32   IsMenuOpened;
-    u32   __Padding;
 };
 
 struct FLAPGraphParams {
