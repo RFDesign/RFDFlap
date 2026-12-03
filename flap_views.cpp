@@ -13,7 +13,6 @@
 #include "flap_views.h"
 #include "flap_widgets.h"
 
-global FLAPViewTabCtx* FLAP_VIEW_TAB_CTX = NULL;
 global FLAPRasterFont* FLAP_VIEW_RASTER_FONT = NULL;
 
 global readonly Str8 FLAP_GRAPH_HOLD_NAME_TABLE[2][2] = {
@@ -584,15 +583,8 @@ FLAPScopeOpenTab(FLAPViewTabCtx* Ctx, u32 NodeIndex)
     ReleaseScratch(Scratch);
 }
 
-APP_VIEW_UI_FUNC_DEF(FLVGraph)
+FLAP_CHILD_FUNC_SIG(Graph)
 {
-    UNUSED(Eval);
-
-    FLAPViewTabCtx* Ctx = FLAP_VIEW_TAB_CTX;
-
-    if (!Ctx)
-        return;
-
     FLAPGraphViewState* State = GetAppViewState(FLAPGraphViewState);
     ConfigNode* Config = ConfigNodeFromID(Registers()->View);
     FLVLayoutNode const* Node = &Ctx->Unit->Lowered.Layout[Ctx->Node];
@@ -620,9 +612,13 @@ APP_VIEW_UI_FUNC_DEF(FLVGraph)
         }
     }
 
+    if (!State->ColumnsMemPool)
+        State->ColumnsMemPool = AppPushViewMemPool();
+
     if (State->ColumnsCount != Program->EmitCount) {
+        ArenaClear(State->ColumnsMemPool);
         State->Columns = ArenaPushArrayZero(
-            AppViewMemPool(),
+            State->ColumnsMemPool,
             FLAPGraphColumns,
             Program->EmitCount
         );
@@ -640,7 +636,7 @@ APP_VIEW_UI_FUNC_DEF(FLVGraph)
     Params.TimeKind = Ctx->GraphTimeKind;
     Params.MinimapSource = Ctx->MinimapSource;
     Params.AnalysisIndex = Node->AnalysisIndex;
-    Params.MemPool = AppViewMemPool();
+    Params.MemPool = State->ColumnsMemPool;
     Params.UnitHash = Ctx->Unit->Hash;
     Params.Flight = Ctx->Keys[Ctx->Flight];
     Params.View = Config->ID;
@@ -691,15 +687,8 @@ APP_VIEW_UI_FUNC_DEF(FLVGraph)
 }
 
 
-APP_VIEW_UI_FUNC_DEF(FLVMap)
+FLAP_CHILD_FUNC_SIG(Map)
 {
-    UNUSED(Eval);
-
-    FLAPViewTabCtx* Ctx = FLAP_VIEW_TAB_CTX;
-
-    if (!Ctx)
-        return;
-
     FLAPMapViewState* State = GetAppViewState(FLAPMapViewState);
     ConfigNode* Config = ConfigNodeFromID(Registers()->View);
     FLVLayoutNode const* Node = &Ctx->Unit->Lowered.Layout[Ctx->Node];
@@ -772,15 +761,8 @@ APP_VIEW_UI_FUNC_DEF(FLVMap)
     }
 }
 
-APP_VIEW_UI_FUNC_DEF(FLVTable)
+FLAP_CHILD_FUNC_SIG(Table)
 {
-    UNUSED(Eval);
-
-    FLAPViewTabCtx* Ctx = FLAP_VIEW_TAB_CTX;
-
-    if (!Ctx)
-        return;
-
     FLAPTableViewState* State = GetAppViewState(FLAPTableViewState);
     ConfigNode* Config = ConfigNodeFromID(Registers()->View);
     FLVLayoutNode const* Node = &Ctx->Unit->Lowered.Layout[Ctx->Node];
@@ -867,15 +849,8 @@ APP_VIEW_UI_FUNC_DEF(FLVTable)
     AppStoreViewScrollPosition(ScrollPosition);
 }
 
-APP_VIEW_UI_FUNC_DEF(FLVFlags)
+FLAP_CHILD_FUNC_SIG(Flags)
 {
-    UNUSED(Eval);
-
-    FLAPViewTabCtx* Ctx = FLAP_VIEW_TAB_CTX;
-
-    if (!Ctx)
-        return;
-
     FLAPFlagsViewState* State = GetAppViewState(FLAPFlagsViewState);
     FLVLayoutNode const* Node = &Ctx->Unit->Lowered.Layout[Ctx->Node];
     UIScrollPoint2D ScrollPosition = AppViewScrollPosition();
@@ -890,10 +865,11 @@ APP_VIEW_UI_FUNC_DEF(FLVFlags)
     AppStoreViewScrollPosition(ScrollPosition);
 }
 
-// NOTE(nc): the child view of a scope with this name: a config under
-//         : the config of the scope, as a tab is a config under its
-//         : panel. the name is the view rule. the child is built with
-//         : its config as the view, so its state, its memory, its
+// NOTE(nc): a child of a scope: a graph, a map, a table or a list of
+//         : flags. it is a function of the tab and not a view of its
+//         : own, since all that it shows comes from the tab. it has a
+//         : config under the config of its scope, and it is built with
+//         : that config as the view, so its state, its memory, its
 //         : scroll and its commands are its own. the child that the
 //         : mouse is over is the focus child of the tab.
 INTERNAL void
@@ -901,6 +877,7 @@ FLAPChildView(
     FLAPViewTabCtx* Ctx,
     ConfigNode* Scope,
     Str8 Name,
+    FLAPChildFuncType* Func,
     u32 Emit,
     r2f32 Rect
 ) {
@@ -909,27 +886,14 @@ FLAPChildView(
         Scope,
         Name
     );
-    AppViewUIRule* Rule = AppViewUIRuleFromStr(Name);
 
     if (InRange(Rect, UIMouse()))
         Ctx->State->FocusChild = Child->ID;
 
     Ctx->Emit = Emit;
 
-    if (Rule->ViewUIFunc) {
-        AppRegistersScope(__Registers.View = Child->ID) {
-            Rule->ViewUIFunc(Ctx->Eval, Rect);
-        }
-    } else {
-        UITag("weak"_s8) {
-            UIWidthFill() {
-                UILabel(
-                    "No view is registered for '%S'###no_view_%u",
-                    PRINT_STR(Name),
-                    Ctx->Node
-                );
-            }
-        }
+    AppRegistersScope(__Registers.View = Child->ID) {
+        Func(Ctx, Rect);
     }
 }
 
@@ -1208,17 +1172,49 @@ FLAPAnalysisUI(
 
             AppRequestFrame();
         } else {
-            if (IsGraph)
-                FLAPChildView(Ctx, Scope, "flv_graph"_s8, 0, Rect);
+            if (IsGraph) {
+                FLAPChildView(
+                    Ctx,
+                    Scope,
+                    "flv_graph"_s8,
+                    FLAP_CHILD_FUNC_NAME(Graph),
+                    0,
+                    Rect
+                );
+            }
 
-            if (IsMap)
-                FLAPChildView(Ctx, Scope, "flv_map"_s8, MapEmit, MapRect);
+            if (IsMap) {
+                FLAPChildView(
+                    Ctx,
+                    Scope,
+                    "flv_map"_s8,
+                    FLAP_CHILD_FUNC_NAME(Map),
+                    MapEmit,
+                    MapRect
+                );
+            }
 
-            if (IsTable)
-                FLAPChildView(Ctx, Scope, "flv_table"_s8, TableEmit, Rect);
+            if (IsTable) {
+                FLAPChildView(
+                    Ctx,
+                    Scope,
+                    "flv_table"_s8,
+                    FLAP_CHILD_FUNC_NAME(Table),
+                    TableEmit,
+                    Rect
+                );
+            }
 
-            if (IsFlags)
-                FLAPChildView(Ctx, Scope, "flv_flags"_s8, 0, Rect);
+            if (IsFlags) {
+                FLAPChildView(
+                    Ctx,
+                    Scope,
+                    "flv_flags"_s8,
+                    FLAP_CHILD_FUNC_NAME(Flags),
+                    0,
+                    Rect
+                );
+            }
         }
     }
 }
@@ -1584,12 +1580,8 @@ FLAPTimeRangeFromConfig(ConfigNode* Config)
     Str8 Max = ConfigNodeChildFromStr(Config, "time_max"_s8)->Head->String;
     r1u64 Result = {};
 
-    if (Min.Size && Max.Size) {
-        Result = Rng(
-            EvalValueFromStrFmt("raw((uint64)(%S))", PRINT_STR(Min)).U64,
-            EvalValueFromStrFmt("raw((uint64)(%S))", PRINT_STR(Max)).U64
-        );
-    }
+    if (Min.Size && Max.Size)
+        Result = Rng(U64FromStr(Min), U64FromStr(Max));
 
     return Result;
 }
@@ -1604,7 +1596,7 @@ FLAPTimeRangeStore(ConfigNode* Config, r1u64 Range)
             Config,
             "time_min"_s8
         ),
-        "0x%llX",
+        "%llu",
         Range.Min
     );
     ConfigNodeNewReplace(
@@ -1614,7 +1606,7 @@ FLAPTimeRangeStore(ConfigNode* Config, r1u64 Range)
             Config,
             "time_max"_s8
         ),
-        "0x%llX",
+        "%llu",
         Range.Max
     );
 }
@@ -1749,7 +1741,7 @@ APP_VIEW_UI_FUNC_DEF(FLVView)
             Ctx.State = State;
             Ctx.View = View;
             Ctx.Path = Path;
-            Ctx.Eval = Eval;
+            // Ctx.Eval = Eval;
 
             // NOTE(nc): the scope that the view shows. it is all the
             //         : layout, or the scope at the end of the path in
@@ -1952,44 +1944,7 @@ APP_VIEW_UI_FUNC_DEF(FLVView)
             if (Ctx.GraphTimeKind == FLAP_GRAPH_TIME_KIND_LOCAL)
                 FLAPGraphClockResolve(&Ctx);
 
-            // NOTE(nc): what a minimap texture is made from, apart from
-            //         : its graph: the flights, the path of the view and
-            //         : the search paths. one time in a frame, for all the
-            //         : graphs, and only when the minimap is on.
-            if (
-                Ctx.GraphSettings & (
-                    1 << FLAP_GRAPH_SETTING_KIND_SHOW_MINIMAP
-                )
-            ) {
-                Str8List Parts = {};
-                u64 KeysCount = Flights.Keys.Count;
-                u64 SearchPathsCount = SearchPathNodes.Count;
-
-                ListPush(Scratch.MemPool, &Parts, Str8Struct(&KeysCount));
-                ListPush(
-                    Scratch.MemPool,
-                    &Parts,
-                    Str((u8*) Flights.Keys.V, sizeof(FLIKey) * KeysCount)
-                );
-                ListPush(Scratch.MemPool, &Parts, Str8Struct(&Path.Size));
-                ListPush(Scratch.MemPool, &Parts, Path);
-                ListPush(
-                    Scratch.MemPool, 
-                    &Parts, 
-                    Str8Struct(&SearchPathsCount)
-                );
-
-                for (u64 Index = 0; Index < SearchPathsCount; ++Index) {
-                    ListPush(
-                        Scratch.MemPool,
-                        &Parts,
-                        Str8Struct(&SearchPaths[Index].Size)
-                    );
-                    ListPush(Scratch.MemPool, &Parts, SearchPaths[Index]);
-                }
-
-                Ctx.MinimapSource = StrListJoin(Scratch.MemPool, &Parts, NULL);
-            }
+            Ctx.MinimapSource = Unit->Key;
 
             for (AppCommand* Cmd = NULL; AppNextViewCommand(&Cmd); ) {
                 AppCommandKind Kind = AppCommandKindFromStr(Cmd->Name);
@@ -2041,17 +1996,9 @@ APP_VIEW_UI_FUNC_DEF(FLVView)
             UISetNextPreferredSize(AXIS_2D_X, UI_PERCENT(1.0f, 0.0f));
             UISetNextPreferredSize(AXIS_2D_Y, UI_PERCENT(1.0f, 0.0f));
 
-            // NOTE(nc): the child views, and the commands that they
-            //         : push, have the flight of the tab as the flight
-            //         : register. the scope keeps it from the tabs that
-            //         : are built after this one.
-            FLAP_VIEW_TAB_CTX = &Ctx;
-
             AppRegistersScope(__Registers.FlightIndex = Ctx.Flight) {
                 FLAPLayoutUI(&Ctx, Rect);
             }
-
-            FLAP_VIEW_TAB_CTX = NULL;
 
             // NOTE(nc): an export that came to the tab is for the child
             //         : that the mouse was last over, or with none, for

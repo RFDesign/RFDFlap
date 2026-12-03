@@ -1787,9 +1787,6 @@ FLAPGraphMinimapObjectCreate(
     Access* Acc = AccessOpen();
     FLAPGraphMinimapKey Head = {};
     u64 Offset = 0;
-    u64 KeysCount = 0;
-    u64 SearchPathsCount = 0;
-    Str8 Path = {};
 
     MemCpy(&Head, Key.Str + Offset, sizeof(Head));
     Offset += sizeof(Head);
@@ -1816,52 +1813,9 @@ FLAPGraphMinimapObjectCreate(
     );
     Offset += sizeof(u32) * Head.ModeColoursCount;
 
-    // NOTE(nc): the source of the view is after all the colours
-    MemCpy(&KeysCount, Key.Str + Offset, sizeof(KeysCount));
-    Offset += sizeof(KeysCount);
-    FLIKey* Keys = ArenaPushArray(
-        Scratch.MemPool, 
-        FLIKey, 
-        KeysCount
-    );
-
-    MemCpy(Keys, Key.Str + Offset, sizeof(FLIKey) * KeysCount);
-    Offset += sizeof(FLIKey) * KeysCount;
-    MemCpy(&Path.Size, Key.Str + Offset, sizeof(Path.Size));
-    Offset += sizeof(Path.Size);
-    Path.Str = Key.Str + Offset;
-    Offset += Path.Size;
-    MemCpy(
-        &SearchPathsCount, 
-        Key.Str + Offset, 
-        sizeof(SearchPathsCount)
-    );
-    Offset += sizeof(SearchPathsCount);
-
-    Str8* SearchPaths = ArenaPushArray(
-        Scratch.MemPool, 
-        Str8, 
-        SearchPathsCount
-    );
-
-    for (u64 Index = 0; Index < SearchPathsCount; ++Index) {
-        MemCpy(
-            &SearchPaths[Index].Size, 
-            Key.Str + Offset, 
-            sizeof(u64)
-        );
-        Offset += sizeof(u64);
-        SearchPaths[Index].Str = Key.Str + Offset;
-        Offset += SearchPaths[Index].Size;
-    }
-
-    FLVUnit* Unit = FLVUnitFromPath(
+    FLVUnit* Unit = FLVUnitFromKey(
         Acc,
-        Path,
-        Keys,
-        KeysCount,
-        SearchPaths,
-        SearchPathsCount,
+        Str(Key.Str + Offset, Key.Size - Offset),
         0
     );
     FLIParsed* FLI = FLIParsedFromKey(Acc, Head.Flight, FALSE, 0);
@@ -1871,16 +1825,15 @@ FLAPGraphMinimapObjectCreate(
     //         : the view asks again with the key of the new unit.
     b32 IsUsable = (
         IsReady && 
-        !Unit->HasError && 
-        Unit->Hash == Head.UnitHash
+        !Unit->HasError
     );
 
     if (IsUsable) {
         Items = FLVResultFromUnit(
             Acc,
             Unit,
-            Keys,
-            KeysCount,
+            NULL,
+            0,
             Head.Flight,
             Head.AnalysisIndex,
             0

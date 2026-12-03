@@ -10121,22 +10121,22 @@ AppFrame(void)
                     "explorer"_s8,
                     APP_VIEW_UI_FUNC_NAME(Explorer)
                 },
-                {
-                    "flv_graph"_s8,
-                    APP_VIEW_UI_FUNC_NAME(FLVGraph)
-                },
-                {
-                    "flv_table"_s8,
-                    APP_VIEW_UI_FUNC_NAME(FLVTable)
-                },
-                {
-                    "flv_map"_s8,
-                    APP_VIEW_UI_FUNC_NAME(FLVMap)
-                },
-                {
-                    "flv_flags"_s8,
-                    APP_VIEW_UI_FUNC_NAME(FLVFlags)
-                }
+                // {
+                //     "flv_graph"_s8,
+                //     APP_VIEW_UI_FUNC_NAME(FLVGraph)
+                // },
+                // {
+                //     "flv_table"_s8,
+                //     APP_VIEW_UI_FUNC_NAME(FLVTable)
+                // },
+                // {
+                //     "flv_map"_s8,
+                //     APP_VIEW_UI_FUNC_NAME(FLVMap)
+                // },
+                // {
+                //     "flv_flags"_s8,
+                //     APP_VIEW_UI_FUNC_NAME(FLVFlags)
+                // }
             };
 
             for (u64 Index = 0; Index < ARRAY_COUNT(TabViewTable); ++Index) {

@@ -1199,10 +1199,10 @@ UISignal AppDropDown(i64* SelectedIndex, Str8Array Options, i64* HoveredIndex, S
 
 APP_VIEW_UI_FUNC_DEF(Explorer);
 APP_VIEW_UI_FUNC_DEF(FLVView);
-APP_VIEW_UI_FUNC_DEF(FLVGraph);
-APP_VIEW_UI_FUNC_DEF(FLVTable);
-APP_VIEW_UI_FUNC_DEF(FLVMap);
-APP_VIEW_UI_FUNC_DEF(FLVFlags);
+// APP_VIEW_UI_FUNC_DEF(FLVGraph);
+// APP_VIEW_UI_FUNC_DEF(FLVTable);
+// APP_VIEW_UI_FUNC_DEF(FLVMap);
+// APP_VIEW_UI_FUNC_DEF(FLVFlags);
 
 extern void AppViewUI(r2f32 Rect);
 extern void AppFileRecorded(Str8 Path);

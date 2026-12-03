@@ -16,6 +16,8 @@
 #include "flap_export.h"
 #include "flap_widgets.h"
 
+struct FLAPViewTabCtx;
+
 // @defines____________________________________________________________________
 typedef u32 FLAPExplorerRowKind;
 enum : u32 {
@@ -25,8 +27,14 @@ enum : u32 {
     FLAP_EXPLORER_ROW_KIND_DIVIDER
 };
 
+#define FLAP_CHILD_FUNC_DEF(X) void X(FLAPViewTabCtx* Ctx, r2f32 Rect)
+#define FLAP_CHILD_FUNC_NAME(X) __FLAPChildFunc##X
+#define FLAP_CHILD_FUNC_SIG(X) FLAP_CHILD_FUNC_DEF(FLAP_CHILD_FUNC_NAME(X))
+typedef FLAP_CHILD_FUNC_DEF(FLAPChildFuncType);
+
 // @types______________________________________________________________________
 struct FLAPGraphViewState {
+    Arena*            ColumnsMemPool;
     FLAPGraphColumns* Columns;
     u32               ColumnsCount;
     u32               __Padding;
@@ -64,7 +72,6 @@ struct FLAPViewTabState {
 };
 
 struct FLAPViewTabCtx {
-    EvalEval          Eval;
     Str8              MinimapSource;
     Str8              Path;
     Access*           Acc;
