@@ -5537,6 +5537,26 @@ EvalPushIRTreeAndType(
                                                 String
                                             );
                                         }
+
+                                        // NOTE(nc): a name that is no macro is asked
+                                        //         : of the user of the evaluator, as a
+                                        //         : name of its own data.
+                                        if (
+                                            !Generated &&
+                                            !StringMapped &&
+                                            !Qualifier.Size &&
+                                            GetTLS()->EVAL_IR_CTX->IdentFunc
+                                        ) {
+                                            EvalIRTreeAndType Found = GetTLS()->EVAL_IR_CTX->IdentFunc(
+                                                MemPool,
+                                                String
+                                            );
+
+                                            if (Found.Root != EMPTY_EVAL_IR_NODE_VALUE) {
+                                                Generated = TRUE;
+                                                Result = Found;
+                                            }
+                                        }
                                     }
                                 } break;
                             }
@@ -6580,6 +6600,16 @@ EvalAppendStrsFromExpr(
 
                 if (NeedParens)
                     ListPush(MemPool, List, "("_s8);
+
+                EvalAppendStrsFromExpr(
+                    MemPool,
+                    Child,
+                    ParentExprString,
+                    List
+                );
+
+                if (NeedParens)
+                    ListPush(MemPool, List, ")"_s8);
             }
         } break;
 
@@ -6598,7 +6628,12 @@ EvalAppendStrsFromExpr(
         } break;
 
         case EVAL_EXPR_KIND_LEAF_STR_LIT: {
-            ListPushFmt(MemPool, List, "\"%S\"", PRINT_STR(Expr->String));
+            ListPushFmt(
+                MemPool,
+                List,
+                "\"%S\"",
+                PRINT_STR(EscapedFromRawStr8(MemPool, Expr->String))
+            );
         } break;
 
         case EVAL_EXPR_KIND_LEAF_U64: {

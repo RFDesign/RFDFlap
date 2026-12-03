@@ -12,6 +12,7 @@
 #include "flap_raster.h"
 #include "flap_views.h"
 #include "flap_widgets.h"
+#include "flap_eval.h"
 
 global FLAPRasterFont* FLAP_VIEW_RASTER_FONT = NULL;
 
@@ -61,6 +62,63 @@ FLAPFlightCheckStore(ConfigNode* File, b32 IsChecked)
             ? "1"_s8 
             : "0"_s8
     );
+}
+
+// NOTE(nc): a flight that is not checked is never the active flight,
+//         : so making a flight the active flight also checks it. the
+//         : flight register has the new flight in the next frame.
+INTERNAL void
+FLAPFlightActivate(ConfigNode* File)
+{
+    Str8 Path = File->Head->String;
+    ConfigNode* Transient = ConfigNodeChildFromStr(
+        ConfigNodeRoot(),
+        "transient"_s8
+    );
+    ConfigNode* Flight = ConfigNodeChildFromStrOrAlloc(
+        APP_STATE->Config,
+        Transient,
+        "flight"_s8
+    );
+
+    if (!StrMatch(Flight->Head->String, Path, 0))
+        ConfigNodeNewReplace(APP_STATE->Config, Flight, Path);
+
+    if (!FLAPFlightIsChecked(File))
+        FLAPFlightCheckStore(File, TRUE);
+
+    AppRequestFrame();
+}
+
+// NOTE(nc): the flight that an evaluation is in is made the active one
+void
+AppFlightActivate(EvalEval Eval)
+{
+    FLIKey Key = {};
+
+    Key.U64[0] = Eval.Space.U64s[0];
+    Key.U64[1] = Eval.Space.U64s[1];
+
+    ConfigNode* File = (Eval.Space.Kind == APP_EVAL_SPACE_KIND_FLIGHT)
+        ? FLAPFlightConfigFromKey(Key)
+        : EMPTY_CFG_NODE_VALUE;
+
+    if (File != EMPTY_CFG_NODE_VALUE)
+        FLAPFlightActivate(File);
+}
+
+// NOTE(nc): the range with the same span, and the time in its middle
+INTERNAL r1u64
+FLAPTimeRangeCentre(r1u64 Range, u64 TimeUSecs)
+{
+    u64 Span = Length(Range);
+    u64 Half = Span / 2;
+    u64 Min = (TimeUSecs > Half)
+        ? TimeUSecs - Half
+        : 0;
+    r1u64 Result = Rng(Min, Min + Span);
+
+    return Result;
 }
 
 // NOTE(nc): the flights of the session: the config of each one, and its
@@ -1611,6 +1669,180 @@ FLAPTimeRangeStore(ConfigNode* Config, r1u64 Range)
     );
 }
 
+// NOTE(nc): one column of a flight as a graph, with no script: the lens
+//         : of the plot of a field. the eval is at the column, in the
+//         : table of the columns of its flight. the curve is all the
+//         : samples of the column over the time of its message type,
+//         : made here as an item of a result is, so the graph is the
+//         : graph of an analysis.
+APP_VIEW_UI_FUNC_DEF(FlightColumn)
+{
+    FLAPColumnViewState* State = GetAppViewState(FLAPColumnViewState);
+    Access* Acc = APP_STATE->FrameAccess;
+    ConfigNode* Config = ConfigNodeFromID(Registers()->View);
+    u32 ColumnIndex = (u32) (Eval.Value.U64 / sizeof(FLIColumn));
+    FLIKey Flight = {};
+    u64 ColumnsCount = 0;
+    Str8 Message = {};
+
+    Flight.U64[0] = Eval.Space.U64s[0];
+    Flight.U64[1] = Eval.Space.U64s[1];
+
+    FLIParsed* FLI = FLIParsedFromKey(Acc, Flight, FALSE, 0);
+
+    FLISectionRawTableFromKind(FLI, FLI_SECTION_KIND_COLUMNS, &ColumnsCount);
+
+    if (FLI == EMPTY_FLI_PARSED_VALUE) {
+        Message = "loading flight..."_s8;
+        AppRequestFrame();
+    } else if (!ColumnIndex || ColumnIndex >= ColumnsCount) {
+        Message = "There is no column here."_s8;
+    } else {
+        FLIColumn* Column = FLIElementFromNameIndex(
+            FLI,
+            Columns,
+            COLUMNS,
+            ColumnIndex
+        );
+        FLIMessageType* Type = FLIElementFromNameIndex(
+            FLI,
+            MessageTypes,
+            MESSAGE_TYPES,
+            Column->MessageTypeIndex
+        );
+        FLVRenderCurve* Curve = &State->Item.Curve;
+        FLVColumn Time = {};
+        FLVProgram Program = {};
+        FLVEmit Emit = {};
+        FLAPGraphParams Params = {};
+        FLAPGraphHold Hold = FLAPGraphHoldFromConfig(Config);
+        FLAPGraphHold Stored = Hold;
+        Str8 Label = FLAPFlightRowName(
+            FLI,
+            FLI_SECTION_KIND_MESSAGE_TYPES,
+            OFFSETOF(FLIMessageType, NameStringIndex),
+            Column->MessageTypeIndex
+        );
+
+        for (u32 Index = 0; Index < Type->FieldCount; ++Index) {
+            u32 Field = Type->HeadField + Index;
+
+            if (
+                FLIElementFromNameIndex(
+                    FLI,
+                    Fields,
+                    FIELDS,
+                    Field
+                )->ColumnIndex != ColumnIndex
+            ) {
+                continue;
+            }
+
+            Label = ArenaPushStrFmt(
+                UIBuildMemPool(),
+                "%S.%S",
+                PRINT_STR(Label),
+                PRINT_STR(
+                    FLAPFlightRowName(
+                        FLI,
+                        FLI_SECTION_KIND_FIELDS,
+                        OFFSETOF(FLIField, NameStringIndex),
+                        Field
+                    )
+                )
+            );
+
+            break;
+        }
+
+        if (!State->ColumnsMemPool)
+            State->ColumnsMemPool = AppPushViewMemPool();
+
+        // NOTE(nc): the view shows another column, so nothing that it
+        //         : has is for it
+        if (State->Flight != Flight || State->Column != ColumnIndex) {
+            ArenaClear(State->ColumnsMemPool);
+            MemZero(&State->Columns, sizeof(State->Columns));
+            MemZero(&State->Graph, sizeof(State->Graph));
+            MemZero(&State->Item, sizeof(State->Item));
+            State->Flight = Flight;
+            State->Column = ColumnIndex;
+        }
+
+        // NOTE(nc): the column is not waited for. the graph is empty
+        //         : until its time is loaded, and then it is fitted.
+        b32 IsReady = (
+            Type->TimeColumn &&
+            FLVColumnInit(Acc, Flight, FLI, Type->TimeColumn, 0, &Time)
+        );
+        u64 Count = MIN(Column->Count, Time.Count);
+
+        State->Range = Rng((u64) 0, Count);
+        State->Item.Kind = FLV_RENDER_KIND_CURVE;
+        State->Item.Flight = Flight;
+        Curve->Ranges = &State->Range;
+        Curve->RangesCount = 1;
+        Curve->SampleCount = Count;
+        Curve->Count = Count;
+        Curve->TimeColumn = Type->TimeColumn;
+        Curve->ValueColumn = ColumnIndex;
+        Curve->Axis = 1;
+
+        if (IsReady && !Time.IsMissing && Count) {
+            Curve->TimeRangeUSecs = Rng(
+                FLVTimeAt(&Time, 0),
+                FLVTimeAt(&Time, Count - 1) + 1
+            );
+            State->Graph.FitRangeUSecs = Curve->TimeRangeUSecs;
+            State->Graph.IsFitted = TRUE;
+
+            if (
+                State->Graph.TimeRangeUSecs.Min >=
+                State->Graph.TimeRangeUSecs.Max
+            ) {
+                State->Graph.TimeRangeUSecs = Curve->TimeRangeUSecs;
+            }
+        } else if (!IsReady) {
+            AppRequestFrame();
+        }
+
+        Emit.DisplayKind = TOKEN_KIND_GRAPH;
+        Emit.Axis = 1;
+        Program.Emits = &Emit;
+        Program.Strings = &Label;
+        Program.EmitCount = 1;
+        Program.StringCount = 1;
+        Params.MemPool = State->ColumnsMemPool;
+        Params.Acc = Acc;
+        Params.FLI = FLI;
+        Params.Program = &Program;
+        Params.Items = &State->Item;
+        Params.State = &State->Graph;
+        Params.Columns = &State->Columns;
+        Params.Hold = &Hold;
+        Params.Flight = Flight;
+        Params.View = Config->ID;
+        Params.SettingsView = Config->ID;
+        Params.Metrics = FLAPGraphMetricsFromFontSize(UIHeadFontSize());
+        FLAPGraph(&Params, Rect);
+        FLAPGraphHoldStore(Config, &Stored, &Hold);
+
+        // NOTE(nc): the cursor is its own, as it is in a tab whose time
+        //         : is not linked
+        State->Graph.HasCursor = State->Graph.HasNextCursor;
+        State->Graph.CursorTimeUSecs = State->Graph.NextCursorTimeUSecs;
+        State->Graph.HasNextCursor = FALSE;
+    }
+
+    if (Message.Size) {
+        UITag("weak"_s8) {
+            UIWidthFill() {
+                UILabel(Message);
+            }
+        }
+    }
+}
+
 APP_VIEW_UI_FUNC_DEF(FLVView)
 {
     TempArena Scratch = GetScratch(NULL, 0);
@@ -1957,18 +2189,61 @@ APP_VIEW_UI_FUNC_DEF(FLVView)
                     //         : span and the time goes to its middle.
                     case APP_COMMAND_KIND_GOTO_TIME: {
                         Str8 Input = Cmd->Regs->String;
-                        u64 Span = Length(State->Graph.TimeRangeUSecs);
                         f64 Seconds = F64FromStr(Input);
 
-                        if (Input.Size && Span && Seconds >= 0.0) {
-                            u64 TimeUSecs = (u64) (Seconds * 1000000.0 + 0.5);
-                            u64 Half = Span / 2;
-                            u64 NewMin = (TimeUSecs > Half)
-                                ? TimeUSecs - Half
-                                : 0;
+                        if (
+                            Input.Size &&
+                            Length(State->Graph.TimeRangeUSecs) &&
+                            Seconds >= 0.0
+                        ) {
+                            State->Graph.TimeRangeUSecs = FLAPTimeRangeCentre(
+                                State->Graph.TimeRangeUSecs,
+                                (u64) (Seconds * 1000000.0 + 0.5)
+                            );
+                            AppRequestFrame();
+                        }
+                    } break;
 
-                            State->Graph.TimeRangeUSecs.Min = NewMin;
-                            State->Graph.TimeRangeUSecs.Max = NewMin + Span;
+                    // NOTE(nc): the message that the lister found: its
+                    //         : time goes to the middle of the view.
+                    case APP_COMMAND_KIND_FIND_MESSAGE: {
+                        EvalEval Found = EvalEvalFromStr(Cmd->Regs->Expression);
+                        FLIKey Key = {};
+                        u64 Count = 0;
+                        u64 Row = Found.Value.U64 / sizeof(FLIMessage);
+
+                        Key.U64[0] = Found.Space.U64s[0];
+                        Key.U64[1] = Found.Space.U64s[1];
+
+                        FLIParsed* Parsed = FLIParsedFromKey(
+                            APP_STATE->FrameAccess,
+                            Key,
+                            FALSE,
+                            0
+                        );
+
+                        FLISectionRawTableFromKind(
+                            Parsed,
+                            FLI_SECTION_KIND_MESSAGES,
+                            &Count
+                        );
+
+                        if (
+                            Found.Space.Kind == APP_EVAL_SPACE_KIND_FLIGHT &&
+                            Found.Space.U64s[2] == FLI_SECTION_KIND_MESSAGES &&
+                            Row >= 1 &&
+                            Row < Count &&
+                            Length(State->Graph.TimeRangeUSecs)
+                        ) {
+                            State->Graph.TimeRangeUSecs = FLAPTimeRangeCentre(
+                                State->Graph.TimeRangeUSecs,
+                                FLIElementFromNameIndex(
+                                    Parsed,
+                                    Messages,
+                                    MESSAGES,
+                                    (u32) Row
+                                )->TimeUSecs
+                            );
                             AppRequestFrame();
                         }
                     } break;
@@ -2179,7 +2454,13 @@ FLAPExplorerPushList(
         Str8 Path = All.V[Index]->Head->String;
 
         if (Filter.Size) {
-            FMRangeList Matches = FuzzyFind(MemPool, Filter, Path);
+            FMRangeList Matches = FuzzyFind(
+                MemPool,
+                Filter,
+                IsFlights
+                    ? FLAPFlightFilterText(MemPool, Path)
+                    : Path
+            );
 
             if (Matches.Count != Matches.StrPartCount)
                 continue;
@@ -2324,7 +2605,6 @@ APP_VIEW_UI_FUNC_DEF(Explorer)
     FLAPExplorerRow* Accepted = NULL;
     FLAPExplorerRow* Activated = NULL;
     FLAPExplorerRow* Removed = NULL;
-    FLAPExplorerRow* Browsed = NULL;
     Str8 ShowPath = {};
     UIKey ContextMenuKey = UIKeyFromStrFmt(
         EMPTY_UI_KEY_VALUE,
@@ -2749,6 +3029,30 @@ APP_VIEW_UI_FUNC_DEF(Explorer)
 
                             UISignal RowSig = UISignalFromBox(RowBox);
 
+                            // NOTE(nc): a flight under the mouse shows its
+                            //         : file info, as the hover of an
+                            //         : expression does.
+                            if (
+                                UI_HOVERING(RowSig) &&
+                                IsFile &&
+                                Row->IsFlights &&
+                                !AnyContextMenuIsOpen
+                            ) {
+                                AppSetHoverEval(
+                                    UIMouse(),
+                                    ArenaPushStrFmt(
+                                        Scratch.MemPool,
+                                        "flight:\"%S\".info",
+                                        PRINT_STR(
+                                            EVEscapedFromRawStr(
+                                                Scratch.MemPool,
+                                                Row->Files[0]->Head->String
+                                            )
+                                        )
+                                    )
+                                );
+                            }
+
                             // NOTE(nc): the context menu is for the cursor
                             //         : row, so a right click moves the
                             //         : cursor. it does not change the active
@@ -2830,19 +3134,6 @@ APP_VIEW_UI_FUNC_DEF(Explorer)
                     }
                 }
 
-                if (IsFile && Row->IsFlights) {
-                    UISignal BrowseSig = AppIconButton(
-                        APP_ICON_KIND_BINOCULARS,
-                        NULL,
-                        "Browse data###browse"_s8
-                    );
-
-                    if (UI_CLICKED(BrowseSig)) {
-                        Browsed = Row;
-                        Done = TRUE;
-                    }
-                }
-
                 if (!IsHeader && Row->FilesCount) {
                     UISignal ShowSig = AppIconButton(
                         APP_ICON_KIND_FOLDER_OPEN_OUTLINE,
@@ -2910,53 +3201,8 @@ APP_VIEW_UI_FUNC_DEF(Explorer)
         }
     }
 
-    if (Activated) {
-        Str8 Path = Activated->Files[0]->Head->String;
-        ConfigNode* Transient = ConfigNodeChildFromStr(
-            ConfigNodeRoot(),
-            "transient"_s8
-        );
-        ConfigNode* Flight = ConfigNodeChildFromStrOrAlloc(
-            APP_STATE->Config,
-            Transient,
-            "flight"_s8
-        );
-
-        if (!StrMatch(Flight->Head->String, Path, 0))
-            ConfigNodeNewReplace(APP_STATE->Config, Flight, Path);
-
-        // NOTE(nc): a flight that is not checked is never the active flight,
-        //         : so making a flight the active flight also checks it.
-        if (!Activated->CheckedCount)
-            FLAPFlightCheckStore(Activated->Files[0], TRUE);
-
-        // NOTE(nc): the flight register has the new flight in the next
-        //         : frame
-        AppRequestFrame();
-    }
-
-    // NOTE(nc): a watch tab, next to the explorer, whose expression is
-    //         : the flight
-    if (Browsed) {
-        ConfigNode* Tab = ConfigNodeNew(
-            APP_STATE->Config,
-            ConfigNodeFromID(Registers()->Panel),
-            "watch"_s8
-        );
-
-        ConfigNodeNew(
-            APP_STATE->Config,
-            ConfigNodeNew(APP_STATE->Config, Tab, "expression"_s8),
-            "flight:\"%S\"",
-            PRINT_STR(
-                EVEscapedFromRawStr(
-                    Scratch.MemPool,
-                    Browsed->Files[0]->Head->String
-                )
-            )
-        );
-        AppCmd(APP_COMMAND_KIND_FOCUS_TAB, __Registers.Tab = Tab->ID);
-    }
+    if (Activated)
+        FLAPFlightActivate(Activated->Files[0]);
 
     if (ToggleExpand && !Filter.Size)
         FLAPExplorerCollapseToggle(View, ToggleExpand->CollapseKey);

@@ -152,10 +152,22 @@ struct FLAPExplorerRowArray {
     u64              Count;
 };
 
+struct FLAPColumnViewState {
+    Arena*           ColumnsMemPool;
+    FLAPGraphColumns Columns;
+    FLAPGraphState   Graph;
+    FLVRenderItem    Item;
+    r1u64            Range;
+    FLIKey           Flight;
+    u32              Column;
+    u32              __Padding;
+};
+
 // @runtime____________________________________________________________________
 
 
 // @functions__________________________________________________________________
-
+void FLAPFlightActivate(ConfigNode* File);
+r1u64 FLAPTimeRangeCentre(r1u64 Range, u64 TimeUSecs);
 
 #endif // __FLAP_VIEWS_H__

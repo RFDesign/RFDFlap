@@ -587,6 +587,7 @@ typedef EVAL_TYPE_EXPAND_NUM_FROM_ID_FUNC_SIG(EvalTypeExpandNumFromIDFuncType);
 typedef u64 EvalSpaceGenFuncType(EvalSpace Space);
 typedef b32 EvalSpaceReadFuncType(EvalSpace Space, OUT void* Data, OUT EvalSpaceRangeInfo* RangeInfo, r1u64 OffsetRange);
 typedef b32 EvalSpaceWriteFuncType(EvalSpace Space, OUT void* Data, r1u64 OffsetRange);
+typedef EvalIRTreeAndType EvalIdentFuncType(Arena* MemPool, Str8 String);
 
 #define EvalTypeKeyConstruct(...) [&]() -> EvalTypeKey { \
     EvalConstructedTypeParams __Params = {};             \
@@ -697,7 +698,8 @@ struct EvalBaseContext {
 };
 
 struct EvalIRContext {
-    EvalStr2ExprMap* MacroMap;
+    EvalStr2ExprMap*   MacroMap;
+    EvalIdentFuncType* IdentFunc;
 };
 
 struct EvalTypeCacheNode {

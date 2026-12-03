@@ -227,6 +227,9 @@ enum AppCommandKind {
     APP_COMMAND_KIND_COPY_TAB_IMAGE,
     APP_COMMAND_KIND_TOGGLE_SOURCE,
     APP_COMMAND_KIND_PIN_FLIGHT,
+    APP_COMMAND_KIND_FIND_COLUMN,
+    APP_COMMAND_KIND_FIND_MESSAGE,
+    APP_COMMAND_KIND_FIND_FLIGHT,
     APP_COMMAND_KIND_OPEN_EXPLORER,
     APP_COMMAND_KIND_OPEN_FLV,
     APP_COMMAND_KIND_COUNT,
@@ -1068,7 +1071,7 @@ extern r1u64 APP_REGISTERS_SLOT_RANGE_TABLE[APP_REGISTERS_SLOT_COUNT];
 extern Str8 APP_CODE_COLOUR_SLOT_NAME_TABLE[14];
 extern Str8 APP_TAB_FAST_PATH_VIEW_NAME_TABLE[APP_COMMAND_KIND_COUNT - APP_COMMAND_KIND_FIRST_TAB_FAST_PATH_CMD];
 extern Str8 APP_TAB_FAST_PATH_QUERY_NAME[APP_COMMAND_KIND_COUNT - APP_COMMAND_KIND_FIRST_TAB_FAST_PATH_CMD];
-extern AppVocabInfo APP_VOCAB_INFO_TABLE[186];
+extern AppVocabInfo APP_VOCAB_INFO_TABLE[189];
 extern const Str8 APP_ICON_FONT_BYTES;
 extern const Str8 APP_DEFAULT_CODE_FONT_BYTES;
 extern const Str8 APP_DEFAULT_MAIN_FONT_BYTES;
@@ -1199,6 +1202,9 @@ UISignal AppDropDown(i64* SelectedIndex, Str8Array Options, i64* HoveredIndex, S
 
 APP_VIEW_UI_FUNC_DEF(Explorer);
 APP_VIEW_UI_FUNC_DEF(FLVView);
+APP_VIEW_UI_FUNC_DEF(FlightColumn);
+EV_EXPAND_RULE_INFO_FUNC_DEF(FlightColumn);
+
 // APP_VIEW_UI_FUNC_DEF(FLVGraph);
 // APP_VIEW_UI_FUNC_DEF(FLVTable);
 // APP_VIEW_UI_FUNC_DEF(FLVMap);
@@ -1210,6 +1216,8 @@ extern u32 AppActiveFlightIndex(void);
 extern EvalTypeKey AppFlightsTypeKey(void);
 extern u64 AppFlightSpaceGen(void);
 extern b32 AppFlightSpaceRead(EvalSpace Space, OUT void* Data, r1u64 Range);
+extern EvalIRTreeAndType AppFlightIdent(Arena* MemPool, Str8 String);
+extern void AppFlightActivate(EvalEval Eval);
 
 #if defined(NC_LANG_CPP)
     b32 operator==(MDToken TokenA, MDToken TokenB);

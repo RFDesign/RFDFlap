@@ -1141,6 +1141,42 @@ AppCommandKindInfo APP_COMMAND_KIND_INFO_TABLE[APP_COMMAND_KIND_COUNT] = {
         APP_COMMAND_KIND_FLAG_LIST_IN_UI | APP_COMMAND_KIND_FLAG_LIST_IN_TAB
     },
     {
+        Str8Lit("find_column"),
+        Str8Lit("Finds a column of the active flight by the name of its message or of its field, and shows it."),
+        Str8Lit("search,field,column,signal,message,plot,graph"),
+        Str8Lit(""),
+        APP_COMMAND_KIND_FLAG_LIST_IN_UI,
+        {
+            APP_QUERY_KIND_FLOATING | APP_QUERY_KIND_REQUIRED,
+            APP_REGISTERS_SLOT_STRING,
+            Str8Lit("fields")
+        }
+    },
+    {
+        Str8Lit("find_message"),
+        Str8Lit("Finds a message of the active flight by its text, and goes to its time in the analysis."),
+        Str8Lit("search,msg,text,statustext,log,time"),
+        Str8Lit(""),
+        APP_COMMAND_KIND_FLAG_LIST_IN_UI,
+        {
+            APP_QUERY_KIND_FLOATING | APP_QUERY_KIND_REQUIRED,
+            APP_REGISTERS_SLOT_STRING,
+            Str8Lit("messages")
+        }
+    },
+    {
+        Str8Lit("find_flight"),
+        Str8Lit("Finds a flight by its path, its vehicle or its firmware, and makes it the active flight."),
+        Str8Lit("search,flight,firmware,version,vehicle,active"),
+        Str8Lit(""),
+        APP_COMMAND_KIND_FLAG_LIST_IN_UI,
+        {
+            APP_QUERY_KIND_FLOATING | APP_QUERY_KIND_REQUIRED,
+            APP_REGISTERS_SLOT_STRING,
+            Str8Lit("flight")
+        }
+    },
+    {
         Str8Lit("explorer"),
         Str8Lit("Opens a tab that shows the flights and the View files."),
         Str8Lit("files,views,logs,bin,fli,flv,flights"),
@@ -2192,7 +2228,7 @@ Str8 APP_TAB_FAST_PATH_QUERY_NAME[APP_COMMAND_KIND_COUNT - APP_COMMAND_KIND_FIRS
     Str8Lit("")
 };
 
-AppVocabInfo APP_VOCAB_INFO_TABLE[186] = {
+AppVocabInfo APP_VOCAB_INFO_TABLE[189] = {
     { 
         Str8Lit("view"),
         Str8Lit("views"),
@@ -3494,6 +3530,27 @@ AppVocabInfo APP_VOCAB_INFO_TABLE[186] = {
         Str8Lit("Pin Flight"),
         Str8Lit(""),
         APP_ICON_KIND_PIN
+    },
+    {
+        Str8Lit("find_flight"),
+        Str8Lit(""),
+        Str8Lit("Find Flight"),
+        Str8Lit(""),
+        APP_ICON_KIND_FIND
+    },
+    {
+        Str8Lit("find_message"),
+        Str8Lit(""),
+        Str8Lit("Find Message"),
+        Str8Lit(""),
+        APP_ICON_KIND_FIND
+    },
+    {
+        Str8Lit("find_column"),
+        Str8Lit(""),
+        Str8Lit("Find Column"),
+        Str8Lit(""),
+        APP_ICON_KIND_FIND
     }
 };
 EXTERN_C_LINK_END
@@ -3574,7 +3631,10 @@ ConfigNode*
 AppViewFromEval(ConfigNode* Parent, EvalEval Eval)
 {
     TempArena Scratch = GetScratch(NULL, 0);
-    EvalTypeKey TypeKey = Eval.IRTree.TypeKey;
+    EvalTypeKey TypeKey = EvalTypeKeyUnwrap(
+        Eval.IRTree.TypeKey,
+        EVAL_TYPE_UNWRAP_FLAG_META
+    );
     EvalType* __Type = EvalTypeFromKey(TypeKey);
     Str8 SchemaName = "watch"_s8;
     b32 TypeIsVisualiser = FALSE;
@@ -4645,7 +4705,12 @@ AppInfoFromWatchRowCell(
     Result.FilePath = AppFilePathFromEval(MemPool, Cell->Eval);
 
     for (
-        EvalType* __Type = CellType;
+        EvalType* __Type = EvalTypeFromKey(
+            EvalTypeKeyUnwrap(
+                Cell->Eval.IRTree.TypeKey,
+                EVAL_TYPE_UNWRAP_FLAG_META
+            )
+        );
         __Type->Kind == EVAL_TYPE_KIND_LENS;
         __Type = EvalTypeFromKey(__Type->DirectTypeKey)
     ) {
@@ -4689,6 +4754,7 @@ AppInfoFromWatchRowCell(
         default: {
             if (
                 Cell->Eval.Msgs.MaxKind > EVAL_MSG_KIND_NULL &&
+
                 !(Cell->Flags & APP_WATCH_CELL_FLAG_NO_EVAL)
             ) {
                 AppFont(APP_FONT_SLOT_MAIN) {
@@ -4730,6 +4796,8 @@ AppInfoFromWatchRowCell(
                                 MemPool,
                                 Msg->Text
                             );
+
+                            ListCat(&FStrings, &MsgFStrings);
 
                             if (Msg->Next) {
                                 ListPush(
@@ -4976,7 +5044,7 @@ AppInfoFromWatchRowCell(
                         EvalTypeKindFromKey(
                             EvalTypeKeyUnwrap(
                                 Cell->Eval.IRTree.TypeKey,
-                                EVAL_TYPE_UNWRAP_FLAG_META
+                                EVAL_TYPE_UNWRAP_FLAG_ALL_DECORATIVE
                             )
                         ) != EVAL_TYPE_KIND_SET
                     ) {
@@ -10087,7 +10155,18 @@ AppFrame(void)
                 NULL,
                 {},
                 APP_VIEW_UI_FUNC_NAME(FLVView)
-            }
+            },
+            {
+                "flight_column"_s8,
+                FALSE,
+                FALSE,
+                FALSE,
+                NULL,
+                NULL,
+                {},
+                APP_VIEW_UI_FUNC_NAME(FlightColumn),
+                EV_EXPAND_RULE_INFO_FUNC_NAME(FlightColumn)
+            },
         };
 
         {
@@ -10193,6 +10272,7 @@ AppFrame(void)
     );
 
     IRCtx->MacroMap = MacroMap;
+    IRCtx->IdentFunc = AppFlightIdent;
     EvalIRContextSelect(IRCtx);
 
     EvalInterpretContext* InterpCtx = ArenaPushArrayZero(
@@ -12486,6 +12566,25 @@ AppFrame(void)
                                     "flight"_s8
                                 ),
                                 Files.V[Active]->Head->String
+                            );
+                        }
+                    } break;
+
+                    case APP_COMMAND_KIND_FIND_COLUMN: {
+                        if (Registers()->Expression.Size) {
+                            AppCmd(
+                                APP_COMMAND_KIND_PUSH_QUERY,
+                                __Registers.CommandName = ""_s8,
+                                __Registers.DoImplicitRoot = TRUE,
+                                __Registers.DoLister = FALSE
+                            );
+                        }
+                    } break;
+
+                    case APP_COMMAND_KIND_FIND_FLIGHT: {
+                        if (Registers()->Expression.Size) {
+                            AppFlightActivate(
+                                EvalEvalFromStr(Registers()->Expression)
                             );
                         }
                     } break;

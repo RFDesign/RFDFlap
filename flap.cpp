@@ -791,6 +791,16 @@ AppViewUI(r2f32 Rect)
                                                             __Registers.String = Name
                                                         );
                                                     } break;
+
+                                                    case APP_EVAL_SPACE_KIND_FLIGHT: {
+                                                        AppCmd(
+                                                            APP_COMMAND_KIND_COMPLETE_QUERY,
+                                                            __Registers.Expression = EvalFullExprFromKey(
+                                                                Scratch.MemPool,
+                                                                Eval.Key
+                                                            )
+                                                        );
+                                                    } break;
                                                 }
                                             } else {
                                                 b32 DidCmd = TRUE;
