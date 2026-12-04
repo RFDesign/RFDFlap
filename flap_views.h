@@ -4,9 +4,7 @@
 #include "nc_types.h"
 #include "nc_math.h"
 #include "nc_string.h"
-#include "nc_ui.h"
 #include "nc_config.h"
-#include "nc_eval.h"
 
 #include "fli.h"
 
@@ -86,6 +84,7 @@ struct FLAPViewTabCtx {
     FLAPViewTabState* State;
     ConfigID          FirstTable;
     ConfigID          FirstGraph;
+    ConfigID          FirstMap;
     u32               Flight;
     u32               GraphSettings;
     FLAPGraphTimeKind GraphTimeKind;

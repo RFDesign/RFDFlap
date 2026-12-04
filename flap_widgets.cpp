@@ -31,12 +31,8 @@ global readonly FLAPGraphSettingInfo FLAP_GRAPH_SETTING_INFO_TABLE[FLAP_GRAPH_SE
         Str8Lit("Show Flags")
     },
     {
-        Str8Lit("show_modes_on_graph"),
-        Str8Lit("Show Modes On Graph")
-    },
-    {
-        Str8Lit("show_modes_on_minimap"),
-        Str8Lit("Show Modes On Minimap")
+        Str8Lit("show_modes"),
+        Str8Lit("Show Modes")
     },
     {
         Str8Lit("time_from_cursor"),
@@ -141,7 +137,6 @@ FLAPStrFromCell(
             );
  
             if (Value != Value) {
-                // NOTE(nathan): no-op
             } else if (IsInteger) {
                 Result = ArenaPushStrFmt(MemPool, "%lld", (i64) Value);
             } else {
@@ -628,9 +623,6 @@ FLAPGraphTickStep(f32 Range, u32 MaxTicks)
     return Result;
 }
 
-// NOTE(nc): the step of the time labels. a time of day is read in the steps
-//         : of a clock, and not in 1, 2 and 5. below one second the steps
-//         : are the same, and above one day the step is whole days.
 INTERNAL u64
 FLAPGraphTickUSecs(u64 SpanUSecs, u32 MaxTicks, b32 IsClock)
 {
@@ -664,10 +656,6 @@ FLAPGraphTickUSecs(u64 SpanUSecs, u32 MaxTicks, b32 IsClock)
     return Result;
 }
 
-// NOTE(nc): a time of the flight as text. with a clock it is the local
-//         : time of day, and the date too if HasDate. with no clock it is
-//         : the seconds from the start of the file. Digits is the digits
-//         : after the second: 0, 3 or 6.
 INTERNAL Str8
 FLAPGraphStrFromTime(
     Arena* MemPool,
@@ -700,8 +688,6 @@ FLAPGraphStrFromTime(
         Str8 Date = ""_s8;
         Str8 Fraction = ""_s8;
 
-        // NOTE(nc): the days from 1970 as a date. the year starts in March
-        //         : here, so the leap day is its last day.
         if (HasDate) {
             u64 Days = Secs / FLAP_DAY_SECS + 719468;
             u64 Era = Days / 146097;
@@ -761,7 +747,6 @@ FLAPGraphText(
 ) {
     FontMetrics Metrics = FontMetricsFromTagSize(Box->Font, Box->FontSize);
 
-    // NOTE(nc): the draw call takes the baseline, see UIBoxTextPosition
     Position.Y = FloorF32(Position.Y + Metrics.Ascent);
     NC_DrawText(
         Box->Font,
@@ -824,9 +809,6 @@ FLAPGraphCursorValue(
     return Result;
 }
 
-// NOTE(nc): a shape of a curve goes to the mask of the raster when there
-//         : is one, and to the CAD pass when there is none. so the app
-//         : and the image have one curve loop.
 INTERNAL void
 FLAPGraphRibbon(
     FLAPRasterMask* Mask,
@@ -906,8 +888,6 @@ FLAPGraphDisc(FLAPRasterMask* Mask, v2f32 Centre, f32 Radius, v4f32 Colour)
     }
 }
 
-// NOTE(nc): an end of the line can be far from the rect, so it is cut in
-//         : f64 before it is a shape.
 INTERNAL void
 FLAPGraphEdgeLine(
     FLAPRasterMask* Mask,
@@ -946,8 +926,7 @@ FLAPGraphEdgeLine(
         }
     }
 }
-// NOTE(nc): the name of a mode, from the table of the vehicle. a mode that
-//         : the table does not have is its number.
+
 INTERNAL Str8
 FLAPGraphModeName(
     Arena* MemPool,
@@ -970,10 +949,6 @@ FLAPGraphModeName(
     return Result;
 }
 
-// NOTE(nc): a value far from the range is far from the plot. it is put at
-//         : a fixed distance from the plot, so the renderer never gets a
-//         : shape that is millions of pixels high. the clip cuts it the
-//         : same.
 INTERNAL f32
 FLAPGraphPlotY(r2f32 PlotRect, f32 RangeMax, f32 Scale, f32 Value)
 {
@@ -988,10 +963,6 @@ FLAPGraphPlotY(r2f32 PlotRect, f32 RangeMax, f32 Scale, f32 Value)
     return Result;
 }
 
-// NOTE(nc): a value range is zoomed about its middle. a zoom in stops when
-//         : the range is too small next to its middle, so the labels of
-//         : the axis are always different numbers. a zoom out is always
-//         : taken.
 INTERNAL b32
 FLAPGraphZoomValueRange(r1f32 Range, f32 Factor, OUT r1f32* Result)
 {
@@ -1012,10 +983,6 @@ FLAPGraphZoomValueRange(r1f32 Range, f32 Factor, OUT r1f32* Result)
     return IsValid;
 }
 
-// NOTE(nc): for each pixel of the width of the plot, the flags that have
-//         : a range at it, one bit for each flag. the ranges of a flag
-//         : that share a pixel are one bit. a flag after the first 64 has
-//         : no bit. the view has a span and the plot has a width.
 INTERNAL u64*
 FLAPGraphFlagMasks(Arena* MemPool, FLAPGraphDrawData const* Data)
 {
@@ -1060,8 +1027,6 @@ FLAPGraphFlagMasks(Arena* MemPool, FLAPGraphDrawData const* Data)
     return Result;
 }
 
-// NOTE(nc): one curve, as shapes. the plot is PlotRect: the rect of the
-//         : plot on the screen, or from zero for a mask that is the plot.
 INTERNAL void
 FLAPGraphCurveDraw(
     FLAPRasterMask* Mask,
@@ -1083,8 +1048,6 @@ FLAPGraphCurveDraw(
     f64 PXPerUSec = (f64) Data->Width / (f64) Length(ViewRange);
     f32 ColumnPX = (f32) ((f64) Step * PXPerUSec);
     f32 HalfColumnPX = 0.5f * ColumnPX;
-    // NOTE(nc): one column more at each side, so that a curve does not
-    //         : stop at the edge of the plot. the clip cuts it.
     u64 ColumnMin = View.Min - (View.Min ? 1 : 0);
     u64 ColumnMax = View.Max + 1;
     b32 HasMarkers = (
@@ -1102,8 +1065,6 @@ FLAPGraphCurveDraw(
     f32 PrevBottom = 0.0f;
     f32 PrevLast = 0.0f;
 
-    // NOTE(nc): the sample before the columns is the column before the
-    //         : first one. its X is far from the plot, so it stays in f64.
     if (Columns->Lead.Has) {
         PrevEdgeX = (f64) PlotRect.X0 + (
             (f64) Columns->Lead.TimeUSecs - (f64) ViewRange.Min
@@ -1124,8 +1085,6 @@ FLAPGraphCurveDraw(
         if (!FLAPGraphColumnHas(Columns, Column, &Slot))
             continue;
 
-        // NOTE(nc): one sample is a point at its time. more than one
-        //         : sample is a range, at the middle of the column.
         b32 IsRange = (Columns->Samples[Slot] != 1);
         f32 Offset = IsRange
             ? 0.5f
@@ -1163,18 +1122,12 @@ FLAPGraphCurveDraw(
             HasPrev &&
             (Columns->Join[Slot >> 6] & (1ULL << (Slot & 63))) != 0
         );
-
-        // NOTE(nc): two columns that touch share one band from range to
-        //         : range. all other joins are a line from the last
-        //         : sample to the first sample.
         b32 IsAdjacent = (
             IsJoined &&
             !IsPrevEdge &&
             Column == PrevColumn + 1
         );
 
-        // NOTE(nc): the column before was one value and no line comes to
-        //         : it or goes from it. a disc, or it draws nothing.
         if (HasPoint && !IsJoined) {
             FLAPGraphDisc(
                 Mask,
@@ -1184,8 +1137,6 @@ FLAPGraphCurveDraw(
             );
         }
 
-        // NOTE(nc): a range with no band at one side has a cap there, so
-        //         : that it is one column wide.
         if (IsPrevRange && !IsAdjacent) {
             FLAPGraphRibbon(
                 Mask,
@@ -1241,8 +1192,6 @@ FLAPGraphCurveDraw(
             );
         }
 
-        // NOTE(nc): the arcs draw before the ribbons and the lines in the
-        //         : pass, so a marker is below them.
         if (HasMarkers) {
             FLAPGraphDisc(
                 Mask,
@@ -1275,8 +1224,6 @@ FLAPGraphCurveDraw(
         );
     }
 
-    // NOTE(nc): the sample after the columns. it joins the last column,
-    //         : or Lead when no column has a value.
     if (HasPrev && Columns->Trail.Has) {
         f64 TrailX = (f64) PlotRect.X0 + (
             (f64) Columns->Trail.TimeUSecs - (f64) ViewRange.Min
@@ -1308,8 +1255,6 @@ FLAPGraphCurveDraw(
         );
     }
 
-    // NOTE(nc): the sample that the hover box gives the value of. an
-    //         : image has no hover.
     if (!Mask && Curve->HasHoverPoint) {
         f32 HoverX = PlotRect.X0 + (f32) (
             (
@@ -1357,17 +1302,11 @@ UI_BOX_CUSTOM_DRAW(FLAPGraphDraw)
     r1u64 ViewRange = Data->TimeRangeUSecs;
     u64 Step = Data->StepUSecs;
 
-    // NOTE(nc): the columns are at fixed steps of time and the view is not.
-    //         : so a position on the screen comes from a time, and not from
-    //         : the index of a column.
     f64 PXPerUSec = Step
         ? (f64) Width / (f64) Length(ViewRange)
         : 0.0;
 
     if (Step) {
-        // NOTE(nc): the modes, as a tint of the plot from one mode record
-        //         : to the next. the last mode goes to the end. the name
-        //         : is at the top of a span that has the room for it.
         for (u32 Index = 0; Index < Data->ModesCount; ++Index) {
             u64 Start = Data->Modes[Index].TimeUSecs;
             u64 End = (Index + 1 < Data->ModesCount)
@@ -1425,12 +1364,6 @@ UI_BOX_CUSTOM_DRAW(FLAPGraphDraw)
             }
         }
 
-        // NOTE(nc): the flags, as colours on the row of the time below
-        //         : the plot. the flags that are at one pixel share the
-        //         : height of the row in equal parts, the first flag at
-        //         : the top. the pixels next to each other with the same
-        //         : flags are one rect for each flag. the time labels are
-        //         : drawn after this, so they are over it.
         if (Data->FlagsCount) {
             u64* Masks = FLAPGraphFlagMasks(Scratch.MemPool, Data);
             f32 RowHeight = Box->Rect.Y1 - PlotRect.Y1;
@@ -1515,7 +1448,6 @@ UI_BOX_CUSTOM_DRAW(FLAPGraphDraw)
         }
     }
 
-    // NOTE(nc): legend
     f32 LegendX = Box->Rect.X0 + Box->FontSize;
 
     for (
@@ -1540,7 +1472,6 @@ UI_BOX_CUSTOM_DRAW(FLAPGraphDraw)
         ).X + 2.0f * Box->FontSize;
     }
 
-    // NOTE(nc): value labels, left axis then right axis
     for (u32 Axis = 0; Axis < 2; ++Axis) {
         if (!Data->HasRange[Axis])
             continue;
@@ -1548,8 +1479,6 @@ UI_BOX_CUSTOM_DRAW(FLAPGraphDraw)
         r1f32 Range = Data->ValueRanges[Axis];
         f32 Extent = Range.Max - Range.Min;
 
-        // NOTE(nc): a range with no size, or one that is not finite, has
-        //         : no labels
         if (!(Extent > 0.0f) || Extent * 0.0f != 0.0f)
             continue;
 
@@ -1570,11 +1499,6 @@ UI_BOX_CUSTOM_DRAW(FLAPGraphDraw)
                         : "%.3f"
         );
 
-        // NOTE(nc): the step is not below Extent / MaxTicks, so the range
-        //         : has MaxTicks + 1 labels at the most. the count is the
-        //         : limit of the loop, and not the value: an f32 cannot
-        //         : add 1 to a tick index above 2^24, and then the value
-        //         : never gets to the end of the range.
         for (u32 Tick = 0; Tick <= MaxTicks + 1; ++Tick) {
             f32 Value = (f32) (
                 ((f64) First + (f64) Tick) * (f64) ValueStep
@@ -1605,11 +1529,6 @@ UI_BOX_CUSTOM_DRAW(FLAPGraphDraw)
         }
     }
 
-    // NOTE(nc): time labels. the ticks are at whole steps from an origin:
-    //         : the start of the file, the local midnight, or the cursor.
-    //         : from the cursor, the labels are the time before and after
-    //         : it, and its own time is at its line. with no cursor, that
-    //         : axis has no labels.
     u64 Span = Length(ViewRange);
     FLAPGraphClock const* Clock = Data->Clock;
     b32 IsLocal = (Clock && Clock->Has);
@@ -1638,7 +1557,6 @@ UI_BOX_CUSTOM_DRAW(FLAPGraphDraw)
         else if (IsLocal)
             Origin = TickUSecs - (Clock->LocalStartUSecs % TickUSecs);
 
-        // NOTE(nc): the first tick at or after the start of the view
         u64 Phase = Origin % TickUSecs;
         u64 First = ViewRange.Min - (ViewRange.Min % TickUSecs) + Phase;
 
@@ -1666,8 +1584,6 @@ UI_BOX_CUSTOM_DRAW(FLAPGraphDraw)
                     FALSE
                 );
             } else if (TimeUSecs == CursorUSecs) {
-                // NOTE(nc): the time of the cursor, with its middle at the
-                //         : line of the cursor. it stays in the plot.
                 String = FLAPGraphStrFromTime(
                     Scratch.MemPool,
                     Clock,
@@ -1723,11 +1639,6 @@ UI_BOX_CUSTOM_DRAW(FLAPGraphDraw)
     ReleaseScratch(Scratch);
 }
 
-// TODO(nc): check if this is the same on linux
-// NOTE(nc): Windows sends 120 for one notch, on all machines. the UI
-//         : divides it by 30, so one notch is 4 here. each of the 4 is the
-//         : 4th root of 0.8 or of 1.25, so one notch is a zoom of 0.8 or of
-//         : 1.25. a wheel with a finer step gets a finer zoom.
 INTERNAL f64
 FLAPGraphZoomFactor(i32 Notches)
 {
@@ -1769,9 +1680,6 @@ FLAPGraphMinimapSpan(u32* Pixels, i32 X, i32 FromY, i32 ToY, u32 Pixel)
         Pixels[Y * FLAP_GRAPH_MINIMAP_WIDTH + X] = Pixel;
 }
 
-// NOTE(nc): the texture of a minimap is an object of the cache. the key
-//         : has all that the picture comes from, so the cache can make it
-//         : again after it evicts it. this runs on an async lane.
 OCObject
 FLAPGraphMinimapObjectCreate(
     Str8 Key,
@@ -1821,8 +1729,6 @@ FLAPGraphMinimapObjectCreate(
     FLIParsed* FLI = FLIParsedFromKey(Acc, Head.Flight, FALSE, 0);
     FLVRenderItem* Items = NULL;
     b32 IsReady = (Unit && FLI != EMPTY_FLI_PARSED_VALUE);
-    // NOTE(nc): a unit that is not the unit of the key gives no picture.
-    //         : the view asks again with the key of the new unit.
     b32 IsUsable = (
         IsReady && 
         !Unit->HasError
@@ -1915,8 +1821,6 @@ FLAPGraphMinimapObjectCreate(
             );
             u32 CurveIndex = 0;
 
-            // NOTE(nc): the modes, as a tint of the whole column. it has a
-            //         : low alpha, and the curves draw over it.
             if (Head.ModeColoursCount) {
                 u64 ModesCount = 0;
                 FLIMode* ModeTable = FLITableFromName(
@@ -1926,8 +1830,6 @@ FLAPGraphMinimapObjectCreate(
                     &ModesCount
                 );
 
-                // NOTE(nc): the first element of a table of the FLI is
-                //         : its null
                 for (u64 Index = 1; Index < ModesCount; ++Index) {
                     u64 Start = MAX(ModeTable[Index].TimeUSecs, Fit.Min);
                     u64 End = (Index + 1 < ModesCount)
@@ -1984,7 +1886,6 @@ FLAPGraphMinimapObjectCreate(
                     if (!FLAPGraphColumnHas(Curve, Column, &Slot))
                         continue;
 
-                    // NOTE(nc): the middle of the column, as a texel
                     f64 Time = (
                         (f64) (Column * Step) + 0.5 * (f64) Step - (f64) Fit.Min
                     );
@@ -2002,8 +1903,6 @@ FLAPGraphMinimapObjectCreate(
                         (Curve->Join[Slot >> 6] & (1ULL << (Slot & 63))) != 0
                     );
 
-                    // NOTE(nc): the line from the column before, one span
-                    //         : for each texel that it crosses
                     if (IsJoined) {
                         i32 LineY = PrevY;
 
@@ -2038,8 +1937,6 @@ FLAPGraphMinimapObjectCreate(
         }
     }
 
-    // NOTE(nc): V[1] says that the object is done, with a texture or with
-    //         : none, so that the view does not ask for frames for ever.
     if (!IsReady)
         *Retry = TRUE;
     else
@@ -2161,9 +2058,6 @@ UI_BOX_CUSTOM_DRAW(FLAPGraphMinimapDraw)
         }
     }
 
-    // NOTE(nc): the part of the strip that is not in the view is dimmed, at
-    //         : each side of the view. the view itself has nothing over
-    //         : it. a view that is all past the fit range dims the strip.
     if (Fit.Min < Fit.Max) {
         f64 PXPerUSec = (f64) Data->Width / (f64) Length(Fit);
         f32 X0 = Strip.X0 + (f32) (
@@ -2199,9 +2093,6 @@ UI_BOX_CUSTOM_DRAW(FLAPGraphMinimapDraw)
             );
         }
 
-        // NOTE(nc): the view has a solid border, inside its own rect, so
-        //         : it does not go over the dim. it is the last thing
-        //         : drawn. a view that is all past the fit range has none.
         if (X1 > X0) {
             DrawRect(
                 Rng(X0, Strip.Y0, X1, Strip.Y1),
@@ -2228,8 +2119,6 @@ FLAPGraph(FLAPGraphParams* Params, r2f32 Rect)
     );
     u32 Width = (u32) Length(Rect).X;
     u32 Height = (u32) Length(Rect).Y;
-
-    // NOTE(nc): the minimap takes its height from the bottom of the graph
     b32 HasMinimap = (
         (Params->Settings & (1 << FLAP_GRAPH_SETTING_KIND_SHOW_MINIMAP)) &&
         Params->MinimapSource.Size &&
@@ -2294,26 +2183,16 @@ FLAPGraph(FLAPGraphParams* Params, r2f32 Rect)
         Params->Settings & (1 << FLAP_GRAPH_SETTING_KIND_TIME_FROM_CURSOR)
     );
 
-    // NOTE(nc): the flags have one toggle, and they are on the graph
-    //         : only. the modes have a toggle for the graph and one for
-    //         : the minimap. what is off is not looked up.
     b32 HasFlags = !!(
         Params->Settings & (1 << FLAP_GRAPH_SETTING_KIND_SHOW_FLAGS)
     );
-    b32 HasGraphModes = !!(
-        Params->Settings & (1 << FLAP_GRAPH_SETTING_KIND_SHOW_MODES_ON_GRAPH)
-    );
-    b32 HasMinimapModes = (
-        HasMinimap &&
-        (Params->Settings & (1 << FLAP_GRAPH_SETTING_KIND_SHOW_MODES_ON_MINIMAP))
+    b32 HasModes = !!(
+        Params->Settings & (1 << FLAP_GRAPH_SETTING_KIND_SHOW_MODES)
     );
     Str8* FlagNames = NULL;
     v4f32* FlagColours = NULL;
     v4f32* ModeColours = NULL;
 
-    // NOTE(nc): a flag takes its colour from the far end of the palette of
-    //         : the curves, so that the first flags and the first curves
-    //         : do not share one.
     if (HasFlags) {
         Data->Flags = ArenaPushArrayZero(
             UIBuildMemPool(),
@@ -2356,7 +2235,7 @@ FLAPGraph(FLAPGraphParams* Params, r2f32 Rect)
         Data->FlagColours = FlagColours;
     }
 
-    if (HasGraphModes || HasMinimapModes) {
+    if (UNLIKELY(HasModes)) {
         ModeColours = ArenaPushArrayZero(
             UIBuildMemPool(),
             v4f32,
@@ -2368,11 +2247,7 @@ FLAPGraph(FLAPGraphParams* Params, r2f32 Rect)
                 ArenaPushStrFmt(UIBuildMemPool(), "curve_%u", Index)
             );
         }
-    }
 
-    // NOTE(nc): the mode records of the flight, and the table of mode
-    //         : names of its vehicle
-    if (HasGraphModes) {
         u64 ModesCount = 0;
         u64 InfoCount = 0;
         FLIMode* ModeTable = FLITableFromName(
@@ -2405,7 +2280,6 @@ FLAPGraph(FLAPGraphParams* Params, r2f32 Rect)
             Data->ModeNamesCount = FLV_MODE_TABLE_COUNT[VehicleKind];
         }
 
-        // NOTE(nc): the first element of a table of the FLI is its null
         if (ModesCount > 1) {
             Data->Modes = ModeTable + 1;
             Data->ModesCount = (u32) (ModesCount - 1);
@@ -2427,16 +2301,11 @@ FLAPGraph(FLAPGraphParams* Params, r2f32 Rect)
         Label->Colour = Data->LabelColour;
     }
 
-    // NOTE(nc): Count is the columns that the plot asks for. the step comes
-    //         : from the ladder, so the columns that are reduced are from
-    //         : Count to two times Count. the view is the time range as it
-    //         : is: it does not move to the edge of a column.
     u32 Count = Data->Width * Metrics.ColumnsPerUnit;
     u64 Span = Length(State->TimeRangeUSecs);
     u64 Step = FLAPGraphStepFromSpan(Span, Count);
     r1u64 View = FLAPGraphViewFromTimeRange(State->TimeRangeUSecs, Step);
     r1u64 Reduce = Rng(View.Min - (View.Min ? 1 : 0), View.Max + 1);
-    // NOTE(nc): the time that the pixel under the cursor covers
     u64 HalfPixelUSecs = Data->Width
         ? Span / (2 * (u64) Data->Width)
         : 0;
@@ -2521,8 +2390,6 @@ FLAPGraph(FLAPGraphParams* Params, r2f32 Rect)
         ++Data->CurvesCount;
     }
 
-    // NOTE(nc): a flag that is on the time scale is in the legend, in its
-    //         : colour
     for (u32 Index = 0; Index < Data->FlagsCount; ++Index) {
         FLAPGraphDrawLabel* Label = &Data->Labels[Data->LabelsCount++];
 
@@ -2530,8 +2397,6 @@ FLAPGraph(FLAPGraphParams* Params, r2f32 Rect)
         Label->Colour = FlagColours[Index];
     }
 
-    // NOTE(nc): the ranges of the data in view, before the hold replaces
-    //         : them. a double click fits the value axes to them.
     r1f32 AutoRanges[2] = {
         Data->ValueRanges[0],
         Data->ValueRanges[1]
@@ -2540,11 +2405,6 @@ FLAPGraph(FLAPGraphParams* Params, r2f32 Rect)
         Data->HasRange[0],
         Data->HasRange[1]
     };
-
-    // NOTE(nc): the value axis is in the config of the graph, as the time
-    //         : range is in the config of the view. an axis with no range
-    //         : there takes it from the data in view, one time. after
-    //         : that only the user moves it.
     FLAPGraphHold* Hold = Params->Hold;
     b32 IsLockY = !!(
         Params->Settings & (1 << FLAP_GRAPH_SETTING_KIND_LOCK_Y)
@@ -2600,7 +2460,6 @@ FLAPGraph(FLAPGraphParams* Params, r2f32 Rect)
             Mouse.Y < PlotY0 + (f32) Data->Height
         ) {
             f32 Pixel = FloorF32(Mouse.X - PlotX0);
-            // NOTE(nc): the middle of the pixel that the mouse is over
             u64 HoverUSecs = State->TimeRangeUSecs.Min + (u64) (
                 ((f64) Pixel + 0.5) * USecsPerPX
             );
@@ -2608,9 +2467,6 @@ FLAPGraph(FLAPGraphParams* Params, r2f32 Rect)
             u64 SnapUSecs = 0;
             u64 Best = U64_MAX;
 
-            // NOTE(nc): the nearest sample of any curve takes the cursor.
-            //         : only a column with one sample is a target, so a
-            //         : dense plot does not snap.
             for (u32 Index = 0; Index < Data->CurvesCount; ++Index) {
                 u64 SampleUSecs = 0;
 
@@ -2643,8 +2499,6 @@ FLAPGraph(FLAPGraphParams* Params, r2f32 Rect)
             State->NextCursorTimeUSecs = HoverUSecs;
             State->HasNextCursor = TRUE;
 
-            // NOTE(nc): a snap reads the column of the sample. with no
-            //         : snap, the box is for the time of one pixel.
             r1u64 HoverRange = IsSnapped
                 ? Rng(HoverUSecs, HoverUSecs + 1)
                 : Rng(
@@ -2667,8 +2521,6 @@ FLAPGraph(FLAPGraphParams* Params, r2f32 Rect)
                         )
                     );
 
-                    // NOTE(nc): the mode at the time of the cursor is
-                    //         : the last record that is not after it
                     if (Data->ModesCount) {
                         u32 ModeIndex = 0;
                         b32 HasMode = FALSE;
@@ -2698,9 +2550,6 @@ FLAPGraph(FLAPGraphParams* Params, r2f32 Rect)
                         }
                     }
 
-                    // NOTE(nc): the flags that have a range at the
-                    //         : time of the box, each name in the
-                    //         : colour of its flag
                     for (
                         u32 Index = 0;
                         Index < Data->FlagsCount;
@@ -2773,19 +2622,13 @@ FLAPGraph(FLAPGraphParams* Params, r2f32 Rect)
             }
         }
 
-        // NOTE(nc): a zoom changes the span. the step changes only when the
-        //         : span goes over a power of two, so most zooms use the
-        //         : columns that are in the cache. the middle of the view
-        //         : stays.
         if (Sig.Scroll.Y) {
             f64 Factor = FLAPGraphZoomFactor(Sig.Scroll.Y);
             u64 NewSpan = (u64) ((f64) Span * Factor + 0.5);
 
-            // NOTE(nc): a small span does not change when it is rounded
             if (NewSpan == Span)
                 NewSpan = (Factor > 1.0) ? Span + 1 : Span - 1;
 
-            // NOTE(nc): one microsecond for each column is the limit
             NewSpan = CLAMP(
                 (u64) Count,
                 NewSpan,
@@ -2799,7 +2642,6 @@ FLAPGraph(FLAPGraphParams* Params, r2f32 Rect)
             State->TimeRangeUSecs.Min = NewMin;
             State->TimeRangeUSecs.Max = NewMin + NewSpan;
 
-            // NOTE(nc): the value axes zoom with time, about their middle
             for (u32 Axis = 0; Hold && !IsLockY && Axis < 2; ++Axis) {
                 if (!Data->HasRange[Axis])
                     continue;
@@ -2818,8 +2660,6 @@ FLAPGraph(FLAPGraphParams* Params, r2f32 Rect)
             AppRequestFrame();
         }
 
-        // NOTE(nc): shift and the wheel is the X of the scroll. it zooms
-        //         : the value axes about their middle.
         if (Sig.Scroll.X && Hold && !IsLockY) {
             f32 Factor = (f32) FLAPGraphZoomFactor(Sig.Scroll.X);
 
@@ -2841,9 +2681,6 @@ FLAPGraph(FLAPGraphParams* Params, r2f32 Rect)
             AppRequestFrame();
         }
 
-        // NOTE(nc): a double click fits the value axes to the data in
-        //         : view. the second press also starts a pan, so the draw
-        //         : data takes the new ranges and the pan starts from them.
         if (UI_DOUBLE_CLICKED(Sig) && Hold) {
             for (u32 Axis = 0; Axis < 2; ++Axis) {
                 if (!HasAutoRange[Axis])
@@ -2857,10 +2694,6 @@ FLAPGraph(FLAPGraphParams* Params, r2f32 Rect)
             AppRequestFrame();
         }
 
-        // NOTE(nc): a pan moves the view in time and in value. the columns
-        //         : do not move in time, so the ones that stay on screen
-        //         : are in the cache. the value axes move by the pixels of
-        //         : the mouse, each at its own scale.
         if (UI_PRESSED(Sig)) {
             FLAPGraphDrag Drag = {};
 
@@ -2905,9 +2738,6 @@ FLAPGraph(FLAPGraphParams* Params, r2f32 Rect)
         }
     }
 
-    // NOTE(nc): a right click is the settings of the view, as
-    //         : the small palette, at the mouse. the query hangs below its
-    //         : anchor box, so the Y of the offset is from the bottom.
     if (UI_RIGHT_CLICKED(Sig)) {
         AppCmd(
             APP_COMMAND_KIND_PUSH_QUERY,
@@ -2928,10 +2758,6 @@ FLAPGraph(FLAPGraphParams* Params, r2f32 Rect)
         );
     }
 
-    // NOTE(nc): the minimap is the fit range, with a box for the view. a
-    //         : drag of the box is a pan, a drag of an edge changes the
-    //         : span, and a press outside the box puts its middle at the
-    //         : mouse. it moves time only.
     if (HasMinimap) {
         r1u64 Fit = State->FitRangeUSecs;
         b32 HasFit = (State->IsFitted && Fit.Min < Fit.Max);
@@ -2947,12 +2773,9 @@ FLAPGraph(FLAPGraphParams* Params, r2f32 Rect)
                 Params,
                 Data,
                 Fit,
-                HasMinimapModes 
-                    ? ModeColours 
-                    : NULL
+                ModeColours 
             );
 
-            // NOTE(nc): the cache has not made the texture yet
             if (!Object.V[1])
                 AppRequestFrame();
         }
@@ -3032,7 +2855,6 @@ FLAPGraph(FLAPGraphParams* Params, r2f32 Rect)
                 f64 Delta = (f64) UIDragDelta().X * USecsPerPX;
                 f64 NewMin = (f64) Drag.TimeRangeUSecs.Min;
                 f64 NewMax = (f64) Drag.TimeRangeUSecs.Max;
-                // NOTE(nc): one microsecond for each column is the limit
                 f64 MinSpan = (f64) MAX(Count, (u32) 1);
 
                 if (Drag.Kind != FLAP_GRAPH_MINIMAP_DRAG_KIND_RESIZE_MAX)
@@ -3062,25 +2884,16 @@ FLAPGraph(FLAPGraphParams* Params, r2f32 Rect)
     }
 }
 
-// NOTE(nc): the messages that have a position, in the order that the map
-//         : takes them. the first one that the flight has is the track.
 global const Str8 FLAP_MAP_SOURCE_TABLE[] = {
     Str8Lit("POS"),
     Str8Lit("GPS")
 };
 
-// NOTE(nc): the messages that have the mission, in the order that the map
-//         : takes them. MISE is the commands that the flight started, and
-//         : CMD is all the commands that were sent.
 global const Str8 FLAP_MAP_MISSION_TABLE[] = {
     Str8Lit("MISE"),
     Str8Lit("CMD")
 };
 
-// NOTE(nc): the imagery of the map: its name in the cache, its URL, its
-//         : finest level and its count of servers. the URL takes the
-//         : server, the X, the Y and the level of a tile. the tiles are
-//         : 256 pixels, in the Mercator of the web.
 global const FLAPMapImagery FLAP_MAP_IMAGERY = {
     Str8Lit("google_s"),
     "https://mt%u.google.com/vt/lyrs=s&x=%u&y=%u&z=%u",
@@ -3166,9 +2979,6 @@ FLAPMapTileURL(Arena* MemPool, FLAPMapTileKey const* Key)
     return Result;
 }
 
-// NOTE(nc): the Y of a latitude in the Mercator of the web, from 0 at
-//         : the top of the world to 1 at its bottom, and the latitude of
-//         : a Y
 INTERNAL f64
 FLAPMapMercatorFromLatitude(f64 Latitude)
 {
@@ -3191,12 +3001,6 @@ FLAPMapLatitudeFromMercator(f64 Y)
 }
 
 
-// NOTE(nc): the responses that are in the ring, each to the file of its
-//         : fetch. the file is made with another name and moved, so a
-//         : file with the name of a tile is a whole tile. a tile that
-//         : the server does not have is a file of one byte, so it is
-//         : not asked for again. any other response is a fetch that
-//         : failed. the mutex of the map is held.
 INTERNAL void
 FLAPMapFetchDrain(Arena* MemPool)
 {
@@ -3266,9 +3070,6 @@ FLAPMapFetchDrain(Arena* MemPool)
     }
 }
 
-// NOTE(nc): the pixels of a tile as BC1 blocks: 4 by 4 pixels in 8
-//         : bytes, the rows of blocks from the top. the alpha is not
-//         : kept.
 INTERNAL void
 FLAPMapBlocksFromPixels(u8* Blocks, u8 const* Pixels)
 {
@@ -3291,10 +3092,6 @@ FLAPMapBlocksFromPixels(u8* Blocks, u8 const* Pixels)
     }
 }
 
-// NOTE(nc): how far a tile is from the middle of the view, in tiles of
-//         : its own level, squared. a parent is nearer than its
-//         : children, so the coarse picture comes first. a tile of a
-//         : level that the view does not draw is far.
 INTERNAL f64
 FLAPMapFetchDistance(FLAPMapShared* Shared, FLAPMapTileKey const* Key)
 {
@@ -3313,12 +3110,6 @@ FLAPMapFetchDistance(FLAPMapShared* Shared, FLAPMapTileKey const* Key)
     return Result;
 }
 
-// NOTE(nc): the texture of a tile is an object of the cache, as the
-//         : texture of a minimap is. a tile that is not on the disk is
-//         : asked for, and the object is tried again until the tile is
-//         : on the disk or its fetch has failed. the retry of the cache
-//         : does not sleep, so the wait is here, one time for all the
-//         : tiles that wait. this runs on an async lane.
 OCObject
 FLAPMapTileObjectCreate(
     Str8 Key,
@@ -3361,10 +3152,6 @@ FLAPMapTileObjectCreate(
 
         FLAPMapFetchDrain(Scratch.MemPool);
 
-        // NOTE(nc): a fetch with no answer in time has failed, and a
-        //         : tile that no one asked for in time is not wanted.
-        //         : a slot with no fetch is taken first, and then one
-        //         : whose fetch failed.
         for (u32 Index = 0; Index < FLAP_MAP_FETCH_SLOTS; ++Index) {
             FLAPMapFetch* Slot = &Shared->Fetches[Index];
 
@@ -3398,9 +3185,6 @@ FLAPMapTileObjectCreate(
             }
         }
 
-        // NOTE(nc): the disk is read only for a tile that has no
-        //         : fetch, so a tile that waits makes no call of the
-        //         : system
         if (!Fetch) {
             IsOnDisk = (
                 SystemFileExists(TilePath) ||
@@ -3420,11 +3204,6 @@ FLAPMapTileObjectCreate(
         if (Fetch && Fetch->Status == FLAP_MAP_FETCH_STATUS_WANTED)
             Fetch->EndTimeUSecs = Now + FLAP_MAP_FETCH_WANTED_USECS;
 
-        // NOTE(nc): the wanted tile that is nearest to the view is
-        //         : sent, while the fetches with no answer yet are
-        //         : fewer than the HTTP layer runs at one time. a tile
-        //         : of a view that the user left is not near, so it is
-        //         : not sent before the tiles of the view.
         for ( ; PendingCount < FLAP_MAP_FETCH_ACTIVE_MAX; ++PendingCount) {
             FLAPMapFetch* Best = NULL;
             f64 BestDistance = 0.0;
@@ -3473,14 +3252,9 @@ FLAPMapTileObjectCreate(
         }
     }
 
-    // NOTE(nc): the wait is out of the mutex, so the other lanes do not
-    //         : wait with it
     if (IsSleeping)
         SleepMSecs(1);
 
-    // NOTE(nc): the cache does not ask again for an object that is
-    //         : cancelled, so it is done here, with a generation that
-    //         : no one asks for. a view that sees it again asks again.
     if (AtomicLoadU32(CancelSignal, MEM_ORDER_SEQ_CST)) {
         *Generation = 1;
     } else if (IsWaiting) {
@@ -3488,13 +3262,9 @@ FLAPMapTileObjectCreate(
     } else {
         Str8 Blocks = ReadFileContents(Scratch.MemPool, TilePath);
 
-        // NOTE(nc): a file of blocks that is not whole is made again
         if (Blocks.Size && Blocks.Size != FLAP_MAP_TILE_BYTES)
             SystemDeleteFile(TilePath);
 
-        // NOTE(nc): the tile is not on the disk as blocks yet. they are
-        //         : made from the download one time, and the download
-        //         : is kept until they are on the disk.
         if (Blocks.Size != FLAP_MAP_TILE_BYTES) {
             Str8 File = ReadFileContents(Scratch.MemPool, Path);
             u8* Tile = NULL;
@@ -3543,8 +3313,6 @@ FLAPMapTileObjectCreate(
                     SystemDeleteFile(Path);
                 }
             } else if (File.Size > 1) {
-                // NOTE(nc): a file that is not a tile is fetched again
-                //         : the next time
                 SystemDeleteFile(Path);
             }
         }
@@ -3560,8 +3328,6 @@ FLAPMapTileObjectCreate(
             Result.V[0] = Texture.U64[0];
         }
 
-        // NOTE(nc): V[1] says that the object is done, with a texture
-        //         : or with none
         Result.V[1] = 1;
     }
 
@@ -3581,7 +3347,6 @@ FLAPMapTileObjectDestroy(OCObject Object)
         Tex2DRelease(Texture);
 }
 
-// NOTE(nc): a build with no HTTP has no tiles, and its object is done
 INTERNAL OCObject
 FLAPMapTileObject(Access* Acc, FLAPMapTileKey* Key)
 {
@@ -3602,13 +3367,6 @@ FLAPMapTileObject(Access* Acc, FLAPMapTileKey* Key)
     return Result;
 }
 
-// NOTE(nc): the imagery under the map: the tiles that the camera sees,
-//         : at the level at which a pixel of a tile is nearest to a
-//         : pixel of the screen. a tile is a rect from the latitude and
-//         : longitude of its edges, which N and E are flat in, so it is
-//         : under the track at any size of the view. a tile with no
-//         : texture yet is drawn from the part of a parent that it is.
-//         : the result is FALSE when a tile of the level is not done.
 INTERNAL b32
 FLAPMapTiles(FLAPMapParams* Params, FLAPMapDrawData* Data, r2f32 Local)
 {
@@ -3674,8 +3432,6 @@ FLAPMapTiles(FLAPMapParams* Params, FLAPMapDrawData* Data, r2f32 Local)
     u32 Y0 = 0;
     u32 Y1 = 0;
 
-    // NOTE(nc): the first level at which a tile is less than the root
-    //         : of 2 of its size on the screen
     for ( ; Level < FLAP_MAP_IMAGERY.Level; ++Level) {
         if (
             WorldPX / (f64) (1ULL << Level) <
@@ -3685,7 +3441,6 @@ FLAPMapTiles(FLAPMapParams* Params, FLAPMapDrawData* Data, r2f32 Local)
         }
     }
 
-    // NOTE(nc): a view with too many tiles has a level less
     for ( ; ; --Level) {
         f64 Count = (f64) (1ULL << Level);
 
@@ -3702,10 +3457,6 @@ FLAPMapTiles(FLAPMapParams* Params, FLAPMapDrawData* Data, r2f32 Local)
         }
     }
 
-    // NOTE(nc): the middle of the view and its level, for the order of
-    //         : the fetches. there is one writer, and a reader that is
-    //         : a frame late still picks a tile that is near, so there
-    //         : is no lock.
     if (FLAP_MAP_SHARED) {
         FLAP_MAP_SHARED->FocusX = 0.5 * (Left + Right);
         FLAP_MAP_SHARED->FocusY = 0.5 * (Top + Bottom);
@@ -3720,8 +3471,6 @@ FLAPMapTiles(FLAPMapParams* Params, FLAPMapDrawData* Data, r2f32 Local)
         (u64) (X1 - X0 + 1) * (u64) (Y1 - Y0 + 1)
     );
 
-    // NOTE(nc): the edges are on whole pixels, and two tiles that touch
-    //         : have the same edge, so there is no gap between them
     for (u32 Y = Y0; Y <= Y1; ++Y) {
         f64 TileNorth = FLAPMapLatitudeFromMercator((f64) Y / Count);
         f64 TileSouth = FLAPMapLatitudeFromMercator((f64) (Y + 1) / Count);
@@ -3762,8 +3511,6 @@ FLAPMapTiles(FLAPMapParams* Params, FLAPMapDrawData* Data, r2f32 Local)
                 )
             );
 
-            // NOTE(nc): the tile, and then its parents. a parent is
-            //         : asked for only while the tile has no texture.
             for (
                 u32 Up = 0;
                 Up <= FLAP_MAP_TILE_PARENTS && Up <= Level;
@@ -3791,6 +3538,7 @@ FLAPMapTiles(FLAPMapParams* Params, FLAPMapDrawData* Data, r2f32 Local)
                 Image->Texture.U64[0] = Object.V[0];
                 Image->Dst = Rng(DstX0, DstY0, DstX1, DstY1);
                 Image->Src = Rng(SrcX, SrcY, SrcX + Size, SrcY + Size);
+                Image->Key = Key;
 
                 break;
             }
@@ -3800,10 +3548,6 @@ FLAPMapTiles(FLAPMapParams* Params, FLAPMapDrawData* Data, r2f32 Local)
     return Result;
 }
 
-// NOTE(nc): a text of the map, on a plate, so that it is read over any
-//         : imagery. the result is the rect of the plate. a text whose
-//         : plate would be over Avoid is not drawn, and the result is
-//         : Avoid.
 INTERNAL r2f32
 FLAPMapLabel(
     UIBox* Box,
@@ -3870,8 +3614,6 @@ UI_BOX_CUSTOM_DRAW(FLAPMapDraw)
     r2f32 Clip = Intersect(DTopClip(), Box->Rect);
 
     DClipScope(Clip) {
-        // NOTE(nc): the imagery is rects of the UI pass, so the CAD pass
-        //         : draws the mission and the track over it
         DEFER(
             DPushTex2DSampleKind(TEX2D_SAMPLE_LINEAR),
             DPopTex2DSampleKind()
@@ -3896,6 +3638,26 @@ UI_BOX_CUSTOM_DRAW(FLAPMapDraw)
             }
         }
 
+        if (Data->HasCursor) {
+            f32 X = X0 + FloorF32(Data->Cursor.X);
+            f32 Y = Y0 + FloorF32(Data->Cursor.Y);
+
+            DrawRect(
+                Rng(X, Box->Rect.Y0, X + 1.0f, Box->Rect.Y1),
+                Data->CursorColour,
+                0.0f,
+                0.0f,
+                0.0f
+            );
+            DrawRect(
+                Rng(Box->Rect.X0, Y, Box->Rect.X1, Y + 1.0f),
+                Data->CursorColour,
+                0.0f,
+                0.0f,
+                0.0f
+            );
+        }
+
         RendPassCADParams* Pass = DrawCADBegin(
             Box->Rect,
             Mat3(1.0f),
@@ -3904,7 +3666,6 @@ UI_BOX_CUSTOM_DRAW(FLAPMapDraw)
 
         Pass->Clip = Clip;
 
-        // NOTE(nc): the mission is drawn first, so the track is over it
         for (u64 Index = 0; Index < Data->LegsCount; ++Index) {
             FLAPMapSegment Leg = Data->Legs[Index];
 
@@ -3930,12 +3691,6 @@ UI_BOX_CUSTOM_DRAW(FLAPMapDraw)
             );
         }
 
-        // NOTE(nc): a flag is the segments of the track that have it,
-        //         : wider than the track and under it. each flag has its
-        //         : own width, so two flags at one place are both seen.
-        //         : the widest is drawn first. all the flags are drawn
-        //         : before the track, so the cap of a flag is never over
-        //         : the track.
         if (Data->SegmentFlags) {
             for (u32 Flag = Data->FlagsCount; Flag--; ) {
                 f32 Width = Data->LineWidth * (3.0f + 2.0f * (f32) Flag);
@@ -3964,17 +3719,25 @@ UI_BOX_CUSTOM_DRAW(FLAPMapDraw)
             DrawCADLine(
                 Vec(X0 + Segment.From.X, Y0 + Segment.From.Y),
                 Vec(X0 + Segment.To.X, Y0 + Segment.To.Y),
-                Data->Colour,
+                Data->SegmentModes
+                    ? Data->ModeColours[Data->SegmentModes[Index]]
+                    : Data->Colour,
                 Data->LineWidth,
                 1.0f,
                 CAD_LINE_CAP_ROUND
             );
         }
 
-        // NOTE(nc): the number of a waypoint, at the right of its ring. a
-        //         : number that would be over the one before it is not
-        //         : drawn, so the numbers of waypoints that are close are
-        //         : read after a zoom.
+        if (Data->HasRing) {
+            DrawCADCircle(
+                Vec(X0 + Data->Ring.X, Y0 + Data->Ring.Y),
+                4.0f * Data->LineWidth,
+                Data->CursorColour,
+                Data->LineWidth,
+                1.0f
+            );
+        }
+
         r2f32 Last = {};
         f32 Offset = (
             Data->WaypointRadius + Data->LineWidth + 0.5f * Box->FontSize
@@ -3999,22 +3762,60 @@ UI_BOX_CUSTOM_DRAW(FLAPMapDraw)
                 Last
             );
         }
+
+        if (Data->HasCursor) {
+            FontMetrics Metrics = FontMetricsFromTagSize(
+                Box->Font,
+                Box->FontSize
+            );
+            f32 LineHeight = CeilF32(FontLineHeightFromMetrics(&Metrics));
+            f32 Pad = 0.5f * Box->FontSize;
+            f32 EastWidth = FontDimensionsFromTagSizeString(
+                Box->Font,
+                Box->FontSize,
+                0.0f,
+                Box->TabSize,
+                Data->CursorEast
+            ).X;
+            r2f32 EastPlate = FLAPMapLabel(
+                Box,
+                Vec(
+                    CLAMP(
+                        Box->Rect.X0 + Pad,
+                        X0 + Data->Cursor.X + Pad,
+                        MAX(
+                            Box->Rect.X0 + Pad,
+                            Box->Rect.X1 - EastWidth - Pad
+                        )
+                    ),
+                    Box->Rect.Y1 - LineHeight
+                ),
+                Data->CursorEast,
+                Data->LabelColour,
+                Data->PlateColour,
+                Rng(0.0f, 0.0f, 0.0f, 0.0f)
+            );
+
+            FLAPMapLabel(
+                Box,
+                Vec(
+                    Box->Rect.X0 + Pad,
+                    MAX(
+                        Box->Rect.Y0,
+                        Y0 + Data->Cursor.Y - LineHeight
+                    )
+                ),
+                Data->CursorNorth,
+                Data->LabelColour,
+                Data->PlateColour,
+                EastPlate
+            );
+        }
     }
 
     ReleaseScratch(Scratch);
 }
 
-// NOTE(nc): the waypoints of the mission and the legs between them. only
-//         : a navigation command with a position of its own is a
-//         : waypoint: the N and E of a command with none are those of
-//         : the record before it. a flight with MISE has the commands
-//         : that it started, so the waypoints are the ones that it flew
-//         : to, in the order of time. a waypoint that it flew to again is
-//         : kept one time, and the leg to it is a leg again. a flight
-//         : with CMD only has all the mission: the last record of a
-//         : number is the one that is kept, and the legs are in the
-//         : order of the numbers. the result is FALSE when a column is
-//         : not loaded yet.
 INTERNAL b32
 FLAPMapMission(FLAPMapParams* Params, FLAPMapDrawData* Data, r2f32 Local)
 {
@@ -4090,8 +3891,6 @@ FLAPMapMission(FLAPMapParams* Params, FLAPMapDrawData* Data, r2f32 Local)
         );
     }
 
-    // NOTE(nc): Order is the records of the waypoints, in the order that
-    //         : the legs join them
     u64 SlotsCount = (u64) MaxNumber + 1;
     u32* Records = ArenaPushArray(Scratch.MemPool, u32, SlotsCount);
     u32* Order = ArenaPushArray(Scratch.MemPool, u32, Count);
@@ -4142,7 +3941,6 @@ FLAPMapMission(FLAPMapParams* Params, FLAPMapDrawData* Data, r2f32 Local)
             u32 Record = Order[Step];
             u32 Number = (u32) FLVColumnF64At(Numbers, Record);
 
-            // NOTE(nc): the same command, started again
             if (HasPrev && Number == PrevNumber)
                 continue;
 
@@ -4153,7 +3951,6 @@ FLAPMapMission(FLAPMapParams* Params, FLAPMapDrawData* Data, r2f32 Local)
                 FLVColumnF64At(Norths, Record) - State->CentreNorth
             ) * PXPerMetre;
 
-            // NOTE(nc): a ring that is all out of the rect is not drawn
             if (
                 !Seen[Number] &&
                 X >= (f64) Local.X0 - Pad &&
@@ -4206,10 +4003,6 @@ FLAPMapMission(FLAPMapParams* Params, FLAPMapDrawData* Data, r2f32 Local)
     return Result;
 }
 
-// NOTE(nc): the track of a flight, north up, with one scale for both axes.
-//         : the camera is fitted one time to all the flight and then only
-//         : the user moves it. the track is the ranges of the map, cut to
-//         : the time that the graphs of the tab show.
 INTERNAL void
 FLAPMap(FLAPMapParams* Params, r2f32 Rect)
 {
@@ -4274,11 +4067,6 @@ FLAPMap(FLAPMapParams* Params, r2f32 Rect)
         return;
     }
 
-    // NOTE(nc): the stats of the two columns are the box of the flight,
-    //         : so the fit reads no sample
-    // NOTE(nc): the fit is the track only. the mission is not in it, so
-    //         : a waypoint that is far from the flight does not make the
-    //         : flight small.
     if (!State->IsFitted && Width && Height) {
         FLIColumn* North = FLIElementFromNameIndex(
             FLI,
@@ -4355,12 +4143,21 @@ FLAPMap(FLAPMapParams* Params, r2f32 Rect)
     b32 HasFlags = !!(
         Params->Settings & (1 << FLAP_GRAPH_SETTING_KIND_SHOW_FLAGS)
     );
+    b32 HasModes = !!(
+        Params->Settings & (1 << FLAP_GRAPH_SETTING_KIND_SHOW_MODES)
+    );
     FLVRenderFlag const* Flags[FLAP_MAP_FLAGS_MAX] = {};
-    Str8 FlagNames[FLAP_MAP_FLAGS_MAX] = {};
+    FLIMode const* ModeTable = NULL;
+    FLVModeName const* ModeNames = NULL;
+    u64 ModeTableCount = 0;
+    u32 ModeNamesCount = 0;
 
-    // NOTE(nc): the flags of the analysis, each in the colour that the
-    //         : graph gives it. a flag after the first 8 is not on the
-    //         : map.
+    Data->Labels = ArenaPushArrayZero(
+        BuildMemPool,
+        FLAPGraphDrawLabel,
+        FLAP_MAP_FLAGS_MAX + 64
+    );
+
     if (HasFlags) {
         Data->FlagColours = ArenaPushArrayZero(
             BuildMemPool,
@@ -4380,10 +4177,9 @@ FLAPMap(FLAPMapParams* Params, r2f32 Rect)
                 continue;
             }
 
+            FLAPGraphDrawLabel* Label = &Data->Labels[Data->LabelsCount++];
+
             Flags[Data->FlagsCount] = &Items[Index].Flag;
-            FlagNames[Data->FlagsCount] = Program->Strings[
-                Program->Emits[Index].LabelStringIndex
-            ];
             Data->FlagColours[Data->FlagsCount] = UIColourFromName(
                 ArenaPushStrFmt(
                     BuildMemPool,
@@ -4391,17 +4187,88 @@ FLAPMap(FLAPMapParams* Params, r2f32 Rect)
                     7 - (Data->FlagsCount % 8)
                 )
             );
+            Label->String = Program->Strings[
+                Program->Emits[Index].LabelStringIndex
+            ];
+            Label->Colour = Data->FlagColours[Data->FlagsCount];
             ++Data->FlagsCount;
         }
     }
 
-    // NOTE(nc): the legend of the flags is a row over the map, as the
-    //         : legend of a graph is over its plot. each name is in the
-    //         : colour of its flag. the row takes its height from the top
-    //         : of the map, so it is here, before the fit.
+    if (HasModes) {
+        u64 InfoCount = 0;
+        FLIFileInfo* Infos = FLITableFromName(
+            FLI,
+            FileInfo,
+            FILE_INFO,
+            &InfoCount
+        );
+        FLVVehicleKind VehicleKind = FLV_VEHICLE_KIND_UNKNOWN;
+        u64 Seen = 0;
+
+        ModeTable = FLITableFromName(FLI, Modes, MODES, &ModeTableCount);
+
+        if (InfoCount) {
+            u64 Size = 0;
+            u8* Base = FLIStrFromIndex(
+                FLI,
+                Infos[InfoCount - 1].VehicleStringIndex,
+                &Size
+            );
+
+            VehicleKind = FLVVehicleKindFromStr(Str(Base, Size));
+        }
+
+        if (VehicleKind < FLV_VEHICLE_KIND_COUNT) {
+            ModeNames = FLV_MODE_TABLE[VehicleKind];
+            ModeNamesCount = FLV_MODE_TABLE_COUNT[VehicleKind];
+        }
+
+        Data->ModeColours = ArenaPushArrayZero(
+            BuildMemPool,
+            v4f32,
+            FLAP_GRAPH_MODE_COLOURS
+        );
+
+        for (u32 Index = 0; Index < FLAP_GRAPH_MODE_COLOURS; ++Index) {
+            Data->ModeColours[Index] = UIColourFromName(
+                ArenaPushStrFmt(BuildMemPool, "curve_%u", Index)
+            );
+        }
+
+        for (u64 Index = 1; Index < ModeTableCount; ++Index) {
+            u64 End = (Index + 1 < ModeTableCount)
+                ? ModeTable[Index + 1].TimeUSecs
+                : U64_MAX;
+            u32 Number = ModeTable[Index].Mode;
+
+            if (
+                End <= Params->TimeRangeUSecs.Min ||
+                ModeTable[Index].TimeUSecs >= Params->TimeRangeUSecs.Max ||
+                Number >= 64 ||
+                (Seen & (1ULL << Number))
+            ) {
+                continue;
+            }
+
+            FLAPGraphDrawLabel* Label = &Data->Labels[Data->LabelsCount++];
+
+            Seen |= 1ULL << Number;
+            Label->String = FLAPGraphModeName(
+                BuildMemPool,
+                ModeNames,
+                ModeNamesCount,
+                Number
+            );
+            Label->Colour = Data->ModeColours[
+                Number % FLAP_GRAPH_MODE_COLOURS
+            ];
+        }
+    }
+
     f32 RowHeight = UIHeadPXHeight();
 
-    if (Data->FlagsCount && Height > 2 * (u32) RowHeight) {
+    if (Data->LabelsCount && Height > 2 * (u32) RowHeight) {
         Str8 LegendKey = ArenaPushStrFmt(
             BuildMemPool,
             "###map_legend_%u",
@@ -4416,12 +4283,12 @@ FLAPMap(FLAPMapParams* Params, r2f32 Rect)
         UINamedRow(LegendKey) {
             UISpacer(UI_EM(1.0f, 1.0f));
 
-            for (u32 Index = 0; Index < Data->FlagsCount; ++Index) {
+            for (u32 Index = 0; Index < Data->LabelsCount; ++Index) {
                 UIPreferredWidth(UI_TEXT_DIM(10.0f, 1.0f)) {
-                    UITextColour(Data->FlagColours[Index]) {
+                    UITextColour(Data->Labels[Index].Colour) {
                         UILabel(
-                            "%S###map_flag_%u",
-                            PRINT_STR(FlagNames[Index]),
+                            "%S###map_label_%u",
+                            PRINT_STR(Data->Labels[Index].String),
                             Index
                         );
                     }
@@ -4429,6 +4296,7 @@ FLAPMap(FLAPMapParams* Params, r2f32 Rect)
             }
         }
     }
+
 
     if (HasTrack && Map->Count) {
         TempArena Scratch = GetScratch(&BuildMemPool, 1);
@@ -4475,20 +4343,14 @@ FLAPMap(FLAPMapParams* Params, r2f32 Rect)
             u8* SegmentFlags = Data->FlagsCount
                 ? ArenaPushArray(Scratch.MemPool, u8, Capacity)
                 : NULL;
+            u8* SegmentModes = (ModeTableCount > 1)
+                ? ArenaPushArray(Scratch.MemPool, u8, Capacity)
+                : NULL;
             u64 SegmentsCount = 0;
 
-            // NOTE(nc): a sample that is less than a pixel from the last
-            //         : one that was kept is not kept, so the segments are
-            //         : as many as the pixels of the track and not as its
-            //         : samples. a segment is cut to the rect in f64, and
-            //         : one with no part in the rect is not drawn. a range
-            //         : starts a new line, so a gap is a gap. a segment
-            //         : has the flags of all the samples that it is from,
-            //         : one bit for each flag. the ranges of a flag are in
-            //         : the order of time, so each flag has a cursor that
-            //         : only goes on.
             for (u64 Index = 0; Index < Map->Count; ++Index) {
                 u64 Cursors[FLAP_MAP_FLAGS_MAX] = {};
+                u64 ModeIndex = 0;
                 f64 PrevX = 0.0;
                 f64 PrevY = 0.0;
                 b32 HasPrev = FALSE;
@@ -4502,17 +4364,24 @@ FLAPMap(FLAPMapParams* Params, r2f32 Rect)
                     f32 N = Norths[Sample];
                     f32 E = Easts[Sample];
 
-                    // NOTE(nc): a record from before the first position
-                    //         : is at the origin
                     if (N == 0.0f && E == 0.0f)
                         continue;
 
                     f64 X = MidX + ((f64) E - State->CentreEast) * PXPerMetre;
                     f64 Y = MidY - ((f64) N - State->CentreNorth) * PXPerMetre;
+                    u64 TimeUSecs = (Data->FlagsCount || SegmentModes)
+                        ? FLVTimeAt(&Time, Sample)
+                        : 0;
+
+                    for (
+                        ;
+                        SegmentModes &&
+                        ModeIndex + 1 < ModeTableCount &&
+                        ModeTable[ModeIndex + 1].TimeUSecs <= TimeUSecs;
+                        ++ModeIndex
+                    );
 
                     if (Data->FlagsCount) {
-                        u64 TimeUSecs = FLVTimeAt(&Time, Sample);
-
                         for (
                             u32 FlagIndex = 0;
                             FlagIndex < Data->FlagsCount;
@@ -4564,6 +4433,12 @@ FLAPMap(FLAPMapParams* Params, r2f32 Rect)
                             if (SegmentFlags)
                                 SegmentFlags[SegmentsCount] = Mask;
 
+                            if (SegmentModes) {
+                                SegmentModes[SegmentsCount] = (u8) (
+                                    ModeTable[ModeIndex].Mode % FLAP_GRAPH_MODE_COLOURS
+                                );
+                            }
+
                             FLAPMapSegment* Segment = &Segments[SegmentsCount++];
 
                             Segment->From = Vec((f32) FromX, (f32) FromY);
@@ -4598,6 +4473,15 @@ FLAPMap(FLAPMapParams* Params, r2f32 Rect)
                 );
                 MemCpy(Data->SegmentFlags, SegmentFlags, SegmentsCount);
             }
+
+            if (SegmentModes) {
+                Data->SegmentModes = ArenaPushArray(
+                    BuildMemPool,
+                    u8,
+                    SegmentsCount
+                );
+                MemCpy(Data->SegmentModes, SegmentModes, SegmentsCount);
+            }
         }
 
         ReleaseScratch(Scratch);
@@ -4607,8 +4491,11 @@ FLAPMap(FLAPMapParams* Params, r2f32 Rect)
     Data->LabelColour = UIColourFromName("text"_s8);
     Data->PlateColour = UIColourFromName("background"_s8);
     Data->PlateColour.W = 0.75f;
+    Data->CursorColour = UIColourFromName("selection"_s8);
     Data->LineWidth = Params->LineWidth;
     Data->WaypointRadius = 3.0f * Params->LineWidth;
+    Data->Width = Width;
+    Data->Height = Height;
 
     UITag("weak"_s8) {
         Data->MissionColour = UIColourFromName("text"_s8);
@@ -4620,8 +4507,6 @@ FLAPMap(FLAPMapParams* Params, r2f32 Rect)
         Rng(0.0f, 0.0f, (f32) Width, (f32) Height)
     );
 
-    // NOTE(nc): with the tiles off, no tile is asked for, so none is
-    //         : fetched, loaded or drawn
     if (HasTiles) {
         IsReady &= FLAPMapTiles(
             Params,
@@ -4630,9 +4515,6 @@ FLAPMap(FLAPMapParams* Params, r2f32 Rect)
         );
     }
 
-    // NOTE(nc): the mission is black over the imagery. with no imagery
-    //         : it is on the background of the theme, and it keeps the
-    //         : colour of the weak text.
     if (Data->ImagesCount)
         Data->MissionColour = Vec(0.0f, 0.0f, 0.0f, 1.0f);
 
@@ -4652,14 +4534,272 @@ FLAPMap(FLAPMapParams* Params, r2f32 Rect)
     );
 
     UIBoxEquipCustomDraw(Box, FLAPMapDraw, Data);
+    Params->Data = Data;
 
     UISignal Sig = UISignalFromBox(Box);
 
     if (UI_PRESSED(Sig))
         AppCmd(APP_COMMAND_KIND_FOCUS_PANEL);
 
-    // NOTE(nc): a zoom has the steps of the zoom of the graph, and the
-    //         : place that is under the mouse stays under it
+    b32 IsHovering = (UI_HOVERING(Sig) && State->IsFitted);
+    f32 const* Norths = (f32 const*) North.Data;
+    f32 const* Easts = (f32 const*) East.Data;
+    u64 Count = HasTrack
+        ? MIN(Time.Count, MIN(North.Count, East.Count))
+        : 0;
+    f64 PXPerMetre = 1.0 / State->MetresPerPX;
+    u64 RingSample = U64_MAX;
+
+    if (IsHovering) {
+        v2f32 Mouse = UIMouse();
+        f64 MouseX = (f64) (Mouse.X - Box->Rect.X0);
+        f64 MouseY = (f64) (Mouse.Y - Box->Rect.Y0);
+        f64 MouseNorth = State->CentreNorth - (
+            MouseY - 0.5 * (f64) Height
+        ) * State->MetresPerPX;
+        f64 MouseEast = State->CentreEast + (
+            MouseX - 0.5 * (f64) Width
+        ) * State->MetresPerPX;
+        u64 InfosCount = 0;
+        FLIFileInfo* Infos = FLITableFromName(
+            FLI,
+            FileInfo,
+            FILE_INFO,
+            &InfosCount
+        );
+
+        Data->HasCursor = TRUE;
+        Data->Cursor = Vec((f32) MouseX, (f32) MouseY);
+
+        if (
+            InfosCount &&
+            Infos[InfosCount - 1].OriginKind != FLI_ORIGIN_KIND_NULL
+        ) {
+            FLIFileInfo* Info = &Infos[InfosCount - 1];
+            f64 NorthPerDegree = (
+                RADFromDEG(1.0) * FLAP_MAP_EARTH_RADIUS_METRES
+            );
+            f64 EastPerDegree = NorthPerDegree * CosF64(
+                RADFromDEG(Info->OriginLat)
+            );
+
+            Data->CursorNorth = ArenaPushStrFmt(
+                BuildMemPool,
+                "%.7f",
+                Info->OriginLat + MouseNorth / NorthPerDegree
+            );
+            Data->CursorEast = ArenaPushStrFmt(
+                BuildMemPool,
+                "%.7f",
+                Info->OriginLng + MouseEast / EastPerDegree
+            );
+        } else {
+            Data->CursorNorth = ArenaPushStrFmt(
+                BuildMemPool,
+                "N %.1f m",
+                MouseNorth
+            );
+            Data->CursorEast = ArenaPushStrFmt(
+                BuildMemPool,
+                "E %.1f m",
+                MouseEast
+            );
+        }
+
+        u64 Passes[FLAP_MAP_PASSES_MAX] = {};
+        f64 PassDistances[FLAP_MAP_PASSES_MAX] = {};
+        u32 PassesCount = 0;
+        u32 Best = 0;
+        f64 RadiusSq = (f64) Params->SnapRadius * (f64) Params->SnapRadius;
+
+        for (u64 Index = 0; Count && Index < Map->Count; ++Index) {
+            u64 Min = MAX(Map->Ranges[Index].Min, Params->TimeRangeUSecs.Min);
+            u64 Max = MIN(Map->Ranges[Index].Max, Params->TimeRangeUSecs.Max);
+            b32 IsInPass = FALSE;
+
+            if (Min > Max)
+                continue;
+
+            u64 SampleMax = MIN(FLVUpperBoundU64(&Time, Max), Count);
+
+            for (
+                u64 Sample = FLVLowerBoundU64(&Time, Min);
+                Sample < SampleMax;
+                ++Sample
+            ) {
+                f64 DeltaX = ((f64) Easts[Sample] - MouseEast) * PXPerMetre;
+                f64 DeltaY = ((f64) Norths[Sample] - MouseNorth) * PXPerMetre;
+                f64 DistanceSq = DeltaX * DeltaX + DeltaY * DeltaY;
+
+                if (
+                    DistanceSq > RadiusSq ||
+                    (Norths[Sample] == 0.0f && Easts[Sample] == 0.0f)
+                ) {
+                    IsInPass = FALSE;
+                    continue;
+                }
+
+                if (!IsInPass && PassesCount < FLAP_MAP_PASSES_MAX) {
+                    PassDistances[PassesCount] = DistanceSq;
+                    Passes[PassesCount++] = Sample;
+                    IsInPass = TRUE;
+                } else if (
+                    IsInPass &&
+                    DistanceSq < PassDistances[PassesCount - 1]
+                ) {
+                    PassDistances[PassesCount - 1] = DistanceSq;
+                    Passes[PassesCount - 1] = Sample;
+                }
+            }
+        }
+
+        for (u32 Pass = 1; Pass < PassesCount; ++Pass) {
+            if (PassDistances[Pass] < PassDistances[Best])
+                Best = Pass;
+        }
+
+        if (PassesCount) {
+            u64 HoverUSecs = FLVTimeAt(&Time, Passes[Best]);
+            u64 ModeIndex = 0;
+
+            RingSample = Passes[Best];
+
+            if (Params->Graph) {
+                Params->Graph->NextCursorTimeUSecs = HoverUSecs;
+                Params->Graph->HasNextCursor = TRUE;
+            }
+
+            for (u64 Index = 1; Index < ModeTableCount; ++Index) {
+                if (ModeTable[Index].TimeUSecs > HoverUSecs)
+                    break;
+
+                ModeIndex = Index;
+            }
+
+            UITooltip() {
+                UIPreferredWidth(UI_TEXT_DIM(10.0f, 1.0f)) {
+                    UILabel(
+                        "%S###hover_time",
+                        PRINT_STR(
+                            FLAPGraphStrFromTime(
+                                BuildMemPool,
+                                Params->Clock,
+                                HoverUSecs,
+                                3,
+                                TRUE
+                            )
+                        )
+                    );
+
+                    if (ModeIndex) {
+                        UITag("weak"_s8) {
+                            UILabel(
+                                "%S###hover_mode",
+                                PRINT_STR(
+                                    FLAPGraphModeName(
+                                        BuildMemPool,
+                                        ModeNames,
+                                        ModeNamesCount,
+                                        ModeTable[ModeIndex].Mode
+                                    )
+                                )
+                            );
+                        }
+                    }
+
+                    for (u32 Index = 0; Index < Data->FlagsCount; ++Index) {
+                        FLVRenderFlag const* Flag = Flags[Index];
+                        b32 IsFlagged = FALSE;
+
+                        for (
+                            u64 Range = 0;
+                            Range < Flag->Count && !IsFlagged;
+                            ++Range
+                        ) {
+                            IsFlagged = (
+                                Flag->Ranges[Range].Min <= HoverUSecs &&
+                                HoverUSecs < Flag->Ranges[Range].Max
+                            );
+                        }
+
+                        if (IsFlagged) {
+                            UITextColour(Data->Labels[Index].Colour) {
+                                UILabel(
+                                    "%S###hover_flag_%u",
+                                    PRINT_STR(Data->Labels[Index].String),
+                                    Index
+                                );
+                            }
+                        }
+                    }
+
+                    for (u32 Pass = 0; Pass < PassesCount; ++Pass) {
+                        if (Pass == Best)
+                            continue;
+
+                        UITag("weak"_s8) {
+                            UILabel(
+                                "also here at %S###hover_pass_%u",
+                                PRINT_STR(
+                                    FLAPGraphStrFromTime(
+                                        BuildMemPool,
+                                        Params->Clock,
+                                        FLVTimeAt(&Time, Passes[Pass]),
+                                        3,
+                                        FALSE
+                                    )
+                                ),
+                                Pass
+                            );
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    if (
+        !IsHovering &&
+        Count &&
+        Params->Graph &&
+        Params->Graph->HasCursor
+    ) {
+        u64 CursorUSecs = Params->Graph->CursorTimeUSecs;
+
+        for (u64 Index = 0; Index < Map->Count; ++Index) {
+            if (
+                Map->Ranges[Index].Min <= CursorUSecs &&
+                CursorUSecs <= Map->Ranges[Index].Max
+            ) {
+                RingSample = MIN(
+                    FLVLowerBoundU64(&Time, CursorUSecs),
+                    Count - 1
+                );
+                break;
+            }
+        }
+    }
+
+    if (
+        RingSample != U64_MAX &&
+        (Norths[RingSample] != 0.0f || Easts[RingSample] != 0.0f)
+    ) {
+        f64 X = 0.5 * (f64) Width + (
+            (f64) Easts[RingSample] - State->CentreEast
+        ) * PXPerMetre;
+        f64 Y = 0.5 * (f64) Height - (
+            (f64) Norths[RingSample] - State->CentreNorth
+        ) * PXPerMetre;
+
+        Data->Ring = Vec((f32) X, (f32) Y);
+        Data->HasRing = (
+            X >= 0.0 &&
+            X < (f64) Width &&
+            Y >= 0.0 &&
+            Y < (f64) Height
+        );
+    }
+
     if (Sig.Scroll.Y && State->IsFitted) {
         f64 Scale = CLAMP(
             FLAP_MAP_METRES_PER_PX_MIN,
@@ -4676,8 +4816,6 @@ FLAPMap(FLAPMapParams* Params, r2f32 Rect)
         AppRequestFrame();
     }
 
-    // NOTE(nc): a right click is the settings of the view, as it is on
-    //         : the graph
     if (UI_RIGHT_CLICKED(Sig)) {
         AppCmd(
             APP_COMMAND_KIND_PUSH_QUERY,
@@ -4698,8 +4836,6 @@ FLAPMap(FLAPMapParams* Params, r2f32 Rect)
         );
     }
 
-    // NOTE(nc): a double click fits the camera again. the second press
-    //         : would start a pan from the old camera, so it is killed.
     if (UI_DOUBLE_CLICKED(Sig)) {
         State->IsFitted = FALSE;
         UIKillAction();

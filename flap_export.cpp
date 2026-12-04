@@ -39,9 +39,6 @@ FLAPExportFlush(FLAPExportWriter* Writer)
     }
 }
 
-// NOTE(nc): the file is made with another name. a file that is not
-//         : opened has a writer that has failed, so the writes to it
-//         : do nothing and FLAPExportClose is FALSE.
 INTERNAL FLAPExportWriter
 FLAPExportOpen(Arena* MemPool, Str8 FilePath, u8* Chunk)
 {
@@ -61,8 +58,6 @@ FLAPExportOpen(Arena* MemPool, Str8 FilePath, u8* Chunk)
     return Result;
 }
 
-// NOTE(nc): the file is moved to its name when it is whole, so a file
-//         : that is not whole is never at its name.
 INTERNAL b32
 FLAPExportClose(FLAPExportWriter* Writer, b32 IsOk)
 {
@@ -85,8 +80,6 @@ INTERNAL void
 FLAPExportWrite(FLAPExportWriter* Writer, Str8 String)
 {
     if (String.Size >= Writer->Capacity) {
-        // NOTE(nc): a string that is as large as the chunk goes to the
-        //         : file as it is, with no copy.
         FLAPExportFlush(Writer);
 
         u64 Written = SystemWriteFile(
@@ -140,7 +133,6 @@ FLAPExportPutU64(u8* Ptr, u64 Value)
     return Ptr;
 }
 
-// NOTE(nc): the last Width digits of the value, with zeros in front
 INTERNAL u8*
 FLAPExportPutPadded(u8* Ptr, u64 Value, u32 Width)
 {
@@ -165,7 +157,6 @@ FLAPExportPutI64(u8* Ptr, i64 Value)
     return FLAPExportPutU64(Ptr, Magnitude);
 }
 
-// NOTE(nc): the time in seconds, with all six digits of the microseconds
 INTERNAL u8*
 FLAPExportPutTime(u8* Ptr, u64 TimeUSecs)
 {
@@ -176,8 +167,6 @@ FLAPExportPutTime(u8* Ptr, u64 TimeUSecs)
     return Ptr;
 }
 
-// NOTE(nc): a NaN, an infinity and a value that is too large for its
-//         : whole part fail the test, and nothing is written for them.
 INTERNAL u8*
 FLAPExportPutF64(u8* Ptr, f64 Value)
 {

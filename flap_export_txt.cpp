@@ -16,9 +16,6 @@ FLAPExportTXTPad(FLAPExportWriter* Writer, u64 Count)
     }
 }
 
-// NOTE(nc): one row. a number is at the right of its column and text is at
-//         : the left, as in the table on screen. the last column gets no
-//         : spaces after it.
 INTERNAL void
 FLAPExportTXTRow(
     FLAPExportWriter* Writer,
@@ -81,9 +78,6 @@ FLAP_EXPORT_FUNC_SIG(TXT)
 
         RowPosition = ArenaGetPosition(MemPool);
 
-        // NOTE(nc): the width of a column is not known before all of its
-        //         : cells are made, so the rows are made two times: one
-        //         : time for the widths, one time for the file.
         for (u64 Row = 0; Row < Table->RowCount; ++Row) {
             u64 TimeUSecs = 0;
 

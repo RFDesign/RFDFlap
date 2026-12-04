@@ -3,8 +3,6 @@
 #include "flap_export.h"
 #include "flap_widgets.h"
 
-// NOTE(nc): a field with a comma, a quote or a line break in it is put in
-//         : quotes, and each quote in it is written two times.
 INTERNAL void
 FLAPExportCSVField(FLAPExportWriter* Writer, Str8 Field)
 {
@@ -117,9 +115,6 @@ FLAP_EXPORT_FUNC_SIG(CSV)
             u64 TimeUSecs = 0;
 
             FLAPExportTableRow(MemPool, &Ctx, Row, Cells, &TimeUSecs);
-
-            // NOTE(nc): the time is the time in the flight, in seconds, as
-            //         : a number. the table shows it from its first row.
             FLAPExportCommit(
                 Writer,
                 FLAPExportPutTime(
@@ -131,9 +126,6 @@ FLAP_EXPORT_FUNC_SIG(CSV)
             for (u32 Index = 0; Index < Table->ColumnCount; ++Index) {
                 Str8 Cell = Cells[Index + 1];
 
-                // NOTE(nc): the table shows "-" where there is no value.
-                //         : in a number column a "-" alone is never a
-                //         : value, so the field is left empty.
                 if (
                     Cell.Size == 1 &&
                     Cell.Str[0] == '-' &&

@@ -19,8 +19,6 @@ FLAPExportPNGRealloc(void* Ptr, u64 OldSize, u64 NewSize)
     return Result;
 }
 
-// NOTE(nc): stb calls this one time, with the whole file. the bytes are in
-//         : the arena and free does nothing, so the blob is not a copy.
 INTERNAL void
 FLAPExportPNGWrite(void* Context, void* Data, int Size)
 {

@@ -64,9 +64,6 @@ FLAPFlightCheckStore(ConfigNode* File, b32 IsChecked)
     );
 }
 
-// NOTE(nc): a flight that is not checked is never the active flight,
-//         : so making a flight the active flight also checks it. the
-//         : flight register has the new flight in the next frame.
 INTERNAL void
 FLAPFlightActivate(ConfigNode* File)
 {
@@ -90,7 +87,6 @@ FLAPFlightActivate(ConfigNode* File)
     AppRequestFrame();
 }
 
-// NOTE(nc): the flight that an evaluation is in is made the active one
 void
 AppFlightActivate(EvalEval Eval)
 {
@@ -107,7 +103,6 @@ AppFlightActivate(EvalEval Eval)
         FLAPFlightActivate(File);
 }
 
-// NOTE(nc): the range with the same span, and the time in its middle
 INTERNAL r1u64
 FLAPTimeRangeCentre(r1u64 Range, u64 TimeUSecs)
 {
@@ -121,9 +116,6 @@ FLAPTimeRangeCentre(r1u64 Range, u64 TimeUSecs)
     return Result;
 }
 
-// NOTE(nc): the flights of the session: the config of each one, and its
-//         : key, in the order of the list. which one a tab shows is not
-//         : here: it is the flight register.
 internal FLAPFlightSet
 FLAPFlightSetFromConfig(Arena* MemPool)
 {
@@ -150,10 +142,6 @@ FLAPFlightSetFromConfig(Arena* MemPool)
     return Result;
 }
 
-// NOTE(nc): the active flight, as its place in the list of the flights:
-//         : the transient flight if it is checked, or else the first
-//         : checked flight. it is the default of the flight register,
-//         : and this is the only place that has the rule.
 u32
 AppActiveFlightIndex(void)
 {
@@ -190,10 +178,6 @@ AppActiveFlightIndex(void)
     return Result;
 }
 
-// NOTE(nc): the widths of the columns of a table are in its config, one
-//         : child for each column, in the order of the columns. a table
-//         : with another count of columns than its config has equal
-//         : widths.
 INTERNAL f32*
 FLAPTablePercentsFromConfig(ConfigNode* Columns, u32 Count)
 {
@@ -219,8 +203,6 @@ FLAPTablePercentsFromConfig(ConfigNode* Columns, u32 Count)
     return Result;
 }
 
-// NOTE(nc): the widths are stored only when the build of the table moved
-//         : one of them
 INTERNAL void
 FLAPTablePercentsStore(
     ConfigNode* Columns,
@@ -241,8 +223,6 @@ FLAPTablePercentsStore(
     }
 }
 
-// NOTE(nc): <folder of the FLV>/<name of the FLV>_<name of the analysis>_
-//         : <timestamp>.<extension of the kind>
 INTERNAL Str8
 FLAPExportPath(
     Arena* MemPool,
@@ -254,7 +234,6 @@ FLAPExportPath(
     Str8 Name = StrSkipLastSlash(Ctx->Path);
     Str8 Title = Ctx->Unit->LayoutNames[NodeIndex];
 
-    // NOTE(nc): the name of the FLV file with no extension
     for (u64 Index = Name.Size; Index--; ) {
         if (Name.Str[Index] == '.') {
             Name.Size = Index;
@@ -283,7 +262,6 @@ FLAPExportPath(
     return Result;
 }
 
-// NOTE(nc): <folder of the FLV>/<name of the FLV>_<timestamp>.png
 INTERNAL Str8
 FLAPTabExportPath(Arena* MemPool, Str8 Path)
 {
@@ -299,8 +277,6 @@ FLAPTabExportPath(Arena* MemPool, Str8 Path)
     return Result;
 }
 
-// NOTE(nc): the glyphs of the text of an image, made one time, from the
-//         : main font of the app. with no font an image has no text.
 INTERNAL FLAPRasterOptions
 FLAPRasterOptionsFromCtx(FLAPViewTabCtx* Ctx)
 {
@@ -325,9 +301,7 @@ FLAPRasterOptionsFromCtx(FLAPViewTabCtx* Ctx)
         Ctx->GraphSettings & (1 << FLAP_GRAPH_SETTING_KIND_SHOW_FLAGS)
     );
     Result.HasModes = !!(
-        Ctx->GraphSettings & (
-            1 << FLAP_GRAPH_SETTING_KIND_SHOW_MODES_ON_GRAPH
-        )
+        Ctx->GraphSettings & (1 << FLAP_GRAPH_SETTING_KIND_SHOW_MODES)
     );
 
     return Result;
@@ -352,8 +326,6 @@ FLAPImageExport(
     }
 }
 
-// NOTE(nc): the picture of the scope that the tab shows, as the CLI makes
-//         : it. an analysis whose result is not made yet is empty.
 INTERNAL void
 FLAPTabImageExport(FLAPViewTabCtx* Ctx, FLAPGraphCaptureKind Kind)
 {
@@ -468,9 +440,6 @@ FLAPConfigValueStore(ConfigNode* Config, Str8 Name, f64 Value)
     ConfigNodeNewReplace(APP_STATE->Config, Node, "%.9f", Value);
 }
 
-// NOTE(nc): what a graph and a map are fitted to is in their configs.
-//         : the configs with this name under a scope are made empty, so
-//         : each is fitted again the next time that it is built.
 INTERNAL void
 FLAPScopeConfigsRelease(ConfigNode* Root, Str8 Name)
 {
@@ -511,7 +480,6 @@ FLAPGraphHoldFromConfig(ConfigNode* Config)
     return Result;
 }
 
-// NOTE(nc): only an axis that the build of the graph moved is stored
 INTERNAL void
 FLAPGraphHoldStore(
     ConfigNode* Config,
@@ -544,9 +512,6 @@ FLAPGraphHoldStore(
     }
 }
 
-// NOTE(nc): what a scope is found by: its name, or for a scope with no
-//         : name, its place in its parent. a name stays when a scope is
-//         : added next to it, and a place does not.
 INTERNAL Str8
 FLAPScopeKey(Arena* MemPool, FLVUnit const* Unit, u32 NodeIndex)
 {
@@ -563,8 +528,6 @@ FLAPScopeKey(Arena* MemPool, FLVUnit const* Unit, u32 NodeIndex)
     return Result;
 }
 
-// NOTE(nc): the config of a child scope, by its key. it is made when
-//         : there is none.
 INTERNAL ConfigNode*
 FLAPScopeChildConfig(ConfigNode* Parent, Str8 Key)
 {
@@ -600,11 +563,6 @@ FLAPScopeChildConfig(ConfigNode* Parent, Str8 Key)
     return Result;
 }
 
-// NOTE(nc): a new tab, next to the view, that shows one scope of the
-//         : layout. it is a copy of the view, so it has its settings, its
-//         : ranges and its cameras. its scope is the path to the scope:
-//         : the key of each scope from the top of the layout, with a
-//         : slash between two of them.
 INTERNAL void
 FLAPScopeOpenTab(FLAPViewTabCtx* Ctx, u32 NodeIndex)
 {
@@ -705,9 +663,6 @@ FLAP_CHILD_FUNC_SIG(Graph)
     FLAPGraph(&Params, Rect);
     FLAPGraphHoldStore(Config, &Stored, &Hold);
 
-
-    // NOTE(nc): the image is all the curves of the analysis, at the time
-    //         : and the values that the graph has after this frame.
     if (Export) {
         TempArena Scratch = GetScratch(NULL, 0);
         FLAPRasterOptions Options = FLAPRasterOptionsFromCtx(Ctx);
@@ -764,10 +719,24 @@ FLAP_CHILD_FUNC_SIG(Map)
     )->Head->String;
     FLAPMapState Map = {};
     FLAPMapParams Params = {};
+    FLAPGraphCaptureKind Export = FLAP_GRAPH_CAPTURE_KIND_NULL;
 
-    // NOTE(nc): the camera is in the config of the map. it is read here
-    //         : and stored after the map is built. a map with no camera
-    //         : there is fitted.
+    for (AppCommand* Cmd = NULL; AppNextViewCommand(&Cmd); ) {
+        AppCommandKind Kind = AppCommandKindFromStr(Cmd->Name);
+
+        switch (Kind) {
+            default: {} break;
+
+            case APP_COMMAND_KIND_EXPORT_GRAPH_PNG: {
+                Export = FLAP_GRAPH_CAPTURE_KIND_FILE;
+            } break;
+
+            case APP_COMMAND_KIND_COPY_GRAPH_IMAGE: {
+                Export = FLAP_GRAPH_CAPTURE_KIND_CLIPBOARD;
+            } break;
+        }
+    }
+
     if (North.Size && East.Size && Scale.Size) {
         Map.CentreNorth = F64FromStr(North);
         Map.CentreEast = F64FromStr(East);
@@ -784,13 +753,14 @@ FLAP_CHILD_FUNC_SIG(Map)
     Params.Program = &Ctx->Unit->Lowered.Program[Node->AnalysisIndex];
     Params.Items = Ctx->Items;
     Params.Map = &Ctx->Items[Ctx->Emit].Map;
-
-    // NOTE(nc): a tab with no graph has no fit, and its map has all the
-    //         : time of its ranges
     Params.TimeRangeUSecs = Ctx->State->Graph.IsFitted
         ? Ctx->State->Graph.TimeRangeUSecs
         : Rng((u64) 0, U64_MAX);
     Params.State = &Map;
+    Params.Graph = &Ctx->State->Graph;
+    Params.Clock = (Ctx->GraphTimeKind == FLAP_GRAPH_TIME_KIND_LOCAL)
+        ? &Ctx->State->GraphClock
+        : NULL;
     Params.UnitHash = Ctx->Unit->Hash;
     Params.Flight = Ctx->Keys[Ctx->Flight];
     Params.SettingsView = Ctx->View->ID;
@@ -799,11 +769,33 @@ FLAP_CHILD_FUNC_SIG(Map)
     Params.LineWidth = FLAPGraphMetricsFromFontSize(
         UIHeadFontSize()
     ).LineWidth;
+    Params.SnapRadius = FLAPGraphMetricsFromFontSize(
+        UIHeadFontSize()
+    ).SnapRadius;
     FLAPMap(&Params, Rect);
     State->SettleEndUSecs = Map.SettleEndUSecs;
 
-    // NOTE(nc): a double click takes the camera away, so the next build
-    //         : fits it
+    if (Export && Params.Data && Params.Data->Width && Params.Data->Height) {
+        TempArena Scratch = GetScratch(NULL, 0);
+        FLAPRasterImage Image = FLAPRasterMapImage(
+            Scratch.MemPool,
+            FLAPRasterOptionsFromCtx(Ctx).Font,
+            Params.Data
+        );
+
+        FLAPImageExport(
+            Export,
+            &Image,
+            FLAPExportPath(
+                Scratch.MemPool,
+                Ctx,
+                Ctx->Node,
+                FLAP_EXPORT_KIND_PNG
+            )
+        );
+        ReleaseScratch(Scratch);
+    }
+
     if (!Map.IsFitted) {
         if (Stored.IsFitted)
             ConfigNodeReleaseAllChildren(APP_STATE->Config, Config);
@@ -873,9 +865,6 @@ FLAP_CHILD_FUNC_SIG(Table)
     Params.HeadEmit = Ctx->Emit;
     Params.Key = Ctx->Node;
 
-    // NOTE(nc): the export reads all the rows, so all the columns must
-    //         : be loaded. if one is not, the export waits for the next
-    //         : frame.
     if (State->ExportKind) {
         TempArena Scratch = GetScratch(NULL, 0);
         FLAPTableCtx TableCtx = {};
@@ -923,13 +912,6 @@ FLAP_CHILD_FUNC_SIG(Flags)
     AppStoreViewScrollPosition(ScrollPosition);
 }
 
-// NOTE(nc): a child of a scope: a graph, a map, a table or a list of
-//         : flags. it is a function of the tab and not a view of its
-//         : own, since all that it shows comes from the tab. it has a
-//         : config under the config of its scope, and it is built with
-//         : that config as the view, so its state, its memory, its
-//         : scroll and its commands are its own. the child that the
-//         : mouse is over is the focus child of the tab.
 INTERNAL void
 FLAPChildView(
     FLAPViewTabCtx* Ctx,
@@ -955,7 +937,6 @@ FLAPChildView(
     }
 }
 
-// NOTE(nc): the focus child of the tab, if it has this name
 INTERNAL ConfigID
 FLAPFocusChildFromName(FLAPViewTabState* State, Str8 Name)
 {
@@ -990,8 +971,6 @@ FLAPAnalysisUI(
     if (!Title.Size)
         Title = ArenaPushStrFmt(UIBuildMemPool(), "%u", Node->Ordinal);
 
-    // NOTE(nc): what the analysis shows is known before the title row, so
-    //         : that the row has the buttons for it.
     if (Items) {
         for (u32 Index = 0; Index < Program->EmitCount; ++Index) {
             u8 Kind = Program->Emits[Index].DisplayKind;
@@ -1027,9 +1006,6 @@ FLAPAnalysisUI(
         }
     }
 
-    // NOTE(nc): the child views of the analysis. a graph and a map can
-    //         : be together. a table is alone, and the flags are a list
-    //         : only when there is nothing else.
     b32 IsGraph = (CurveCount != 0);
     b32 IsMap = (MapEmit != U32_MAX);
     b32 IsTable = (!IsGraph && !IsMap && TableEmit != U32_MAX);
@@ -1086,16 +1062,11 @@ FLAPAnalysisUI(
                         if (!Ctx->FirstGraph)
                             Ctx->FirstGraph = GraphView->ID;
 
-                        // NOTE(nc): the fit is for all the graphs of the
-                        //         : tab, so the view starts it at the top
-                        //         : of the next frame.
                         if (FitClicked) {
                             State->IsFitRequested = TRUE;
                             AppRequestFrame();
                         }
 
-                        // NOTE(nc): the image is a command for the view
-                        //         : of the graph of this row
                         if (CopyClicked) {
                             AppCmd(
                                 APP_COMMAND_KIND_COPY_GRAPH_IMAGE,
@@ -1133,8 +1104,6 @@ FLAPAnalysisUI(
                         if (!Ctx->FirstTable)
                             Ctx->FirstTable = TableView->ID;
 
-                        // NOTE(nc): the export is a command for the view
-                        //         : of the table of this row
                         if (CSVClicked) {
                             AppCmd(
                                 APP_COMMAND_KIND_EXPORT_TABLE_CSV,
@@ -1148,8 +1117,49 @@ FLAPAnalysisUI(
                         }
                     }
 
-                    // NOTE(nc): a view that shows only this analysis has
-                    //         : no button to pull it out
+                    if (IsMap) {
+                        ConfigNode* MapView = ConfigNodeChildFromStrOrAlloc(
+                            APP_STATE->Config,
+                            Scope,
+                            "flv_map"_s8
+                        );
+
+                        if (IsGraph)
+                            UISpacer(UI_EM(1.0f, 1.0f));
+
+                        b32 CopyClicked = FLAPToolButton(
+                            APP_ICON_KIND_CLIPBOARD,
+                            "###copy_map_image"_s8,
+                            "Copy map as image"_s8,
+                            APP_COMMAND_KIND_INFO_TABLE[
+                                APP_COMMAND_KIND_COPY_GRAPH_IMAGE
+                            ].String
+                        );
+                        b32 PNGClicked = FLAPToolButton(
+                            APP_ICON_KIND_BITMAP,
+                            "###export_map_png"_s8,
+                            "Export map as PNG"_s8,
+                            APP_COMMAND_KIND_INFO_TABLE[
+                                APP_COMMAND_KIND_EXPORT_GRAPH_PNG
+                            ].String
+                        );
+
+                        if (!Ctx->FirstMap)
+                            Ctx->FirstMap = MapView->ID;
+
+                        if (CopyClicked) {
+                            AppCmd(
+                                APP_COMMAND_KIND_COPY_GRAPH_IMAGE,
+                                __Registers.View = MapView->ID
+                            );
+                        } else if (PNGClicked) {
+                            AppCmd(
+                                APP_COMMAND_KIND_EXPORT_GRAPH_PNG,
+                                __Registers.View = MapView->ID
+                            );
+                        }
+                    }
+
                     if (NodeIndex != Ctx->Root) {
                         b32 PullOutClicked = FLAPToolButton(
                             APP_ICON_KIND_WINDOW,
@@ -1169,11 +1179,6 @@ FLAPAnalysisUI(
 
         Rect.Y0 += RowHeight;
 
-        // NOTE(nc): the lines of the write directives, above what the
-        //         : analysis shows. a write that did not run has no line.
-        //         : a write with ranges has a line for each range, with a
-        //         : line break between two of them. a label draws one
-        //         : line, so each line is a label of its own.
         for (
             u32 Index = 0;
             Items && Index < Program->EmitCount;
@@ -1194,7 +1199,6 @@ FLAPAnalysisUI(
 
                 for ( ; End < Text.Size && Text.Str[End] != '\n'; ++End);
 
-                // NOTE(nc): no room for more lines
                 if (Length(Rect).Y < 2.0f * RowHeight)
                     break;
 
@@ -1212,8 +1216,6 @@ FLAPAnalysisUI(
             }
         }
 
-        // NOTE(nc): a map has the lower half of an analysis that has a
-        //         : graph, and all of one that has none
         r2f32 MapRect = Rect;
 
         if (IsMap && IsGraph) {
@@ -1441,11 +1443,6 @@ FLAPLayoutUI(FLAPViewTabCtx* Ctx, r2f32 Rect) {
             if (Count)
                 Task->ChildrenSize -= (f32) (Count - 1) * Boundary;
 
-            // NOTE(nc): a scope with no size takes an equal share, and
-            //         : then all the sizes are scaled so that they fill
-            //         : the parent. so a scope that is added gets room
-            //         : from the others, and a scope that is taken away
-            //         : gives its room to them.
             for (u32 Child = 0; Child < Count; ++Child) {
                 u32 ChildIndex = Node->HeadChild + Child;
                 FLAPLayoutTask* ChildTask = &Tasks[ChildIndex];
@@ -1471,9 +1468,6 @@ FLAPLayoutUI(FLAPViewTabCtx* Ctx, r2f32 Rect) {
                 Sum += ChildTask->PercentOfParent;
             }
 
-            // NOTE(nc): the scaled sizes are stored, so that a drag of a
-            //         : boundary moves only its two scopes. a parent with
-            //         : no size in it stores none.
             b32 IsStored = (
                 FreeCount != Count &&
                 (FreeCount || AbsF32(Sum - 1.0f) > 0.001f)
@@ -1531,9 +1525,6 @@ FLAPRawU64At(FLVColumn const* Column, u64 Index)
     return Result;
 }
 
-// NOTE(nc): the wall clock of the flight is in the file info of its FLI.
-//         : the offset of the local time is asked for one time for each
-//         : flight, so a graph only adds a number to a time.
 INTERNAL void
 FLAPGraphClockResolve(FLAPViewTabCtx* Ctx)
 {
@@ -1566,8 +1557,6 @@ FLAPGraphClockResolve(FLAPViewTabCtx* Ctx)
     }
 }
 
-// NOTE(nc): one bit for each setting of the table. the view reads it one
-//         : time in a frame, for all its graphs.
 INTERNAL u32
 FLAPGraphSettingsFromView(void)
 {
@@ -1586,10 +1575,6 @@ FLAPGraphSettingsFromView(void)
     return Result;
 }
 
-// NOTE(nc): the time range that the linked tabs of an FLV file share. it
-//         : is one config of the session, found by the file, so a tab
-//         : in any window reads and writes the same range. it is made
-//         : when there is none.
 INTERNAL ConfigNode*
 FLAPTimeConfigFromPath(Str8 Path)
 {
@@ -1628,9 +1613,6 @@ FLAPTimeConfigFromPath(Str8 Path)
     return Result;
 }
 
-// NOTE(nc): a time range has the same two children in the config of a
-//         : link and in the config of a tab, so it is read and stored
-//         : here only. a config with no range gives an empty one.
 INTERNAL r1u64
 FLAPTimeRangeFromConfig(ConfigNode* Config)
 {
@@ -1669,12 +1651,6 @@ FLAPTimeRangeStore(ConfigNode* Config, r1u64 Range)
     );
 }
 
-// NOTE(nc): one column of a flight as a graph, with no script: the lens
-//         : of the plot of a field. the eval is at the column, in the
-//         : table of the columns of its flight. the curve is all the
-//         : samples of the column over the time of its message type,
-//         : made here as an item of a result is, so the graph is the
-//         : graph of an analysis.
 APP_VIEW_UI_FUNC_DEF(FlightColumn)
 {
     FLAPColumnViewState* State = GetAppViewState(FLAPColumnViewState);
@@ -1758,8 +1734,6 @@ APP_VIEW_UI_FUNC_DEF(FlightColumn)
         if (!State->ColumnsMemPool)
             State->ColumnsMemPool = AppPushViewMemPool();
 
-        // NOTE(nc): the view shows another column, so nothing that it
-        //         : has is for it
         if (State->Flight != Flight || State->Column != ColumnIndex) {
             ArenaClear(State->ColumnsMemPool);
             MemZero(&State->Columns, sizeof(State->Columns));
@@ -1769,8 +1743,6 @@ APP_VIEW_UI_FUNC_DEF(FlightColumn)
             State->Column = ColumnIndex;
         }
 
-        // NOTE(nc): the column is not waited for. the graph is empty
-        //         : until its time is loaded, and then it is fitted.
         b32 IsReady = (
             Type->TimeColumn &&
             FLVColumnInit(Acc, Flight, FLI, Type->TimeColumn, 0, &Time)
@@ -1826,9 +1798,6 @@ APP_VIEW_UI_FUNC_DEF(FlightColumn)
         Params.Metrics = FLAPGraphMetricsFromFontSize(UIHeadFontSize());
         FLAPGraph(&Params, Rect);
         FLAPGraphHoldStore(Config, &Stored, &Hold);
-
-        // NOTE(nc): the cursor is its own, as it is in a tab whose time
-        //         : is not linked
         State->Graph.HasCursor = State->Graph.HasNextCursor;
         State->Graph.CursorTimeUSecs = State->Graph.NextCursorTimeUSecs;
         State->Graph.HasNextCursor = FALSE;
@@ -1877,10 +1846,6 @@ APP_VIEW_UI_FUNC_DEF(FLVView)
         0
     );
     Str8 Message = ""_s8;
-
-    // NOTE(nc): the flight of the tab is the flight register, whose
-    //         : default is the active flight. a tab with a flight
-    //         : setting is pinned to that flight, checked or not.
     Str8 PinnedPath = ConfigNodeChildFromStr(
         ConfigNodeFromID(Registers()->View),
         "flight"_s8
@@ -1940,12 +1905,6 @@ APP_VIEW_UI_FUNC_DEF(FLVView)
         } else {
             FLAPViewTabCtx Ctx = {};
             ConfigNode* View = ConfigNodeFromID(Registers()->View);
-
-            // NOTE(nc): what a graph and a map are fitted to is the data
-            //         : of one unit and one flight. with another unit or
-            //         : another flight they are fitted again. a view that
-            //         : is loaded has no unit and no flight before it, so
-            //         : it keeps what its config has.
             FLIKey Flight = Flights.Keys.V[FlightIndex];
 
             if (
@@ -1973,15 +1932,6 @@ APP_VIEW_UI_FUNC_DEF(FLVView)
             Ctx.State = State;
             Ctx.View = View;
             Ctx.Path = Path;
-            // Ctx.Eval = Eval;
-
-            // NOTE(nc): the scope that the view shows. it is all the
-            //         : layout, or the scope at the end of the path in
-            //         : the scope setting of the view. each scope has a
-            //         : config under the config of its parent scope,
-            //         : found by its key, and the first scope is under
-            //         : the view. a step that the layout does not have
-            //         : ends the path.
             Ctx.RootConfig = ConfigNodeChildFromStrOrAlloc(
                 APP_STATE->Config,
                 View,
@@ -2031,12 +1981,6 @@ APP_VIEW_UI_FUNC_DEF(FLVView)
                 Start = End + 1;
             }
 
-            // NOTE(nc): the results of the analyses that the view shows,
-            //         : asked for one time in a frame, and the fit of
-            //         : the tab: the time that their curves have samples
-            //         : in. a curve has its time in its result, so the
-            //         : fit reads no column. there is a fit when all the
-            //         : results are made and one of them has a curve.
             r1u64 Fit = {};
             b32 IsFitWhole = TRUE;
 
@@ -2098,11 +2042,6 @@ APP_VIEW_UI_FUNC_DEF(FLVView)
             if (State->Graph.IsFitted)
                 State->Graph.FitRangeUSecs = Fit;
 
-            // NOTE(nc): the time range is in the config of the link of
-            //         : the file, or for a tab whose time is unlinked,
-            //         : in the config of the tab. a tab whose own config
-            //         : has no range starts from the other one, so the
-            //         : time stays when the link is turned on or off.
             b32 IsLinked = !AppViewSettingFromNameb32("unlink_time"_s8);
             ConfigNode* LinkConfig = FLAPTimeConfigFromPath(Path);
             ConfigNode* TimeConfig = IsLinked ? LinkConfig : View;
@@ -2122,10 +2061,6 @@ APP_VIEW_UI_FUNC_DEF(FLVView)
 
             State->Graph.TimeRangeUSecs = TimeRange;
 
-            // NOTE(nc): the cursor of the linked tabs of a file is the
-            //         : hover register that the graph under the mouse
-            //         : set in the frame before. a tab whose time is
-            //         : unlinked has its own cursor.
             if (IsLinked) {
                 AppRegisters* Hover = AppGetHoverRegisters();
 
@@ -2140,10 +2075,6 @@ APP_VIEW_UI_FUNC_DEF(FLVView)
 
             Ctx.GraphSettings = FLAPGraphSettingsFromView();
 
-            // NOTE(nc): when the time from the cursor is turned on, the
-            //         : time is set to the local time. the first frame of
-            //         : a view has no settings before it, so a view that
-            //         : is loaded with it on keeps its time.
             u32 CursorBit = (1 << FLAP_GRAPH_SETTING_KIND_TIME_FROM_CURSOR);
 
             if (
@@ -2171,8 +2102,6 @@ APP_VIEW_UI_FUNC_DEF(FLVView)
                 "time_mode"_s8
             );
 
-            // NOTE(nc): the wall clock of the flight is looked up only
-            //         : when the time is the local time.
             if (Ctx.GraphTimeKind == FLAP_GRAPH_TIME_KIND_LOCAL)
                 FLAPGraphClockResolve(&Ctx);
 
@@ -2184,9 +2113,6 @@ APP_VIEW_UI_FUNC_DEF(FLVView)
                 switch (Kind) {
                     default: {} break;
 
-                    // NOTE(nc): the time is in seconds, as the time axis
-                    //         : of the graphs shows it. the view keeps its
-                    //         : span and the time goes to its middle.
                     case APP_COMMAND_KIND_GOTO_TIME: {
                         Str8 Input = Cmd->Regs->String;
                         f64 Seconds = F64FromStr(Input);
@@ -2204,8 +2130,6 @@ APP_VIEW_UI_FUNC_DEF(FLVView)
                         }
                     } break;
 
-                    // NOTE(nc): the message that the lister found: its
-                    //         : time goes to the middle of the view.
                     case APP_COMMAND_KIND_FIND_MESSAGE: {
                         EvalEval Found = EvalEvalFromStr(Cmd->Regs->Expression);
                         FLIKey Key = {};
@@ -2255,10 +2179,6 @@ APP_VIEW_UI_FUNC_DEF(FLVView)
                     State->IsFitRequested = TRUE;
             }
 
-            // NOTE(nc): a fit that the user asks for gives the time
-            //         : range the fit, and takes the value ranges away
-            //         : so that each graph fits them again. with no fit
-            //         : yet, it waits for one.
             if (State->IsFitRequested && State->Graph.IsFitted) {
                 State->Graph.TimeRangeUSecs = State->Graph.FitRangeUSecs;
                 State->IsFitRequested = FALSE;
@@ -2275,12 +2195,6 @@ APP_VIEW_UI_FUNC_DEF(FLVView)
                 FLAPLayoutUI(&Ctx, Rect);
             }
 
-            // NOTE(nc): an export that came to the tab is for the child
-            //         : that the mouse was last over, or with none, for
-            //         : the first child of its kind. the children are
-            //         : known after the layout, so the command is passed
-            //         : on here. the image of the tab is made here too,
-            //         : with the time that the graphs have now.
             for (AppCommand* Cmd = NULL; AppNextViewCommand(&Cmd); ) {
                 AppCommandKind Kind = AppCommandKindFromStr(Cmd->Name);
                 ConfigID Target = 0;
@@ -2306,8 +2220,18 @@ APP_VIEW_UI_FUNC_DEF(FLVView)
                             "flv_graph"_s8
                         );
 
-                        if (!Target)
-                            Target = Ctx.FirstGraph;
+                        if (!Target) {
+                            Target = FLAPFocusChildFromName(
+                                State,
+                                "flv_map"_s8
+                            );
+                        }
+
+                        if (!Target) {
+                            Target = Ctx.FirstGraph
+                                ? Ctx.FirstGraph
+                                : Ctx.FirstMap;
+                        }
                     } break;
 
                     case APP_COMMAND_KIND_EXPORT_TAB_PNG: {
@@ -2329,12 +2253,6 @@ APP_VIEW_UI_FUNC_DEF(FLVView)
                     AppCmd(Kind, __Registers.View = Target);
             }
 
-            // NOTE(nc): a graph of this tab has the mouse. a linked tab
-            //         : gives the time to the hover register, for all
-            //         : the linked tabs in the next frame. only the tab
-            //         : with the mouse asks for that frame, and for one
-            //         : more when the mouse leaves, so a tab that only
-            //         : shows the cursor asks for none.
             b32 IsCursorMoved = State->Graph.HasNextCursor
                 ? (
                     !State->Graph.HasCursor ||
@@ -2363,9 +2281,6 @@ APP_VIEW_UI_FUNC_DEF(FLVView)
             State->IsCursorSource = State->Graph.HasNextCursor;
             State->Graph.HasNextCursor = FALSE;
 
-            // NOTE(nc): an empty range is one that waits for its fit, so
-            //         : it is not stored: the linked tabs keep theirs
-            //         : until the fit is done.
             r1u64 NewTimeRange = State->Graph.TimeRangeUSecs;
 
             if (
@@ -2519,8 +2434,6 @@ FLAPExplorerPushList(
     if (!Root->IsExpanded)
         return;
 
-    // NOTE(nc): a list whose files are all in one folder does not get a
-    //         : folder row. the files sit directly under the header.
     b32 HasFolderRows = (FoldersCount > 1);
 
     for (u32 Index = 0; Index < FoldersCount; ++Index) {
@@ -2631,12 +2544,10 @@ APP_VIEW_UI_FUNC_DEF(Explorer)
         Filter = Str(VS->QueryBuffer, VS->QueryStringSize);
     }
 
-    // NOTE(nc): the active flight is the default of the flight register
     ConfigNode* ActiveFlight = (Registers()->FlightIndex < Flights.Count)
         ? Flights.V[Registers()->FlightIndex]
         : NULL;
 
-    // NOTE(nc): two headers, and a list has no more folders than files
     Rows.V = ArenaPushArrayZero(
         Scratch.MemPool,
         FLAPExplorerRow,
@@ -2674,9 +2585,6 @@ APP_VIEW_UI_FUNC_DEF(Explorer)
     State->Cursor.Y = MIN(State->Cursor.Y, (i64) Rows.Count);
     State->Mark = State->Cursor;
 
-    // NOTE(nc): the view container that this function is called inside of
-    //         : lays its children out along X. everything goes in one column
-    //         : that is the size of the view.
     f32 ToolbarHeightPX = UIHeadPXHeight();
     f32 RowHeightPX = UIHeadPXHeight();
     v2f32 ListDimensionsPX = Length(Rect);
@@ -2691,7 +2599,6 @@ APP_VIEW_UI_FUNC_DEF(Explorer)
 
     UIParent(ColumnBox) {
         UIWidthFill() {
-            // NOTE(nc): toolbar
             UISetNextPreferredHeight(UI_PX(ToolbarHeightPX, 1.0f));
             UISetNextFlags(UI_BOX_KIND_DRAW_SIDE_BOTTOM);
 
@@ -2721,7 +2628,6 @@ APP_VIEW_UI_FUNC_DEF(Explorer)
             }
 
             if (!Flights.Count && !Views.Count) {
-                // NOTE(nc): empty state
                 UIPadding(UI_PERCENT(1.0f, 0.0f)) {
                     UITextAlignment(UI_TEXT_ALIGN_CENTRE) {
                         UITag("weak"_s8) {
@@ -2743,7 +2649,6 @@ APP_VIEW_UI_FUNC_DEF(Explorer)
                     }
                 }
             } else {
-                // NOTE(nc): list
                 UIScrollListParameters Params = {};
                 UIScrollListSignal ListSig = {};
                 r1i64 Visible = {};
@@ -2801,13 +2706,9 @@ APP_VIEW_UI_FUNC_DEF(Explorer)
                                 }
                             }
 
-                            // NOTE(nc): a hairline between the two sections
                             if (IsHeader && !Row->IsFlights)
                                 RowFlags |= UI_BOX_KIND_DRAW_SIDE_TOP;
 
-                            // NOTE(nc): only the cursor row is focus hot, so
-                            //         : only the cursor row gets the focus
-                            //         : overlay. the same as the watch rows.
                             UISetNextFocusHot(
                                 IsCursor
                                     ? UI_FOCUS_KIND_ON
@@ -2822,12 +2723,6 @@ APP_VIEW_UI_FUNC_DEF(Explorer)
                                 Row->IsFlights,
                                 Row->FilesCount ? Row->Files[0] : NULL
                             );
-
-                            // NOTE(nc): the rect is from the last frame. the
-                            //         : hot key is not used for this, since
-                            //         : the mouse on the remove button would
-                            //         : make the row not hot, and that would
-                            //         : take the remove button away.
                             b32 ShowRemove = (
                                 !IsHeader &&
                                 !AnyContextMenuIsOpen &&
@@ -2835,8 +2730,6 @@ APP_VIEW_UI_FUNC_DEF(Explorer)
                             );
 
                             UIParent(RowBox) {
-                                // NOTE(nc): nothing inside a row is focus
-                                //         : hot. the row is the selection.
                                 UIFocus(UI_FOCUS_KIND_OFF) {
                                     UITextPadding(0.0f) {
                                         UISpacer(
@@ -2846,9 +2739,6 @@ APP_VIEW_UI_FUNC_DEF(Explorer)
                                             )
                                         );
 
-                                        // NOTE(nc): expander slot. a file
-                                        //         : keeps the slot so that
-                                        //         : it sits under its folder.
                                         if (!IsFile) {
                                             UIPreferredWidth(
                                                 UI_EM(1.5f, 1.0f)
@@ -2865,7 +2755,6 @@ APP_VIEW_UI_FUNC_DEF(Explorer)
                                             UISpacer(UI_EM(1.5f, 1.0f));
                                         }
 
-                                        // NOTE(nc): checkbox slot
                                         if (Row->IsFlights) {
                                             AppIconKind Icon = !Row->CheckedCount
                                                 ? APP_ICON_KIND_CHECK_HOLLOW
@@ -2910,9 +2799,6 @@ APP_VIEW_UI_FUNC_DEF(Explorer)
                                             UISpacer(UI_EM(0.25f, 1.0f));
                                         }
 
-                                        // NOTE(nc): label. folders, and
-                                        //         : flights that are not
-                                        //         : checked, are weak.
                                         b32 IsWeak = (
                                             Row->Kind == FLAP_EXPLORER_ROW_KIND_FOLDER ||
                                             (
@@ -2943,7 +2829,6 @@ APP_VIEW_UI_FUNC_DEF(Explorer)
                                             }
                                         }
 
-                                        // NOTE(nc): status, on the right
                                         Str8 Status = {};
 
                                         if (IsHeader && Row->IsFlights) {
@@ -2975,10 +2860,6 @@ APP_VIEW_UI_FUNC_DEF(Explorer)
                                             }
                                         }
 
-                                        // NOTE(nc): remove slot. every row
-                                        //         : keeps the slot so that
-                                        //         : the status does not move
-                                        //         : when the button shows.
                                         UISpacer(UI_EM(0.25f, 1.0f));
 
                                         if (ShowRemove) {
@@ -3029,9 +2910,6 @@ APP_VIEW_UI_FUNC_DEF(Explorer)
 
                             UISignal RowSig = UISignalFromBox(RowBox);
 
-                            // NOTE(nc): a flight under the mouse shows its
-                            //         : file info, as the hover of an
-                            //         : expression does.
                             if (
                                 UI_HOVERING(RowSig) &&
                                 IsFile &&
@@ -3053,10 +2931,6 @@ APP_VIEW_UI_FUNC_DEF(Explorer)
                                 );
                             }
 
-                            // NOTE(nc): the context menu is for the cursor
-                            //         : row, so a right click moves the
-                            //         : cursor. it does not change the active
-                            //         : flight.
                             if (UI_RIGHT_CLICKED(RowSig)) {
                                 State->Cursor.Y = Index + 1;
                                 State->Mark = State->Cursor;
@@ -3070,8 +2944,6 @@ APP_VIEW_UI_FUNC_DEF(Explorer)
                                 );
                             }
 
-                            // NOTE(nc): hover. the row has no background
-                            //         : unless the mouse is on it.
                             if (UI_HOVERING(RowSig) && !IsCursor) {
                                 RowBox->Kind |= (
                                     UI_BOX_KIND_DRAW_BACKGROUND |
@@ -3083,8 +2955,6 @@ APP_VIEW_UI_FUNC_DEF(Explorer)
                                 State->Cursor.Y = Index + 1;
                                 State->Mark = State->Cursor;
 
-                                // NOTE(nc): a click on a flight makes it the
-                                //         : active flight.
                                 if (IsFile && Row->IsFlights)
                                     Activated = Row;
                             }
@@ -3106,7 +2976,6 @@ APP_VIEW_UI_FUNC_DEF(Explorer)
         }
     }
 
-    // NOTE(nc): context menu, for the cursor row
     UIContextMenu(ContextMenuKey) {
         if (State->Cursor.Y <= 0) {
             UIContextMenuClose();
@@ -3174,8 +3043,6 @@ APP_VIEW_UI_FUNC_DEF(Explorer)
         }
     }
 
-    // NOTE(nc): the cursor row's file is the file for the commands. moving
-    //         : the cursor does not change the active flight.
     if (State->Cursor.Y > 0) {
         FLAPExplorerRow* Row = &Rows.V[State->Cursor.Y - 1];
 
@@ -3221,10 +3088,6 @@ APP_VIEW_UI_FUNC_DEF(Explorer)
         );
     }
 
-    // NOTE(nc): this takes the files out of the list. it does not delete
-    //         : anything on disk, and it does not close a View's tab. the
-    //         : command runs after this function, so the rows stay good for
-    //         : the rest of this frame.
     if (Removed) {
         for (u32 Index = 0; Index < Removed->FilesCount; ++Index) {
             AppCmd(

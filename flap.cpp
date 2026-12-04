@@ -120,10 +120,6 @@ AppViewUI(r2f32 Rect)
     Str8 ExprString = AppExpressionFromConfig(View);
     b32 ViewIsFloating = FALSE;
 
-    // NOTE(nc): a tab that has a file and no expression shows its file.
-    //         : the file is made the expression here, so every view gets
-    //         : its input the same way, as its eval. it is the file and
-    //         : not its data: the file type has no data member yet.
     if (!ExprString.Size) {
         Str8 FilePath = ConfigNodeChildFromStr(View, "file"_s8)->Head->String;
 
@@ -681,10 +677,6 @@ AppViewUI(r2f32 Rect)
                                         );
                                         Str8 CmdName = Cmd->Head->String;
                                         EVRow* Row = NULL;
-                                        // NOTE(nc): no row is selected and the input is a
-                                        //         : folder, for a command that takes one. so
-                                        //         : the folder is the answer, and not the
-                                        //         : first file in it.
                                         b32 IsFolderAccept = (
                                             !SelectionTable.Min.Y &&
                                             !SelectionTable.Max.Y &&
@@ -1616,8 +1608,6 @@ AppViewUI(r2f32 Rect)
                                         MemZero(&Delta, sizeof(Delta));
                                     }
 
-                                    // NOTE(nc): only an event with no stride does not move the
-                                    //         : cursor, see the default case.
                                     b32 Moved = TRUE;
 
                                     switch (E->DeltaStride) {
@@ -2408,10 +2398,6 @@ AppViewUI(r2f32 Rect)
                                                                     }
 
                                                                     f32 NextCellSliderValue = CellSliderValue;
-
-                                                                    // NOTE(nc): a setting with a list of options is a drop down. its
-                                                                    //         : value is the index of the option, and the names of
-                                                                    //         : the options are in its schema.
                                                                     Str8Array CellOptions = {};
                                                                     i64 CellOption = (i64) CellValueEval.Value.U64;
                                                                     i64 NextCellOption = CellOption;
@@ -2814,9 +2800,6 @@ AppViewUI(r2f32 Rect)
                                                                                                     CellParams.SliderValue = &NextCellSliderValue;
                                                                                                 }
 
-                                                                                                // NOTE(nc): the theme is a name, not an index, so its options are the theme
-                                                                                                //         : names and the selected option is found by name. while an entry
-                                                                                                //         : is being previewed the set name is the second child.
                                                                                                 if (
                                                                                                     CellHasFancyEditors &&
                                                                                                     !CellOptions.Count &&
@@ -2850,9 +2833,6 @@ AppViewUI(r2f32 Rect)
                                                                                                     CellIsTheme = TRUE;
                                                                                                 }
 
-                                                                                                // NOTE(nc): the flight of a tab is a path, not an index, so its options
-                                                                                                //         : are the flights of the list and the selected one is found by
-                                                                                                //         : its path. the first option is no pin: the active flight.
                                                                                                 if (
                                                                                                     CellHasFancyEditors &&
                                                                                                     !CellOptions.Count &&
@@ -3189,7 +3169,6 @@ AppViewUI(r2f32 Rect)
                                                                                             UITextPadding(0) {
                                                                                                 UILabel("Inherited from "_s8);
                                                                                                 AppFont(APP_FONT_SLOT_CODE) {
-                                                                                                    // TODO(nc): AppPIDLabel to show rich PID labels
                                                                                                     // AppPIDLabel(
                                                                                                     //     1.0f,
                                                                                                     //     0,
@@ -3265,7 +3244,6 @@ AppViewUI(r2f32 Rect)
                                                                         );
 
                                                                         if (NextCellOption != CellOption) {
-                                                                            // NOTE(nc): the replace drops the kept name, so the choice stays.
                                                                             ConfigNodeNewReplace(
                                                                                 APP_STATE->Config,
                                                                                 ConfigNodeChildFromStrOrAlloc(APP_STATE->Config, CellThemeCfg, "theme"_s8),
@@ -3630,8 +3608,6 @@ AppViewUI(r2f32 Rect)
                         if (ViewUIRule->ViewUIFunc) {
                             ViewUIRule->ViewUIFunc(ExprEval, Rect);
                         } else {
-                            // NOTE(nc): a tab with a view name that has no
-                            //         : rule, so there is no function to call
                             UITag("weak"_s8) {
                                 UILabel(
                                     ArenaPushStrFmt(

@@ -13,6 +13,7 @@ struct Arena;
 struct Str8;
 struct FPHandle;
 struct FLAPGraphHold;
+struct FLAPMapDrawData;
 
 // @defines____________________________________________________________________
 #define FLAP_RASTER_LANE_WIDTH     8
@@ -106,6 +107,7 @@ FLAPRasterFont* FLAPRasterFontFromHandle(Arena* MemPool, FPHandle Handle, f32 Si
 f32 FLAPRasterTextWidth(FLAPRasterFont const* Font, Str8 String);
 void FLAPRasterText(FLAPRasterImage* Image, FLAPRasterFont const* Font, v2f32 Position, Str8 String, u32 Pixel);
 b32 FLAPRasterGraphImage(Arena* MemPool, FLAPRasterOptions const* Options, FLAPRasterCanvas* Canvas, Access* Acc, FLIKey Flight, FLIParsed* FLI, FLVProgram const* P, FLVRenderItem* Items, u32 Head, u32 Tail);
+FLAPRasterImage FLAPRasterMapImage(Arena* MemPool, FLAPRasterFont const* Font, FLAPMapDrawData const* Data);
 r2i32* FLAPRasterTabRects(Arena* MemPool, FLVUnit const* Unit, u32 Root, v2i32 Size);
 b32 FLAPRasterTabAnalysis(Arena* MemPool, FLAPRasterOptions const* Options, FLAPRasterImage* Tab, Access* Acc, FLIKey Flight, FLIParsed* FLI, FLVUnit const* Unit, u32 NodeIndex, FLVRenderItem* Items, r2i32 Rect);
 

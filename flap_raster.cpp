@@ -226,10 +226,6 @@ FLAPRasterMaskClear(FLAPRasterMask* Mask)
     MemZero(Mask->Coverage, (u64) Mask->Pitch * (u64) Mask->Height);
 }
 
-// NOTE(nc): the coverage of 8 pixels of one row, as 8 bytes. it is from
-//         : the distance of the middle of the pixel to the ribbon: all of
-//         : it at Radius - 0.5 and less, none of it at Radius + 0.5 and
-//         : more. a pixel past the width of the mask has none.
 INTERNAL v128
 FLAPRasterRibbonCoverage(FLAPRasterShape const* Shape, v256f PX, f32 PY)
 {
@@ -240,9 +236,6 @@ FLAPRasterRibbonCoverage(FLAPRasterShape const* Shape, v256f PX, f32 PY)
     v256f ToX = _mm256_sub_ps(PX, Shape->X1);
     v256f TopY = _mm256_sub_ps(Y, Shape->Top0);
     v256f BottomY = _mm256_sub_ps(Y, Shape->Bottom0);
-
-    // NOTE(nc): the two sides are vertical, so the nearest point of a side
-    //         : is Y held between its top and its bottom
     v256f LeftY = _mm256_sub_ps(
         Y,
         _mm256_min_ps(_mm256_max_ps(Y, Shape->Top0), Shape->Bottom0)
@@ -261,9 +254,6 @@ FLAPRasterRibbonCoverage(FLAPRasterShape const* Shape, v256f PX, f32 PY)
             _mm256_mul_ps(RightY, RightY)
         )
     );
-
-    // NOTE(nc): the top edge and the bottom edge, each as the nearest
-    //         : point of a segment
     v256f TopT = _mm256_mul_ps(
         _mm256_add_ps(
             _mm256_mul_ps(FromX, Shape->DeltaX),
@@ -311,7 +301,6 @@ FLAPRasterRibbonCoverage(FLAPRasterShape const* Shape, v256f PX, f32 PY)
         )
     );
 
-    // NOTE(nc): a pixel in the ribbon has no distance to it
     v256f Inside = _mm256_and_ps(
         _mm256_and_ps(
             _mm256_cmp_ps(FromX, Zero, _CMP_GE_OQ),
@@ -353,11 +342,6 @@ FLAPRasterRibbonCoverage(FLAPRasterShape const* Shape, v256f PX, f32 PY)
     return Result;
 }
 
-// NOTE(nc): a ribbon is the quad from the top edge to the bottom edge,
-//         : between two X, and all that is Radius or less from it. the
-//         : positions are from the corner of the mask, and the middle of
-//         : the first pixel is at 0.5. the mask keeps the larger coverage,
-//         : so the shapes of one curve are one shape.
 INTERNAL void
 FLAPRasterRibbon(
     FLAPRasterMask* Mask,
@@ -396,9 +380,6 @@ FLAPRasterRibbon(
     if (MinX >= MaxX || MinY >= MaxY)
         return;
 
-    // NOTE(nc): the rows that are below all of the top edge and above all
-    //         : of the bottom edge. the coverage of such a row is from X
-    //         : only, so one vector is the coverage of all of them.
     i32 FlatMin = (i32) CLAMP(
         (f32) MinY,
         CeilF32(TopMax - 0.5f),
@@ -421,7 +402,6 @@ FLAPRasterRibbon(
     Shape.DeltaX = _mm256_set1_ps(DeltaX);
     Shape.TopDeltaY = _mm256_set1_ps(TopDeltaY);
     Shape.BottomDeltaY = _mm256_set1_ps(BottomDeltaY);
-    // NOTE(nc): an edge with no length is a point, and its T is 0
     Shape.TopInvLengthSq = _mm256_set1_ps(
         1.0f / MAX(DeltaX * DeltaX + TopDeltaY * TopDeltaY, 1e-12f)
     );
@@ -467,7 +447,6 @@ FLAPRasterRibbon(
     }
 }
 
-// NOTE(nc): a line with round ends is a ribbon with no height
 INTERNAL void
 FLAPRasterLine(FLAPRasterMask* Mask, v2f32 From, v2f32 To, f32 Radius)
 {
@@ -480,11 +459,6 @@ FLAPRasterDisc(FLAPRasterMask* Mask, v2f32 Centre, f32 Radius)
     FLAPRasterRibbon(Mask, Centre, Centre, Centre.Y, Centre.Y, Radius);
 }
 
-// NOTE(nc): Pixel over the image, with the coverage of the mask as its
-//         : alpha. Origin is where the corner of the mask is in the image,
-//         : and all of the mask is in the image. a block of 32 pixels with
-//         : no coverage is one test, and a pixel with none is not read
-//         : and is not written.
 INTERNAL void
 FLAPRasterBlendMask(
     FLAPRasterImage* Image,
@@ -588,9 +562,6 @@ FLAPRasterSourceFromPixel(u32 Pixel)
     return Result;
 }
 
-// NOTE(nc): the source over 8 pixels, with a coverage from 0 to 255 for
-//         : each. a pixel with no coverage is not read and is not written,
-//         : so the 8 can go past the end of a row.
 INTERNAL void
 FLAPRasterBlendLanes(u32* Dst, FLAPRasterSource const* Source, v256 Cover)
 {
@@ -631,8 +602,6 @@ FLAPRasterBlendLanes(u32* Dst, FLAPRasterSource const* Source, v256 Cover)
     _mm256_maskstore_epi32((int*) Dst, Live, Out);
 }
 
-// NOTE(nc): a colour of a theme as the draw data of a graph has it. the
-//         : pixel of it is FLAPGraphMinimapPixel.
 INTERNAL v4f32
 FLAPRasterVecFromColour(u32 Colour)
 {
@@ -646,11 +615,6 @@ FLAPRasterVecFromColour(u32 Colour)
     return Result;
 }
 
-// NOTE(nc): the provider is called here and nowhere else, one time for
-//         : each glyph, so this is for one thread before the lanes draw.
-//         : the ascent and the descent are as FontMetricsFromTagSize has
-//         : them. a glyph has 8 bytes after its coverage, so a read of 8
-//         : lanes at its end is in its memory.
 INTERNAL FLAPRasterFont*
 FLAPRasterFontFromHandle(Arena* MemPool, FPHandle Handle, f32 Size)
 {
@@ -701,7 +665,6 @@ FLAPRasterFontFromHandle(Arena* MemPool, FPHandle Handle, f32 Size)
                 Count + FLAP_RASTER_LANE_WIDTH
             );
 
-            // NOTE(nc): the atlas is white with the coverage as its alpha
             for (u64 Pixel = 0; Pixel < Count; ++Pixel)
                 Glyph->Coverage[Pixel] = Atlas[Pixel * 4 + 3];
         }
@@ -733,12 +696,6 @@ FLAPRasterTextWidth(FLAPRasterFont const* Font, Str8 String)
     return Result;
 }
 
-// NOTE(nc): a line of text, with Position as the top left of it, as
-//         : FLAPGraphText takes it. the baseline is the top and the
-//         : ascent, and the top of a glyph is the ascent and the descent
-//         : above the baseline, as the font cache has it for a piece. a
-//         : byte that the font has no glyph for is not drawn, and a glyph
-//         : that is not all in the image is not drawn.
 INTERNAL void
 FLAPRasterText(
     FLAPRasterImage* Image,
@@ -795,8 +752,6 @@ FLAPRasterText(
                     _mm_loadl_epi64((v128 const*) (Coverage + X))
                 );
 
-                // NOTE(nc): the lanes past the end of the row of the
-                //         : glyph are the start of its next row
                 if (Count < FLAP_RASTER_LANE_WIDTH) {
                     Cover = _mm256_and_si256(
                         Cover,
@@ -815,11 +770,6 @@ FLAPRasterText(
 }
 
 
-// NOTE(nc): the flags and the modes of the draw data, as FLAPGraph has
-//         : them, each for its switch. the flags are all the flags of the
-//         : program, since a graph directive has none of its own. a flag
-//         : takes its colour from the far end of the colours of the
-//         : curves, and it is in the legend after the curves.
 INTERNAL void
 FLAPRasterGraphFlagsAndModes(
     Arena* MemPool,
@@ -866,8 +816,6 @@ FLAPRasterGraphFlagsAndModes(
         }
     }
 
-    // NOTE(nc): the mode records of the flight, and the table of mode
-    //         : names of its vehicle
     if (Options->HasModes) {
         u64 ModesCount = 0;
         u64 InfoCount = 0;
@@ -914,7 +862,6 @@ FLAPRasterGraphFlagsAndModes(
             Data->ModeNamesCount = FLV_MODE_TABLE_COUNT[VehicleKind];
         }
 
-        // NOTE(nc): the first element of a table of the FLI is its null
         if (ModesCount > 1) {
             Data->Modes = ModeTable + 1;
             Data->ModesCount = (u32) (ModesCount - 1);
@@ -924,11 +871,6 @@ FLAPRasterGraphFlagsAndModes(
     }
 }
 
-// NOTE(nc): the legend, as rows at the top of the image, each name in the
-//         : colour of its curve or its flag. a label that does not fit in
-//         : a row is the first of the next row. with no image nothing is
-//         : drawn. the result is the number of rows, and the plot starts
-//         : below them.
 INTERNAL u32
 FLAPRasterGraphLegend(
     FLAPRasterImage* Image,
@@ -938,10 +880,6 @@ FLAPRasterGraphLegend(
 ) {
     f32 FontSize = Font->Size;
     f32 LegendX = FontSize;
-    // NOTE(nc): the top of a glyph is the descent above the top of its
-    //         : line, and a glyph that is not all in the image is not
-    //         : drawn. so the text is in the middle of its row, and the
-    //         : first row is never at the edge of the image.
     f32 TextY = MAX(
         0.5f * (FLAP_RASTER_ROW_HEIGHT - FontSize),
         Font->Descent + 1.0f
@@ -977,11 +915,6 @@ FLAPRasterGraphLegend(
 }
 
 
-// NOTE(nc): the draw data of the graph of one directive, as FLAPGraph
-//         : makes it for its box. the time range is the fit of the curves
-//         : and the value axes are the fit of the data in it. there is no
-//         : cursor, no hold and no clock. the result is FALSE when a
-//         : column is not ready.
 INTERNAL b32
 FLAPRasterGraphData(
     Arena* MemPool,
@@ -1022,8 +955,6 @@ FLAPRasterGraphData(
     Data->LabelColour = FLAPRasterVecFromColour(FLAP_RASTER_COLOUR_LABEL);
     Fit.Min = U64_MAX;
 
-    // NOTE(nc): the columns are waited for here, so the reduce finds them
-    //         : ready. the fit is the time of all the curves.
     for (u32 Index = Head; Index < Tail; ++Index) {
         if (!FLAPGraphEmitIsCurve(P, Items, Index))
             continue;
@@ -1069,7 +1000,6 @@ FLAPRasterGraphData(
     if (Fit.Min < Fit.Max)
         Data->TimeRangeUSecs = Fit;
 
-    // NOTE(nc): the app gives the time that its graph shows
     if (Options->TimeRangeUSecs.Min < Options->TimeRangeUSecs.Max)
         Data->TimeRangeUSecs = Options->TimeRangeUSecs;
 
@@ -1078,8 +1008,6 @@ FLAPRasterGraphData(
         Data->Width * Metrics.ColumnsPerUnit
     );
     r1u64 View = FLAPGraphViewFromTimeRange(Data->TimeRangeUSecs, Step);
-    // NOTE(nc): one column more at each side, as the app has, so that the
-    //         : curve does not stop at the edge of the plot
     r1u64 Reduce = Rng(View.Min - (View.Min ? 1 : 0), View.Max + 1);
 
     Data->StepUSecs = Step;
@@ -1156,8 +1084,6 @@ FLAPRasterGraphData(
         Data
     );
 
-    // NOTE(nc): the legend has all its labels now, so its rows are known.
-    //         : the plot is below them and above the row of the time.
     u32 LegendRows = Options->Font
         ? FLAPRasterGraphLegend(NULL, Options->Font, Data, Width)
         : 1;
@@ -1168,7 +1094,6 @@ FLAPRasterGraphData(
         ? Height - Rows
         : 0;
 
-    // NOTE(nc): and the value axes that its graph holds
     for (u32 Axis = 0; Options->Hold && Axis < 2; ++Axis) {
         if (Options->Hold->HasRange[Axis]) {
             Data->ValueRanges[Axis] = Options->Hold->ValueRanges[Axis];
@@ -1176,19 +1101,9 @@ FLAPRasterGraphData(
         }
     }
 
-    // for (u32 Axis = 0; Axis < 2; ++Axis) {
-    //     if (Data->ValueRanges[Axis].Max <= Data->ValueRanges[Axis].Min) {
-    //         Data->ValueRanges[Axis].Min -= 1.0f;
-    //         Data->ValueRanges[Axis].Max += 1.0f;
-    //     }
-    // }
-
     return Result;
 }
 
-// NOTE(nc): the ticks of the graph, as FLAPGraphDraw has them for its
-//         : labels. the time is from the start of the file, so the first
-//         : tick is the first whole step in the view.
 INTERNAL FLAPRasterTicks
 FLAPRasterGraphTicks(FLAPGraphDrawData const* Data)
 {
@@ -1238,10 +1153,6 @@ FLAPRasterGraphTicks(FLAPGraphDrawData const* Data)
 }
 
 
-// NOTE(nc): one line for each tick, in the colour of the labels with a
-//         : low alpha. it is drawn before the curves, so they are over it.
-//         : the value lines are for the left axis, and for the right axis
-//         : only when the left has no curve.
 INTERNAL void
 FLAPRasterGraphGrid(
     FLAPRasterImage* Image,
@@ -1268,8 +1179,6 @@ FLAPRasterGraphGrid(
             if (Value > Range.Max)
                 break;
 
-            // NOTE(nc): the row that a curve at this value has its middle
-            //         : in
             i32 Y = Plot.Y0 + (i32) FloorF32(
                 (Range.Max - Value) * Scale + 0.5f
             );
@@ -1305,9 +1214,6 @@ FLAPRasterGraphGrid(
     }
 }
 
-// NOTE(nc): the legend, the value labels and the time labels, where
-//         : FLAPGraphDraw has them. the box of the app is the image here.
-//         : the time is from the start of the file.
 INTERNAL void
 FLAPRasterGraphLabels(
     Arena* MemPool,
@@ -1322,7 +1228,6 @@ FLAPRasterGraphLabels(
 
     FLAPRasterGraphLegend(Image, Font, Data, Image->Width);
 
-    // NOTE(nc): value labels, left axis then right axis
     for (u32 Axis = 0; Axis < 2; ++Axis) {
         f32 ValueStep = Ticks->ValueSteps[Axis];
 
@@ -1393,12 +1298,6 @@ FLAPRasterGraphLabels(
     }
 }
 
-// NOTE(nc): the modes and the flags, where FLAPGraphDraw has them. a mode
-//         : is a tint of the plot from its record to the next one, with
-//         : its name at the top of a span that has the room for it. a flag
-//         : is a lane at the bottom edge of the plot, the first flag at
-//         : the bottom. both are drawn before the curves. with no font
-//         : the modes have no names.
 INTERNAL void
 FLAPRasterGraphModesAndFlags(
     Arena* MemPool,
@@ -1462,9 +1361,6 @@ FLAPRasterGraphModesAndFlags(
         }
     }
 
-    // NOTE(nc): the flags, on the row of the time below the plot, as
-    //         : FLAPGraphDraw has them. the flags that are at one pixel
-    //         : share the height of the row in equal parts.
     if (Data->FlagsCount) {
         u64* Masks = FLAPGraphFlagMasks(MemPool, Data);
         i32 RowHeight = (i32) FLAP_RASTER_ROW_HEIGHT;
@@ -1500,10 +1396,6 @@ FLAPRasterGraphModesAndFlags(
     }
 }
 
-// NOTE(nc): the graph as a picture in the image of the canvas: the
-//         : background, the plot, and each curve as a mask that is
-//         : blended over them in its colour. the image is all the graph,
-//         : so a graph of a tab has a canvas of its own size.
 INTERNAL b32
 FLAPRasterGraphImage(
     Arena* MemPool,
@@ -1569,7 +1461,6 @@ FLAPRasterGraphImage(
         );
     }
 
-    // NOTE(nc): the mask is the plot, so a curve is cut at its edges
     Mask->Width = Data.Width;
     Mask->Height = Data.Height;
 
@@ -1607,9 +1498,269 @@ FLAPRasterGraphImage(
     return Result;
 }
 
-// NOTE(nc): the rect of each node of the layout, as FLAPLayoutUI has them
-//         : with no overrides: the children of a node share its rect in
-//         : equal parts, with a boundary between two of them.
+INTERNAL FLAPRasterImage
+FLAPRasterMapImage(
+    Arena* MemPool,
+    FLAPRasterFont const* Font,
+    FLAPMapDrawData const* Data
+) {
+    readonly local u32 Weights[2][4] = {
+        { 
+            0, 
+            6, 
+            3, 
+            0 
+        },
+        { 
+            0, 
+            6, 
+            2, 
+            4 
+        }
+    };
+    FLAPGraphDrawData Legend = {};
+    u32 Rows = 0;
+
+    Legend.Labels = Data->Labels;
+    Legend.LabelsCount = Data->LabelsCount;
+
+    if (Font && Data->LabelsCount)
+        Rows = FLAPRasterGraphLegend(NULL, Font, &Legend, Data->Width);
+
+    i32 Top = (i32) (Rows * (u32) FLAP_RASTER_ROW_HEIGHT);
+    i32 Width = (i32) Data->Width;
+    i32 Height = (i32) Data->Height;
+    FLAPRasterCanvas Canvas = FLAPRasterCanvasAlloc(
+        MemPool,
+        Data->Width,
+        Data->Height + (u32) Top
+    );
+    FLAPRasterImage* Image = &Canvas.Image;
+    FLAPRasterMask* Mask = &Canvas.Mask;
+    f32 Radius = 0.5f * Data->LineWidth;
+
+    Mask->Height = Data->Height;
+    FLAPRasterFill(
+        Image,
+        Rng(0, 0, Width, Top + Height),
+        FLAPGraphMinimapPixel(Data->PlateColour)
+    );
+
+    if (Rows)
+        FLAPRasterGraphLegend(Image, Font, &Legend, Data->Width);
+
+    for (u64 Index = 0; Index < Data->ImagesCount; ++Index) {
+        FLAPMapImage const* Tile = &Data->Images[Index];
+        u64 Position = ArenaGetPosition(MemPool);
+        Str8 Blocks = ReadFileContents(
+            MemPool,
+            ArenaPushStrFmt(
+                MemPool,
+                "%S/%S.bc1",
+                PRINT_STR(FLAP_MAP_SHARED->CachePath),
+                PRINT_STR(FLAPMapTileName(MemPool, &Tile->Key))
+            )
+        );
+        r2i32 Dst = Intersect(
+            Rng(
+                (i32) Tile->Dst.X0,
+                (i32) Tile->Dst.Y0,
+                (i32) Tile->Dst.X1,
+                (i32) Tile->Dst.Y1
+            ),
+            Rng(0, 0, Width, Height)
+        );
+        f32 ScaleX = (
+            (Tile->Src.X1 - Tile->Src.X0) / (Tile->Dst.X1 - Tile->Dst.X0)
+        );
+        f32 ScaleY = (
+            (Tile->Src.Y1 - Tile->Src.Y0) / (Tile->Dst.Y1 - Tile->Dst.Y0)
+        );
+
+        for (
+            i32 Y = Dst.Y0;
+            Blocks.Size == FLAP_MAP_TILE_BYTES && Y < Dst.Y1;
+            ++Y
+        ) {
+            u32 V = MIN(
+                (u32) (
+                    Tile->Src.Y0 + ((f32) Y + 0.5f - Tile->Dst.Y0) * ScaleY
+                ),
+                (u32) (FLAP_MAP_TILE_SIZE - 1)
+            );
+            u32* Row = Image->Pixels + (u64) (Top + Y) * Image->Width;
+
+            for (i32 X = Dst.X0; X < Dst.X1; ++X) {
+                u32 U = MIN(
+                    (u32) (
+                        Tile->Src.X0 + ((f32) X + 0.5f - Tile->Dst.X0) * ScaleX
+                    ),
+                    (u32) (FLAP_MAP_TILE_SIZE - 1)
+                );
+                u8 const* Block = Blocks.Str + 8 * (
+                    (u64) (V / 4) * (FLAP_MAP_TILE_SIZE / 4) + U / 4
+                );
+                u32 C0 = (u32) Block[0] | ((u32) Block[1] << 8);
+                u32 C1 = (u32) Block[2] | ((u32) Block[3] << 8);
+                u32 Code = (Block[4 + (V & 3)] >> (2 * (U & 3))) & 3;
+                u32 W = Weights[C0 > C1][Code];
+                u32 Pixel = 0xFF000000;
+
+                if (C0 > C1 || Code != 3) {
+                    u32 Red = (
+                        (C0 >> 11) * (6 - W) + (C1 >> 11) * W
+                    ) * 255 / (31 * 6);
+                    u32 Green = (
+                        ((C0 >> 5) & 63) * (6 - W) + ((C1 >> 5) & 63) * W
+                    ) * 255 / (63 * 6);
+                    u32 Blue = (
+                        (C0 & 31) * (6 - W) + (C1 & 31) * W
+                    ) * 255 / (31 * 6);
+
+                    Pixel |= Red | (Green << 8) | (Blue << 16);
+                }
+
+                Row[X] = Pixel;
+            }
+        }
+
+        ArenaPopTo(MemPool, Position);
+    }
+
+    FLAPRasterMaskClear(Mask);
+
+    for (u64 Index = 0; Index < Data->LegsCount; ++Index) {
+        FLAPRasterLine(
+            Mask,
+            Data->Legs[Index].From,
+            Data->Legs[Index].To,
+            Radius
+        );
+    }
+
+    for (u64 Index = 0; Index < Data->WaypointsCount; ++Index) {
+        FLAPRasterDisc(
+            Mask,
+            Data->Waypoints[Index],
+            Data->WaypointRadius
+        );
+    }
+
+    FLAPRasterBlendMask(
+        Image,
+        Mask,
+        Vec(0, Top),
+        FLAPGraphMinimapPixel(Data->MissionColour)
+    );
+
+    for (u32 Flag = Data->FlagsCount; Data->SegmentFlags && Flag--; ) {
+        FLAPRasterMaskClear(Mask);
+
+        for (u64 Index = 0; Index < Data->SegmentsCount; ++Index) {
+            if (!(Data->SegmentFlags[Index] & (1 << Flag)))
+                continue;
+
+            FLAPRasterLine(
+                Mask,
+                Data->Segments[Index].From,
+                Data->Segments[Index].To,
+                Radius * (3.0f + 2.0f * (f32) Flag)
+            );
+        }
+
+        FLAPRasterBlendMask(
+            Image,
+            Mask,
+            Vec(0, Top),
+            FLAPGraphMinimapPixel(Data->FlagColours[Flag])
+        );
+    }
+
+    u32 Passes = Data->SegmentModes
+        ? FLAP_GRAPH_MODE_COLOURS
+        : 1;
+
+    for (u32 Pass = 0; Pass < Passes; ++Pass) {
+        FLAPRasterMaskClear(Mask);
+
+        for (u64 Index = 0; Index < Data->SegmentsCount; ++Index) {
+            if (Data->SegmentModes && Data->SegmentModes[Index] != Pass)
+                continue;
+
+            FLAPRasterLine(
+                Mask,
+                Data->Segments[Index].From,
+                Data->Segments[Index].To,
+                Radius
+            );
+        }
+
+        FLAPRasterBlendMask(
+            Image,
+            Mask,
+            Vec(0, Top),
+            FLAPGraphMinimapPixel(
+                Data->SegmentModes
+                    ? Data->ModeColours[Pass]
+                    : Data->Colour
+            )
+        );
+    }
+
+    r2i32 Last = {};
+
+    for (u64 Index = 0; Font && Index < Data->WaypointsCount; ++Index) {
+        Str8 String = ArenaPushStrFmt(
+            MemPool,
+            "%u",
+            Data->WaypointNumbers[Index]
+        );
+        i32 Pad = (i32) (0.25f * Font->Size);
+        i32 X = (i32) (
+            Data->Waypoints[Index].X +
+            Data->WaypointRadius +
+            Data->LineWidth +
+            0.5f * Font->Size
+        );
+        i32 Y = Top + (i32) (Data->Waypoints[Index].Y - 0.5f * Font->Size);
+        r2i32 Plate = Rng(
+            X - Pad,
+            Y - (i32) CeilF32(Font->Descent),
+            X + (i32) CeilF32(FLAPRasterTextWidth(Font, String)) + Pad,
+            Y + (i32) CeilF32(Font->Ascent)
+        );
+
+        if (
+            Plate.Y0 < Top ||
+            (
+                Plate.X0 < Last.X1 &&
+                Plate.X1 > Last.X0 &&
+                Plate.Y0 < Last.Y1 &&
+                Plate.Y1 > Last.Y0
+            )
+        ) {
+            continue;
+        }
+
+        FLAPRasterBlend(
+            Image,
+            Plate,
+            FLAPGraphMinimapPixel(Data->PlateColour),
+            Data->PlateColour.W
+        );
+        FLAPRasterText(
+            Image,
+            Font,
+            Vec((f32) X, (f32) Y),
+            String,
+            FLAPGraphMinimapPixel(Data->LabelColour)
+        );
+        Last = Plate;
+    }
+
+    return Canvas.Image;
+}
+
 INTERNAL r2i32*
 FLAPRasterTabRects(
     Arena* MemPool, 
@@ -1625,7 +1776,6 @@ FLAPRasterTabRects(
     );
     i32 Boundary = (i32) FLAP_RASTER_FONT_SIZE;
 
-    // NOTE(nc): a node that is not under Root has no rect
     Result[Root] = Rng(0, 0, Size.X, Size.Y);
 
     for (
@@ -1659,8 +1809,6 @@ FLAPRasterTabRects(
     return Result;
 }
 
-// NOTE(nc): Src over Dst, with its corner at Origin. the part of Src that
-//         : is not in Dst is not copied.
 INTERNAL void
 FLAPRasterTabBlit(
     FLAPRasterImage* Dst, 
@@ -1693,7 +1841,6 @@ FLAPRasterTabBlit(
     }
 }
 
-// NOTE(nc): the start of the string that is not wider than Width
 INTERNAL Str8
 FLAPRasterTabStrFit(FLAPRasterFont const* Font, Str8 String, f32 Width)
 {
@@ -1719,8 +1866,6 @@ FLAPRasterTabStrFit(FLAPRasterFont const* Font, Str8 String, f32 Width)
     return Result;
 }
 
-// NOTE(nc): one line of text in its cell, at the left of it or at the
-//         : right. the text that has no room in the cell is not drawn.
 INTERNAL void
 FLAPRasterTabText(
     FLAPRasterImage* Image,
@@ -1747,9 +1892,6 @@ FLAPRasterTabText(
     FLAPRasterText(Image, Font, Vec(X, Y), Fit, Pixel);
 }
 
-// NOTE(nc): the table as the app shows it at its top: the row of names
-//         : and the rows that fit below it. the columns share the width
-//         : in equal parts. a row at a time that a flag has is tinted.
 INTERNAL void
 FLAPRasterTabTable(
     Arena* MemPool,
@@ -1819,7 +1961,6 @@ FLAPRasterTabTable(
         Row.Y0 += RowHeight;
         Row.Y1 += RowHeight;
 
-        // NOTE(nc): no room for more rows
         if (Row.Y1 > Rect.Y1)
             break;
 
@@ -1851,8 +1992,6 @@ FLAPRasterTabTable(
     }
 }
 
-// NOTE(nc): the lines of the flags, as FLAPFlagList has them, for the
-//         : rows that fit.
 INTERNAL void
 FLAPRasterTabFlagList(
     Arena* MemPool,
@@ -1891,12 +2030,6 @@ FLAPRasterTabFlagList(
     }
 }
 
-// NOTE(nc): one analysis in its rect of the tab, as FLAPAnalysisUI has
-//         : it: the row of its title, the lines of its writes, and then
-//         : its graph, or its table, or the list of its flags. the graph
-//         : is all the curves of the program. the text is drawn in an
-//         : image of the size of the rect, so it is cut at its edges.
-//         : the result is FALSE when a column of the graph is not ready.
 INTERNAL b32
 FLAPRasterTabAnalysis(
     Arena* MemPool,
@@ -1978,8 +2111,6 @@ FLAPRasterTabAnalysis(
         );
     }
 
-    // NOTE(nc): the lines of the writes, above what the analysis shows.
-    //         : a write that did not run has no line.
     for (u32 Index = 0; Font && Index < P->EmitCount; ++Index) {
         if (
             P->Emits[Index].DisplayKind != TOKEN_KIND_WRITE ||
@@ -1996,7 +2127,6 @@ FLAPRasterTabAnalysis(
 
             for ( ; End < Text.Size && Text.Str[End] != '\n'; ++End);
 
-            // NOTE(nc): no room for more lines
             if (Body.Y1 - Body.Y0 < 2 * RowHeight)
                 break;
 

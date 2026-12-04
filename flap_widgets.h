@@ -57,6 +57,7 @@
 #define FLAP_MAP_FILETIME_UNIX_EPOCH   116444736000000000ULL
 #define FLAP_MAP_SECS_PER_DAY          86400ULL
 #define FLAP_MAP_FLAGS_MAX             8
+#define FLAP_MAP_PASSES_MAX            8
 
 typedef u32 FLAPMapFetchStatus;
 enum : u32 {
@@ -78,8 +79,7 @@ enum : u32 {
     FLAP_GRAPH_SETTING_KIND_LOCK_Y,
     FLAP_GRAPH_SETTING_KIND_SHOW_MINIMAP,
     FLAP_GRAPH_SETTING_KIND_SHOW_FLAGS,
-    FLAP_GRAPH_SETTING_KIND_SHOW_MODES_ON_GRAPH,
-    FLAP_GRAPH_SETTING_KIND_SHOW_MODES_ON_MINIMAP,
+    FLAP_GRAPH_SETTING_KIND_SHOW_MODES,
     FLAP_GRAPH_SETTING_KIND_TIME_FROM_CURSOR,
     FLAP_GRAPH_SETTING_KIND_SHOW_MAP_TILES,
     FLAP_GRAPH_SETTING_KIND_COUNT
@@ -322,9 +322,10 @@ struct FLAPMapShared {
 };
 
 struct FLAPMapImage {
-    RendHandle Texture;
-    r2f32      Dst;
-    r2f32      Src;
+    RendHandle     Texture;
+    r2f32          Dst;
+    r2f32          Src;
+    FLAPMapTileKey Key;
 };
 
 struct FLAPMapState {
@@ -346,43 +347,58 @@ struct FLAPMapSegment {
     v2f32 To;
 };
 
-struct FLAPMapParams {
-    Access*             Acc;
-    FLIParsed*          FLI;
-    FLVProgram const*   Program;
-    FLVRenderItem*      Items;
-    FLVRenderMap const* Map;
-    r1u64               TimeRangeUSecs;
-    FLAPMapState*       State;
-    u64                 UnitHash;
-    FLIKey              Flight;
-    ConfigID            SettingsView;
-    u32                 Key;
+struct FLAPMapDrawData {
+    FLAPMapSegment*     Segments;
+    FLAPMapSegment*     Legs;
+    v2f32*              Waypoints;
+    u32*                WaypointNumbers;
+    FLAPMapImage*       Images;
+    u8*                 SegmentFlags;
+    u8*                 SegmentModes;
+    v4f32*              FlagColours;
+    v4f32*              ModeColours;
+    FLAPGraphDrawLabel* Labels;
+    Str8                CursorNorth;
+    Str8                CursorEast;
+    u64                 ImagesCount;
+    u64                 SegmentsCount;
+    u64                 LegsCount;
+    u64                 WaypointsCount;
+    v4f32               Colour;
+    v4f32               MissionColour;
+    v4f32               LabelColour;
+    v4f32               PlateColour;
+    v4f32               CursorColour;
+    v2f32               Cursor;
+    v2f32               Ring;
     f32                 LineWidth;
-    u32                 Settings;
-    u32                 __Padding;
+    f32                 WaypointRadius;
+    u32                 FlagsCount;
+    u32                 LabelsCount;
+    u32                 Width;
+    u32                 Height;
+    b32                 HasCursor;
+    b32                 HasRing;
 };
 
-struct FLAPMapDrawData {
-    FLAPMapSegment* Segments;
-    FLAPMapSegment* Legs;
-    v2f32*          Waypoints;
-    u32*            WaypointNumbers;
-    FLAPMapImage*   Images;
-    u8*             SegmentFlags;
-    v4f32*          FlagColours;
-    u64             ImagesCount;
-    u64             SegmentsCount;
-    u64             LegsCount;
-    u64             WaypointsCount;
-    v4f32           Colour;
-    v4f32           MissionColour;
-    v4f32           LabelColour;
-    v4f32           PlateColour;
-    f32             LineWidth;
-    f32             WaypointRadius;
-    u32             FlagsCount;
-    u32             __Padding;
+struct FLAPMapParams {
+    Access*               Acc;
+    FLIParsed*            FLI;
+    FLVProgram const*     Program;
+    FLVRenderItem*        Items;
+    FLVRenderMap const*   Map;
+    r1u64                 TimeRangeUSecs;
+    FLAPMapState*         State;
+    FLAPMapDrawData*      Data;
+    FLAPGraphState*       Graph;
+    FLAPGraphClock const* Clock;
+    u64                   UnitHash;
+    FLIKey                Flight;
+    ConfigID              SettingsView;
+    u32                   Key;
+    f32                   LineWidth;
+    u32                   Settings;
+    f32                   SnapRadius;
 };
 
 // @runtime____________________________________________________________________

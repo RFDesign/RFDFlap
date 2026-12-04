@@ -147,9 +147,6 @@ global readonly FLAPFlightRootMember FLAP_FLIGHT_ROOT_MEMBER_TABLE[] = {
     }
 };
 
-// NOTE(nc): what the rows of a section have: their members, and for a
-//         : section whose rows have names, where the name is in a row
-//         : and the name map that finds a row by it.
 INTERNAL FLAPFlightSection
 FLAPFlightSectionFromKind(FLISectionKind Kind)
 {
@@ -276,8 +273,6 @@ FLAPFlightTypeKey(FLAPFlightTypeKind Kind)
     return Result;
 }
 
-// NOTE(nc): the name `flight`: the set of the flights of the session.
-//         : flight:"a.bin" is one of them.
 EvalTypeKey
 AppFlightsTypeKey(void)
 {
@@ -294,13 +289,6 @@ AppFlightsTypeKey(void)
     return Result;
 }
 
-// NOTE(nc): a text of a flight: a string that a row has the index of, or
-//         : a value of a row as it is read. a time is the seconds of the
-//         : time axis of a graph, and a mode is its name. Place is the
-//         : last word of the space of the text: the offset of the value
-//         : in its section, and above the sub kind, the source and the
-//         : section. it is made when it is read, so nothing keeps it. a
-//         : flight that is not loaded has one text for all of them.
 INTERNAL Str8
 FLAPFlightText(Arena* MemPool, FLIParsed* FLI, u64 Place)
 {
@@ -433,10 +421,6 @@ FLAPFlightText(Arena* MemPool, FLIParsed* FLI, u64 Place)
     return Result;
 }
 
-// NOTE(nc): a place in a flight: the flight, a table of it or a text of
-//         : it, and an offset in bytes. it is read only. a text is an
-//         : array of its characters, so its type has its size, and the
-//         : text is made here to have it.
 INTERNAL EvalIRTreeAndType
 FLAPFlightTree(
     Arena* MemPool,
@@ -483,12 +467,6 @@ FLAPFlightTree(
     return Result;
 }
 
-// NOTE(nc): the end of every access. the watch draws the name of a row
-//         : from the display name of its type, so a tree that was found
-//         : has one. a tree that was not found has a message at its
-//         : place in the expression, so the cell says what is not
-//         : there. the ident function has no expression: the eval has
-//         : its own message for a name.
 INTERNAL void
 FLAPFlightTreeEnd(
     Arena* MemPool,
@@ -551,9 +529,6 @@ AppFlightSpaceRead(EvalSpace Space, OUT void* Data, r1u64 Range)
         Size = Count * FLI_SECTION_ELEMENT_SIZE_TABLE[Index];
     }
 
-    // NOTE(nc): a reader of a string asks for more than the string has,
-    //         : so a range that starts in the data is read as far as the
-    //         : data goes, and the rest of it is zero.
     b32 Result = (Base && Range.Min <= Range.Max && Range.Min < Size);
 
     if (Result) {
@@ -568,7 +543,6 @@ AppFlightSpaceRead(EvalSpace Space, OUT void* Data, r1u64 Range)
     return Result;
 }
 
-// NOTE(nc): the row that the tree of a table or of a row is at
 INTERNAL u8*
 FLAPFlightRowFromExt(FLAPFlightIRExt* Ext)
 {
@@ -586,8 +560,6 @@ FLAPFlightRowFromExt(FLAPFlightIRExt* Ext)
     return Result;
 }
 
-// NOTE(nc): the last row with this name whose index is in the range,
-//         : or zero. the first row of every table is its null row.
 INTERNAL u32
 FLAPFlightIndexFromName(
     FLIParsed* FLI,
@@ -659,8 +631,6 @@ FLAPStrIsIdentifier(Str8 String)
     return Result;
 }
 
-// NOTE(nc): what a filter is matched with for a flight: its path, and
-//         : for a flight that is loaded, its vehicle and its firmware.
 Str8
 FLAPFlightFilterText(Arena* MemPool, Str8 Path)
 {
@@ -704,9 +674,6 @@ FLAPFlightFilterText(Arena* MemPool, Str8 Path)
     return Result;
 }
 
-// NOTE(nc): the config of a flight of the list, by its place in the
-//         : list, which is what the flight register has, or by its key,
-//         : which is what a place in a flight has.
 INTERNAL ConfigNode*
 FLAPFlightConfigFromIndex(u32 Index)
 {
@@ -752,9 +719,6 @@ FLAPFlightConfigFromKey(FLIKey Key)
     return Result;
 }
 
-// NOTE(nc): the flight of the list with this path, or with this file
-//         : name. the key is made from the path of the list, so it is
-//         : the key of the flight that the views show.
 EVAL_TYPE_ACCESS_FUNC_DEF(Flights)
 {
     EvalIRTreeAndType Result = {
@@ -877,9 +841,6 @@ EVAL_TYPE_EXPAND_RANGE_FUNC_DEF(Flights)
     }
 }
 
-// NOTE(nc): what the tree on the left of an access is at: its flight,
-//         : its table and its offset. the flight is asked for one time
-//         : here, for the access and for the expansion.
 EVAL_TYPE_IR_EXT_FUNC_DEF(Flight)
 {
     FLAPFlightIRExt* Ext = ArenaPushArrayZero(MemPool, FLAPFlightIRExt, 1);
@@ -915,9 +876,6 @@ EVAL_TYPE_IR_EXT_FUNC_DEF(Flight)
     return Result;
 }
 
-// NOTE(nc): a member of a flight, by its name: one row or one table.
-//         : the first element of a table of the FLI is its null, so a
-//         : member that is one row is the last row of its table.
 INTERNAL EvalIRTreeAndType
 FLAPFlightRootTree(Arena* MemPool, FLIParsed* FLI, FLIKey Key, Str8 Name)
 {
@@ -935,9 +893,6 @@ FLAPFlightRootTree(Arena* MemPool, FLIParsed* FLI, FLIKey Key, Str8 Name)
         if (!StrMatch(Member->Name, Name, 0))
             continue;
 
-        // NOTE(nc): a flight that is not loaded has no rows, so a member
-        //         : of it is the text that says so. the frame is asked
-        //         : for again, so the text goes when it is loaded.
         if (FLI == EMPTY_FLI_PARSED_VALUE) {
             Result = FLAPFlightTree(
                 MemPool,
@@ -966,11 +921,6 @@ FLAPFlightRootTree(Arena* MemPool, FLIParsed* FLI, FLIKey Key, Str8 Name)
             }
         }
 
-        // NOTE(nc): the columns lens over the type of the table. the
-        //         : name of the member is under the lens, so two
-        //         : tables with the same count of columns are two
-        //         : types: a constructed type is not found by its
-        //         : arguments.
         EvalTypeKey TypeKey = FLAPFlightTypeKey(Member->Kind);
         EvalExpr* Columns[ARRAY_COUNT(Member->Columns)] = {};
         u64 ColumnsCount = 0;
@@ -1088,8 +1038,6 @@ EVAL_TYPE_EXPAND_RANGE_FUNC_DEF(FlightRoot)
     }
 }
 
-// NOTE(nc): a row of a table, by its index, or for a table whose rows
-//         : have names, by its name.
 EVAL_TYPE_ACCESS_FUNC_DEF(FlightTable)
 {
     FLAPFlightIRExt* Ext = (FLAPFlightIRExt*) LHSIRTree->UserData;
@@ -1129,9 +1077,6 @@ EVAL_TYPE_ACCESS_FUNC_DEF(FlightTable)
         );
     }
 
-    // NOTE(nc): a row that is found by its index has the name of its
-    //         : string, so a message is read in the list. with no
-    //         : string its name is its index.
     Str8 Name = {};
 
     if (Expr->Kind == EVAL_EXPR_KIND_MEMBER_ACCESS) {
@@ -1157,8 +1102,6 @@ EVAL_TYPE_ACCESS_FUNC_DEF(FlightTable)
     return Result;
 }
 
-// NOTE(nc): the rows of a table, without its null row. with a filter,
-//         : and only then, the names of all the rows are read.
 EVAL_TYPE_EXPAND_INFO_FUNC_DEF(FlightTable)
 {
     FLAPFlightIRExt* Ext = (FLAPFlightIRExt*) Eval.IRTree.UserData;
@@ -1234,17 +1177,12 @@ EVAL_TYPE_EXPAND_RANGE_FUNC_DEF(FlightTable)
             );
         }
 
-        // NOTE(nc): a name that is not an identifier can not be a
-        //         : member, so its row is found by its index.
         Evals[I] = FLAPStrIsIdentifier(Name)
             ? EvalEvalWrapFmt(Eval, "$.%S", PRINT_STR(Name))
             : EvalEvalWrapFmt(Eval, "$[%u]", Row);
     }
 }
 
-// NOTE(nc): a member of a row: a value in the row, a string that the
-//         : row has the index of, or for a field, a value of its
-//         : column. a message type also has its fields, by name.
 EVAL_TYPE_ACCESS_FUNC_DEF(FlightRow)
 {
     FLAPFlightIRExt* Ext = (FLAPFlightIRExt*) LHSIRTree->UserData;
@@ -1296,9 +1234,6 @@ EVAL_TYPE_ACCESS_FUNC_DEF(FlightRow)
             u32 ColumnIndex = ((FLIField*) Row)->ColumnIndex;
             EvalTypeKey TypeKey = EvalTypeKeyBasic(Member->Kind);
 
-            // NOTE(nc): the plot of a field is its column under the lens
-            //         : that draws it. its value is the mean, so the row
-            //         : says something before it is opened.
             if (Member->Source == FLAP_FLIGHT_SOURCE_KIND_PLOT) {
                 TypeKey = EvalTypeKeyConstruct(
                     __Params.Kind = EVAL_TYPE_KIND_LENS,
@@ -1418,9 +1353,6 @@ EVAL_TYPE_EXPAND_RANGE_FUNC_DEF(FlightRow)
     }
 }
 
-// NOTE(nc): all the fields of a flight as one list, each by the name of
-//         : its message type and its own name: fields["ATT.Roll"]. it is
-//         : the row that types.ATT.Roll is.
 EVAL_TYPE_ACCESS_FUNC_DEF(FlightFields)
 {
     FLAPFlightIRExt* Ext = (FLAPFlightIRExt*) LHSIRTree->UserData;
@@ -1491,9 +1423,6 @@ EVAL_TYPE_ACCESS_FUNC_DEF(FlightFields)
     return Result;
 }
 
-// NOTE(nc): a field is in the list when the filter is in its name with
-//         : the name of its message type before it, so "att" finds all
-//         : the fields of ATT and "roll" finds the Roll of each type.
 EVAL_TYPE_EXPAND_INFO_FUNC_DEF(FlightFields)
 {
     FLAPFlightIRExt* Ext = (FLAPFlightIRExt*) Eval.IRTree.UserData;
@@ -1621,10 +1550,6 @@ EV_EXPAND_RULE_INFO_FUNC_DEF(FlightColumn)
     return Result;
 }
 
-// NOTE(nc): a name that nothing else has is a name of the flight of the
-//         : flight register: a member of the flight, as flight:"a.bin"
-//         : has them, or one of its message types. so ATT.Roll is the
-//         : field of the active flight, and fields is all of its fields.
 EvalIRTreeAndType
 AppFlightIdent(Arena* MemPool, Str8 String)
 {
@@ -1678,9 +1603,6 @@ AppFlightIdent(Arena* MemPool, Str8 String)
                 );
             }
         } else if (Result.Root == EMPTY_EVAL_IR_NODE_VALUE) {
-            // NOTE(nc): the message types of a flight that is not
-            //         : loaded are not known, so the name is asked for
-            //         : again.
             AppRequestFrame();
         }
 
