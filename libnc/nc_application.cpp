@@ -2063,7 +2063,7 @@ Str8 APP_REGISTERS_SLOT_CODE_NAME_TABLE[APP_REGISTERS_SLOT_COUNT] = {
     Str8Lit("FilePath"),
     Str8Lit("Cursor"),
     Str8Lit("Mark"),
-    Str8Lit("FlightIndex"),
+    Str8Lit("Flight"),
     Str8Lit("TimeUSecs"),
     Str8Lit("TextKey"),
     Str8Lit("Expression"),
@@ -2136,8 +2136,8 @@ r1u64 APP_REGISTERS_SLOT_RANGE_TABLE[APP_REGISTERS_SLOT_COUNT] = {
         OFFSETOF(AppRegisters, Mark) + sizeof(TextPoint)
     },
     {
-        OFFSETOF(AppRegisters, FlightIndex),
-        OFFSETOF(AppRegisters, FlightIndex) + sizeof(u32)
+        OFFSETOF(AppRegisters, Flight),
+        OFFSETOF(AppRegisters, Flight) + sizeof(u128)
     },
     {
         OFFSETOF(AppRegisters, TimeUSecs),
@@ -12532,44 +12532,6 @@ AppFrame(void)
                         }
                     } break;
 
-                    case APP_COMMAND_KIND_PIN_FLIGHT: {
-                        ConfigNode* Tab = ConfigNodeFromID(Registers()->Tab);
-                        ConfigNode* Flight = ConfigNodeChildFromStr(
-                            Tab,
-                            "flight"_s8
-                        );
-                        ConfigNodePtrList FileList = ConfigNodeTopLevelListFromStr(
-                            Scratch.MemPool,
-                            "file"_s8
-                        );
-                        ConfigNodePtrArray Files = ConfigNodePtrArrayFromList(
-                            Scratch.MemPool,
-                            &FileList
-                        );
-                        u32 Active = AppActiveFlightIndex();
-
-                        // NOTE(nc): a tab with no pin shows the active
-                        //         : flight, so that is the flight that it
-                        //         : is pinned to.
-                        if (!StrMatch(Tab->String, "flv_view"_s8, 0)) {
-                            LogError("only a tab of an FLV file has a flight to pin");
-                        } else if (Flight->Head->String.Size) {
-                            ConfigNodeRelease(APP_STATE->Config, Flight);
-                        } else if (Active >= Files.Count) {
-                            LogError("there is no active flight to pin");
-                        } else {
-                            ConfigNodeNewReplace(
-                                APP_STATE->Config,
-                                ConfigNodeChildFromStrOrAlloc(
-                                    APP_STATE->Config,
-                                    Tab,
-                                    "flight"_s8
-                                ),
-                                Files.V[Active]->Head->String
-                            );
-                        }
-                    } break;
-
                     case APP_COMMAND_KIND_FIND_COLUMN: {
                         if (Registers()->Expression.Size) {
                             AppCmd(
@@ -14353,10 +14315,7 @@ AppFrame(void)
         ++APP_STATE->CommandsGeneration;
     }
 
-    // NOTE(nc): the default of the flight register is the active flight.
-    //         : it is set after the commands, which can change the list
-    //         : of the flights, and before the windows are built.
-    Registers()->FlightIndex = AppActiveFlightIndex();
+    Registers()->Flight = AppActiveFlight();
 
     f32 MasterAnimationsF = (f32) !!AppSettingFromNameB32("animations"_s8);
     f32 MenuAnimationsF = (f32) !!AppSettingFromNameB32("menu_animations"_s8);

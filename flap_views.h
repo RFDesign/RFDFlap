@@ -76,8 +76,6 @@ struct FLAPViewTabCtx {
     ConfigNode*       View;
     ConfigNode*       RootConfig;
     FLVUnit const*    Unit;
-    FLIKey const*     Keys;
-    u64               KeysCount;
     FLVRenderItem*    Items;
     FLVRenderItem**   NodeItems;
     FLIParsed*        FLI;
@@ -85,12 +83,13 @@ struct FLAPViewTabCtx {
     ConfigID          FirstTable;
     ConfigID          FirstGraph;
     ConfigID          FirstMap;
-    u32               Flight;
+    FLIKey            Flight;
     u32               GraphSettings;
     FLAPGraphTimeKind GraphTimeKind;
     u32               Root;
     u32               Node;
     u32               Emit;
+    u32               __Padding;
 };
 
 struct FLAPFlightSet {

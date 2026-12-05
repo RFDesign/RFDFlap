@@ -67,7 +67,7 @@ struct FLAPFlightIRExt {
     FLIKey         Key;
     u64            Offset;
     FLISectionKind Section;
-    u32            __Padding;
+    u32            Row;
 };
 
 struct FLAPFlightRowsAccel {
@@ -86,9 +86,11 @@ struct FLAPFlightFieldsAccel {
 
 // @functions__________________________________________________________________
 Str8 FLAPFlightFilterText(Arena* MemPool, Str8 Path);
-ConfigNode* FLAPFlightConfigFromIndex(u32 Index);
 ConfigNode* FLAPFlightConfigFromKey(FLIKey Key);
 EvalIRTreeAndType FLAPFlightRootTree(Arena* MemPool, FLIParsed* FLI, FLIKey Key, Str8 Name);
+FLAPFlightIRExt FLAPFlightExtFromSpace(EvalSpace Space, u64 Offset);
+u8* FLAPFlightRowFromExt(FLAPFlightIRExt* Ext);
+Str8 FLAPFlightInfoExprFromPath(Arena* MemPool, Str8 Path);
 
 EVAL_TYPE_ACCESS_FUNC_DEF(Flights);
 EVAL_TYPE_EXPAND_INFO_FUNC_DEF(Flights);

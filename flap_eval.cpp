@@ -491,6 +491,40 @@ FLAPFlightTreeEnd(
     }
 }
 
+FLAPFlightIRExt
+FLAPFlightExtFromSpace(EvalSpace Space, u64 Offset)
+{
+    FLAPFlightIRExt Result = {};
+
+    Result.FLI = EMPTY_FLI_PARSED_VALUE;
+
+    if (Space.Kind == APP_EVAL_SPACE_KIND_FLIGHT) {
+        Result.Key.U64[0] = Space.U64s[0];
+        Result.Key.U64[1] = Space.U64s[1];
+        Result.Offset = Offset;
+        Result.FLI = FLIParsedFromKey(
+            APP_STATE->FrameAccess,
+            Result.Key,
+            FALSE,
+            0
+        );
+
+        if ((u8) (Space.U64s[2] >> 32) == FLAP_FLIGHT_SUB_KIND_TABLE)
+            Result.Section = (FLISectionKind) (u32) Space.U64s[2];
+
+        if (
+            Result.Section != FLI_SECTION_KIND_NULL &&
+            Result.Section < FLI_SECTION_KIND_COUNT
+        ) {
+            Result.Row = (u32) (
+                Offset / FLI_SECTION_ELEMENT_SIZE_TABLE[Result.Section]
+            );
+        }
+    }
+
+    return Result;
+}
+
 u64
 AppFlightSpaceGen(void)
 {
@@ -502,31 +536,25 @@ AppFlightSpaceGen(void)
 b32
 AppFlightSpaceRead(EvalSpace Space, OUT void* Data, r1u64 Range)
 {
-    FLIKey Key = {};
-
-    Key.U64[0] = Space.U64s[0];
-    Key.U64[1] = Space.U64s[1];
-
-    FLIParsed* FLI = FLIParsedFromKey(APP_STATE->FrameAccess, Key, FALSE, 0);
-    u32 Index = (u32) Space.U64s[2];
+    FLAPFlightIRExt Ext = FLAPFlightExtFromSpace(Space, 0);
     TempArena Scratch = GetScratch(NULL, 0);
     u8* Base = NULL;
     u64 Size = 0;
 
     if ((u8) (Space.U64s[2] >> 32) == FLAP_FLIGHT_SUB_KIND_TEXT) {
-        Str8 Text = FLAPFlightText(Scratch.MemPool, FLI, Space.U64s[2]);
+        Str8 Text = FLAPFlightText(Scratch.MemPool, Ext.FLI, Space.U64s[2]);
 
         Base = Text.Str;
         Size = Text.Size;
-    } else if (Index < FLI_SECTION_KIND_COUNT) {
+    } else if (Ext.Section < FLI_SECTION_KIND_COUNT) {
         u64 Count = 0;
 
         Base = (u8*) FLISectionRawTableFromKind(
-            FLI,
-            (FLISectionKind) Index,
+            Ext.FLI,
+            Ext.Section,
             &Count
         );
-        Size = Count * FLI_SECTION_ELEMENT_SIZE_TABLE[Index];
+        Size = Count * FLI_SECTION_ELEMENT_SIZE_TABLE[Ext.Section];
     }
 
     b32 Result = (Base && Range.Min <= Range.Max && Range.Min < Size);
@@ -543,7 +571,7 @@ AppFlightSpaceRead(EvalSpace Space, OUT void* Data, r1u64 Range)
     return Result;
 }
 
-INTERNAL u8*
+u8*
 FLAPFlightRowFromExt(FLAPFlightIRExt* Ext)
 {
     u64 Count = 0;
@@ -670,6 +698,18 @@ FLAPFlightFilterText(Arena* MemPool, Str8 Path)
             PRINT_STR(Str(Firmware, FirmwareSize))
         );
     }
+
+    return Result;
+}
+
+Str8
+FLAPFlightInfoExprFromPath(Arena* MemPool, Str8 Path)
+{
+    Str8 Result = ArenaPushStrFmt(
+        MemPool,
+        "flight:\"%S\".info",
+        PRINT_STR(EVEscapedFromRawStr(MemPool, Path))
+    );
 
     return Result;
 }
@@ -856,16 +896,7 @@ EVAL_TYPE_IR_EXT_FUNC_DEF(Flight)
         Str8 ByteCode = EvalByteCodeFromOpList(Scratch.MemPool, &OpList);
         EvalInterp Interp = EvalInterpret(ByteCode);
 
-        Ext->Key.U64[0] = Interp.Space.U64s[0];
-        Ext->Key.U64[1] = Interp.Space.U64s[1];
-        Ext->Section = (FLISectionKind) (u32) Interp.Space.U64s[2];
-        Ext->Offset = Interp.Value.U64;
-        Ext->FLI = FLIParsedFromKey(
-            APP_STATE->FrameAccess,
-            Ext->Key,
-            FALSE,
-            0
-        );
+        *Ext = FLAPFlightExtFromSpace(Interp.Space, Interp.Value.U64);
         ReleaseScratch(Scratch);
     }
 
@@ -1556,10 +1587,12 @@ AppFlightIdent(Arena* MemPool, Str8 String)
     EvalIRTreeAndType Result = {
         EMPTY_EVAL_IR_NODE_VALUE
     };
-    ConfigNode* File = FLAPFlightConfigFromIndex(Registers()->FlightIndex);
 
-    if (File != EMPTY_CFG_NODE_VALUE) {
-        FLIKey Key = FLIKeyFromPathTimeStamp(File->Head->String, 0);
+    FLIKey Key = {};
+
+    MemCpy(&Key, &Registers()->Flight, sizeof(Key));
+
+    if (Key != FLIKey{}) {
         FLIParsed* FLI = FLIParsedFromKey(
             APP_STATE->FrameAccess,
             Key,

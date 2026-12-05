@@ -51,7 +51,7 @@ enum AppRegistersSlot {
     APP_REGISTERS_SLOT_FILE_PATH,
     APP_REGISTERS_SLOT_CURSOR,
     APP_REGISTERS_SLOT_MARK,
-    APP_REGISTERS_SLOT_FLIGHT_INDEX,
+    APP_REGISTERS_SLOT_FLIGHT,
     APP_REGISTERS_SLOT_TIME_USECS,
     APP_REGISTERS_SLOT_TEXT_KEY,
     APP_REGISTERS_SLOT_EXPRESSION,
@@ -403,7 +403,7 @@ enum AppCodeColourSlotKind {
     X.FilePath = Registers()->FilePath,                               \
     X.Cursor = Registers()->Cursor,                                   \
     X.Mark = Registers()->Mark,                                       \
-    X.FlightIndex = Registers()->FlightIndex,                         \
+    X.Flight = Registers()->Flight,                                   \
     X.TimeUSecs = Registers()->TimeUSecs,                             \
     X.TextKey = Registers()->TextKey,                                 \
     X.Expression = Registers()->Expression,                           \
@@ -559,7 +559,7 @@ struct AppRegisters {
     Str8                 FilePath;
     TextPoint            Cursor;
     TextPoint            Mark;
-    u32                  FlightIndex;
+    u128                 Flight;
     u64                  TimeUSecs;
     CKey                 TextKey;
     Str8                 Expression;
@@ -1212,7 +1212,7 @@ EV_EXPAND_RULE_INFO_FUNC_DEF(FlightColumn);
 
 extern void AppViewUI(r2f32 Rect);
 extern void AppFileRecorded(Str8 Path);
-extern u32 AppActiveFlightIndex(void);
+extern u128 AppActiveFlight(void);
 extern EvalTypeKey AppFlightsTypeKey(void);
 extern u64 AppFlightSpaceGen(void);
 extern b32 AppFlightSpaceRead(EvalSpace Space, OUT void* Data, r1u64 Range);

@@ -27,6 +27,17 @@ global readonly Str8 FLAP_GRAPH_HOLD_NAME_TABLE[2][2] = {
     }
 };
 
+void
+AppFlightActivate(EvalEval Eval)
+{
+    ConfigNode* File = FLAPFlightConfigFromKey(
+        FLAPFlightExtFromSpace(Eval.Space, 0).Key
+    );
+
+    if (File != EMPTY_CFG_NODE_VALUE)
+        FLAPFlightActivate(File);
+}
+
 Str8 
 AppViewFilePath(void)
 {
@@ -87,22 +98,6 @@ FLAPFlightActivate(ConfigNode* File)
     AppRequestFrame();
 }
 
-void
-AppFlightActivate(EvalEval Eval)
-{
-    FLIKey Key = {};
-
-    Key.U64[0] = Eval.Space.U64s[0];
-    Key.U64[1] = Eval.Space.U64s[1];
-
-    ConfigNode* File = (Eval.Space.Kind == APP_EVAL_SPACE_KIND_FLIGHT)
-        ? FLAPFlightConfigFromKey(Key)
-        : EMPTY_CFG_NODE_VALUE;
-
-    if (File != EMPTY_CFG_NODE_VALUE)
-        FLAPFlightActivate(File);
-}
-
 INTERNAL r1u64
 FLAPTimeRangeCentre(r1u64 Range, u64 TimeUSecs)
 {
@@ -142,8 +137,8 @@ FLAPFlightSetFromConfig(Arena* MemPool)
     return Result;
 }
 
-u32
-AppActiveFlightIndex(void)
+u128
+AppActiveFlight(void)
 {
     TempArena Scratch = GetScratch(NULL, 0);
     ConfigNodePtrList FileList = ConfigNodeTopLevelListFromStr(
@@ -154,23 +149,29 @@ AppActiveFlightIndex(void)
         ConfigNodeChildFromStr(ConfigNodeRoot(), "transient"_s8),
         "flight"_s8
     )->Head->String;
-    u32 Result = U32_MAX;
-    u32 Index = 0;
+    ConfigNode* Active = EMPTY_CFG_NODE_VALUE;
+    u128 Result = {};
 
-    for (ConfigNodePtrNode* N = FileList.Head; N; N = N->Next, ++Index) {
+    for (ConfigNodePtrNode* N = FileList.Head; N; N = N->Next) {
         if (!FLAPFlightIsChecked(N->V))
             continue;
 
-        if (Result == U32_MAX)
-            Result = Index;
+        if (Active == EMPTY_CFG_NODE_VALUE)
+            Active = N->V;
 
         if (
             ActivePath.Size &&
             PathMatchNormalised(N->V->Head->String, ActivePath)
         ) {
-            Result = Index;
+            Active = N->V;
             break;
         }
+    }
+
+    if (Active != EMPTY_CFG_NODE_VALUE) {
+        FLIKey Key = FLIKeyFromPathTimeStamp(Active->Head->String, 0);
+
+        MemCpy(&Result, &Key, sizeof(Key));
     }
 
     ReleaseScratch(Scratch);
@@ -331,7 +332,7 @@ FLAPTabImageExport(FLAPViewTabCtx* Ctx, FLAPGraphCaptureKind Kind)
 {
     TempArena Scratch = GetScratch(NULL, 0);
     FLVUnit const* Unit = Ctx->Unit;
-    FLIKey Flight = Ctx->Keys[Ctx->Flight];
+    FLIKey Flight = Ctx->Flight;
     FLAPRasterOptions Options = FLAPRasterOptionsFromCtx(Ctx);
     v2i32 Size = Vec(
         (i32) FLAP_RASTER_TAB_WIDTH,
@@ -654,7 +655,7 @@ FLAP_CHILD_FUNC_SIG(Graph)
     Params.AnalysisIndex = Node->AnalysisIndex;
     Params.MemPool = State->ColumnsMemPool;
     Params.UnitHash = Ctx->Unit->Hash;
-    Params.Flight = Ctx->Keys[Ctx->Flight];
+    Params.Flight = Ctx->Flight;
     Params.View = Config->ID;
     Params.SettingsView = Ctx->View->ID;
     Params.Key = Ctx->Node;
@@ -678,7 +679,7 @@ FLAP_CHILD_FUNC_SIG(Graph)
             &Options,
             &Canvas,
             Ctx->Acc,
-            Ctx->Keys[Ctx->Flight],
+            Ctx->Flight,
             Ctx->FLI,
             Program,
             Ctx->Items,
@@ -762,7 +763,7 @@ FLAP_CHILD_FUNC_SIG(Map)
         ? &Ctx->State->GraphClock
         : NULL;
     Params.UnitHash = Ctx->Unit->Hash;
-    Params.Flight = Ctx->Keys[Ctx->Flight];
+    Params.Flight = Ctx->Flight;
     Params.SettingsView = Ctx->View->ID;
     Params.Key = Ctx->Node;
     Params.Settings = Ctx->GraphSettings;
@@ -861,7 +862,7 @@ FLAP_CHILD_FUNC_SIG(Table)
     Params.Scroll = &ScrollPosition.Y;
     Params.Cursor = &State->Cursor;
     Params.Mark = &State->Mark;
-    Params.Flight = Ctx->Keys[Ctx->Flight];
+    Params.Flight = Ctx->Flight;
     Params.HeadEmit = Ctx->Emit;
     Params.Key = Ctx->Node;
 
@@ -1529,7 +1530,7 @@ INTERNAL void
 FLAPGraphClockResolve(FLAPViewTabCtx* Ctx)
 {
     FLAPGraphClock* Clock = &Ctx->State->GraphClock;
-    FLIKey Flight = Ctx->Keys[Ctx->Flight];
+    FLIKey Flight = Ctx->Flight;
 
     if (Clock->IsResolved && Clock->Flight == Flight)
         return;
@@ -1656,15 +1657,17 @@ APP_VIEW_UI_FUNC_DEF(FlightColumn)
     FLAPColumnViewState* State = GetAppViewState(FLAPColumnViewState);
     Access* Acc = APP_STATE->FrameAccess;
     ConfigNode* Config = ConfigNodeFromID(Registers()->View);
-    u32 ColumnIndex = (u32) (Eval.Value.U64 / sizeof(FLIColumn));
-    FLIKey Flight = {};
+    FLAPFlightIRExt Place = FLAPFlightExtFromSpace(
+        Eval.Space,
+        Eval.Value.U64
+    );
+    u32 ColumnIndex = (Place.Section == FLI_SECTION_KIND_COLUMNS)
+        ? Place.Row
+        : 0;
+    FLIKey Flight = Place.Key;
+    FLIParsed* FLI = Place.FLI;
     u64 ColumnsCount = 0;
     Str8 Message = {};
-
-    Flight.U64[0] = Eval.Space.U64s[0];
-    Flight.U64[1] = Eval.Space.U64s[1];
-
-    FLIParsed* FLI = FLIParsedFromKey(Acc, Flight, FALSE, 0);
 
     FLISectionRawTableFromKind(FLI, FLI_SECTION_KIND_COLUMNS, &ColumnsCount);
 
@@ -1846,25 +1849,48 @@ APP_VIEW_UI_FUNC_DEF(FLVView)
         0
     );
     Str8 Message = ""_s8;
-    Str8 PinnedPath = ConfigNodeChildFromStr(
-        ConfigNodeFromID(Registers()->View),
-        "flight"_s8
-    )->Head->String;
-    u32 FlightIndex = Registers()->FlightIndex;
+    ConfigNode* View = ConfigNodeFromID(Registers()->View);
+    Str8 PinnedPath = ConfigNodeChildFromStr(View, "flight"_s8)->Head->String;
+    Str8 FlightPath = {};
+    FLIKey Active = {};
+    FLIKey Flight = {};
 
-    if (PinnedPath.Size) {
-        FlightIndex = U32_MAX;
+    MemCpy(&Active, &Registers()->Flight, sizeof(Active));
 
-        for (u64 Index = 0; Index < Flights.Files.Count; ++Index) {
-            if (
-                PathMatchNormalised(
-                    Flights.Files.V[Index]->Head->String,
-                    PinnedPath
-                )
-            ) {
-                FlightIndex = (u32) Index;
-                break;
-            }
+    for (u64 Index = 0; Index < Flights.Files.Count; ++Index) {
+        Str8 FilePath = Flights.Files.V[Index]->Head->String;
+        b32 IsShown = PinnedPath.Size
+            ? PathMatchNormalised(FilePath, PinnedPath)
+            : (Flights.Keys.V[Index] == Active);
+
+        if (IsShown) {
+            Flight = Flights.Keys.V[Index];
+            FlightPath = FilePath;
+            break;
+        }
+    }
+
+    for (AppCommand* Cmd = NULL; AppNextViewCommand(&Cmd); ) {
+        if (AppCommandKindFromStr(Cmd->Name) != APP_COMMAND_KIND_PIN_FLIGHT)
+            continue;
+
+        if (PinnedPath.Size) {
+            ConfigNodeRelease(
+                APP_STATE->Config,
+                ConfigNodeChildFromStr(View, "flight"_s8)
+            );
+        } else if (FlightPath.Size) {
+            ConfigNodeNewReplace(
+                APP_STATE->Config,
+                ConfigNodeChildFromStrOrAlloc(
+                    APP_STATE->Config,
+                    View,
+                    "flight"_s8
+                ),
+                FlightPath
+            );
+        } else {
+            LogError("there is no active flight to pin");
         }
     }
  
@@ -1883,29 +1909,22 @@ APP_VIEW_UI_FUNC_DEF(FLVView)
         AppStoreViewScrollPosition(ScrollPosition);
     } else if (!Flights.Keys.Count) {
         Message = "There are no flights in the list."_s8;
-    } else if (PinnedPath.Size && FlightIndex == U32_MAX) {
+    } else if (PinnedPath.Size && Flight == FLIKey{}) {
         Message = ArenaPushStrFmt(
             Scratch.MemPool,
             "The pinned flight \"%S\" is not in the list.",
             PRINT_STR(StrSkipLastSlash(PinnedPath))
         );
-    } else if (FlightIndex >= Flights.Keys.Count) {
+    } else if (Flight == FLIKey{}) {
         Message = "No flight is selected."_s8;
     } else {
-        FLIParsed* FLI = FLIParsedFromKey(
-            Acc,
-            Flights.Keys.V[FlightIndex],
-            FALSE,
-            0
-        );
+        FLIParsed* FLI = FLIParsedFromKey(Acc, Flight, FALSE, 0);
  
         if (FLI == EMPTY_FLI_PARSED_VALUE) {
             Message = "loading flight..."_s8;
             AppRequestFrame();
         } else {
             FLAPViewTabCtx Ctx = {};
-            ConfigNode* View = ConfigNodeFromID(Registers()->View);
-            FLIKey Flight = Flights.Keys.V[FlightIndex];
 
             if (
                 (State->UnitHash && State->UnitHash != Unit->Hash) ||
@@ -1925,9 +1944,7 @@ APP_VIEW_UI_FUNC_DEF(FLVView)
             State->UnitHash = Unit->Hash;
             Ctx.Acc = Acc;
             Ctx.Unit = Unit;
-            Ctx.Keys = Flights.Keys.V;
-            Ctx.KeysCount = Flights.Keys.Count;
-            Ctx.Flight = FlightIndex;
+            Ctx.Flight = Flight;
             Ctx.FLI = FLI;
             Ctx.State = State;
             Ctx.View = View;
@@ -2132,40 +2149,24 @@ APP_VIEW_UI_FUNC_DEF(FLVView)
 
                     case APP_COMMAND_KIND_FIND_MESSAGE: {
                         EvalEval Found = EvalEvalFromStr(Cmd->Regs->Expression);
-                        FLIKey Key = {};
-                        u64 Count = 0;
-                        u64 Row = Found.Value.U64 / sizeof(FLIMessage);
-
-                        Key.U64[0] = Found.Space.U64s[0];
-                        Key.U64[1] = Found.Space.U64s[1];
-
-                        FLIParsed* Parsed = FLIParsedFromKey(
-                            APP_STATE->FrameAccess,
-                            Key,
-                            FALSE,
-                            0
-                        );
-
-                        FLISectionRawTableFromKind(
-                            Parsed,
-                            FLI_SECTION_KIND_MESSAGES,
-                            &Count
+                        FLAPFlightIRExt Place = FLAPFlightExtFromSpace(
+                            Found.Space,
+                            Found.Value.U64
                         );
 
                         if (
-                            Found.Space.Kind == APP_EVAL_SPACE_KIND_FLIGHT &&
-                            Found.Space.U64s[2] == FLI_SECTION_KIND_MESSAGES &&
-                            Row >= 1 &&
-                            Row < Count &&
+                            Place.Section == FLI_SECTION_KIND_MESSAGES &&
+                            Place.Row &&
+                            FLAPFlightRowFromExt(&Place) &&
                             Length(State->Graph.TimeRangeUSecs)
                         ) {
                             State->Graph.TimeRangeUSecs = FLAPTimeRangeCentre(
                                 State->Graph.TimeRangeUSecs,
                                 FLIElementFromNameIndex(
-                                    Parsed,
+                                    Place.FLI,
                                     Messages,
                                     MESSAGES,
-                                    (u32) Row
+                                    Place.Row
                                 )->TimeUSecs
                             );
                             AppRequestFrame();
@@ -2191,7 +2192,11 @@ APP_VIEW_UI_FUNC_DEF(FLVView)
             UISetNextPreferredSize(AXIS_2D_X, UI_PERCENT(1.0f, 0.0f));
             UISetNextPreferredSize(AXIS_2D_Y, UI_PERCENT(1.0f, 0.0f));
 
-            AppRegistersScope(__Registers.FlightIndex = Ctx.Flight) {
+            u128 FlightRegister = {};
+
+            MemCpy(&FlightRegister, &Flight, sizeof(Flight));
+
+            AppRegistersScope(__Registers.Flight = FlightRegister) {
                 FLAPLayoutUI(&Ctx, Rect);
             }
 
@@ -2544,9 +2549,9 @@ APP_VIEW_UI_FUNC_DEF(Explorer)
         Filter = Str(VS->QueryBuffer, VS->QueryStringSize);
     }
 
-    ConfigNode* ActiveFlight = (Registers()->FlightIndex < Flights.Count)
-        ? Flights.V[Registers()->FlightIndex]
-        : NULL;
+    FLIKey ActiveFlight = {};
+
+    MemCpy(&ActiveFlight, &Registers()->Flight, sizeof(ActiveFlight));
 
     Rows.V = ArenaPushArrayZero(
         Scratch.MemPool,
@@ -2685,7 +2690,10 @@ APP_VIEW_UI_FUNC_DEF(Explorer)
                             b32 IsActive = (
                                 IsFile &&
                                 Row->IsFlights &&
-                                Row->Files[0] == ActiveFlight
+                                FLIKeyFromPathTimeStamp(
+                                    Row->Files[0]->Head->String,
+                                    0
+                                ) == ActiveFlight
                             );
                             b32 IsOpen = FALSE;
                             UIBoxKind RowFlags = (
@@ -2918,15 +2926,9 @@ APP_VIEW_UI_FUNC_DEF(Explorer)
                             ) {
                                 AppSetHoverEval(
                                     UIMouse(),
-                                    ArenaPushStrFmt(
+                                    FLAPFlightInfoExprFromPath(
                                         Scratch.MemPool,
-                                        "flight:\"%S\".info",
-                                        PRINT_STR(
-                                            EVEscapedFromRawStr(
-                                                Scratch.MemPool,
-                                                Row->Files[0]->Head->String
-                                            )
-                                        )
+                                        Row->Files[0]->Head->String
                                     )
                                 );
                             }
