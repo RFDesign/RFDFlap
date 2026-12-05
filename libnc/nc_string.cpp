@@ -128,6 +128,7 @@
     }
 #endif
 
+// Push `Node` on to `List` and bump counts in `List`
 INTERNAL Str8Node*
 StrListPushNode(Str8List* List, Str8Node* Node)
 {
@@ -138,6 +139,7 @@ StrListPushNode(Str8List* List, Str8Node* Node)
     return Node;
 }
 
+// Push `Node` on to `List`, bump counts in `List` and assign `String` to `Node`
 INTERNAL Str8Node*
 StrListPushNodeSetStr(Str8List* List, Str8Node* Node, Str8 String)
 {
@@ -149,6 +151,7 @@ StrListPushNodeSetStr(Str8List* List, Str8Node* Node, Str8 String)
     return Node;
 }
 
+// Prepend `Node` to `List` and bump counts in `List`
 INTERNAL Str8Node*
 StrListPushNodeFront(Str8List* List, Str8Node* Node)
 {
@@ -159,6 +162,7 @@ StrListPushNodeFront(Str8List* List, Str8Node* Node)
     return Node;
 }
 
+// Prepend `Node` to `List`, bump counts in `List` and assign `String` to `Node`
 INTERNAL Str8Node*
 StrListPushNodeFrontSetStr(Str8List* List, Str8Node* Node, Str8 String)
 {
@@ -1553,7 +1557,7 @@ MQTTStrRawFromStr8(Arena* MemPool, Str8 String)
     }
 #endif
 
-internal force_inline char*
+INTERNAL char*
 U64ToCStr(u64 Val, char* BufferEnd)
 {
     char* BufferEndPtr = BufferEnd;
@@ -1866,8 +1870,17 @@ __VSNPrintf(char* Buffer, u64 BufferCount, char const* Fmt, va_list Args)
 
                 char TempBuffer[32];
                 char const* String = U64ToCStr(Val, TempBuffer + sizeof(TempBuffer));
+                i32 ValLen = (i32) ((TempBuffer + sizeof(TempBuffer) - 1) - String);
 
-                __VSN_WRITE_STR(String, (TempBuffer + sizeof(TempBuffer) - 1) - String);
+                if (!HaveMinus && Width > ValLen)
+                    for (i32 Index = 0; Index < Width - ValLen; ++Index)
+                        __VSN_WRITE_CHAR(HaveZero ? '0' : ' ');
+
+                __VSN_WRITE_STR(String, ValLen);
+
+                if (HaveMinus && Width > ValLen)
+                    for (i32 Index = 0; Index < Width - ValLen; ++Index)
+                        __VSN_WRITE_CHAR(' ');
             } break;
 
             case 'x':

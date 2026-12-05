@@ -107,6 +107,7 @@
     #include "linux/linux_time.cpp"
     #include "linux/linux_file.cpp"
     #include "linux/linux_net.cpp"
+    #include "linux/linux_http.cpp"
     #include "linux/linux_proc.cpp"
     #include "linux/linux_sync.cpp"
     #include "linux/linux_thread.cpp"
@@ -194,6 +195,44 @@
 #include "rad_lzb_simple/rad_lzb_simple.c"
 #include "martins_hash/md5.h"
 
+void* FLAPMapImageRealloc(void* Ptr, u64 OldSize, u64 NewSize);
+void* FLAPExportPNGRealloc(void* Ptr, u64 OldSize, u64 NewSize);
+
+#if !defined(STBI_INCLUDE_STB_IMAGE_H)
+    #define STBI_NO_STDIO
+    #define STBI_NO_HDR
+    #define STBI_NO_LINEAR
+    #define STBI_NO_THREAD_LOCALS
+    #define STBI_ONLY_JPEG
+    #define STB_IMAGE_STATIC
+    #define STBI_ASSERT(X)                            ASSERT(X)
+    #define STBI_MALLOC(Size)                         FLAPMapImageRealloc(NULL, 0, (u64) (Size))
+    #define STBI_REALLOC_SIZED(Ptr, OldSize, NewSize) FLAPMapImageRealloc((Ptr), (u64) (OldSize), (u64) (NewSize))
+    #define STBI_FREE(Ptr)                            ((void) (Ptr))
+    #define STB_IMAGE_IMPLEMENTATION
+    #include "stb_image.h"
+#endif
+
+#if !defined(STB_IMAGE_WRITE_INCLUDED)
+    #define STBI_WRITE_NO_STDIO
+    #define STB_IMAGE_WRITE_STATIC
+    #define STBIW_ASSERT(X)                            ASSERT(X)
+    #define STBIW_MALLOC(Size)                         FLAPExportPNGRealloc(NULL, 0, (u64) (Size))
+    #define STBIW_REALLOC_SIZED(Ptr, OldSize, NewSize) FLAPExportPNGRealloc((Ptr), (u64) (OldSize), (u64) (NewSize))
+    #define STBIW_FREE(Ptr)                            ((void) (Ptr))
+    #define STBIW_MEMMOVE(Dst, Src, Size)              MemMove((Dst), (Src), (Size))
+    #define STB_IMAGE_WRITE_IMPLEMENTATION
+    #define STB_IMAGE_WRITE_INCLUDED
+    #include "stb_image_write.h"
+#endif
+
+#if !defined(STB_INCLUDE_STB_DXT_H)
+    #define STB_DXT_STATIC
+    #define STBD_FABS(X) AbsF32((f32) (X))
+    #define STB_DXT_IMPLEMENTATION
+    #include "stb_dxt.h"
+#endif
+
 #if defined(NC_DEBUG)
     void
     AppRegisterLogEndpoints(void)
@@ -245,11 +284,15 @@ MainThreadBaseEntryPoint(int ArgC, char** ArgV)
     CInit();
     FSInit();
     // EditInit();
+
+#if !defined(NC_CLI)
     GraphicsInit();
     RendInit(&CLI);
     FontProviderInit();
     FontInit();
     UIInit();
+#endif
+
     FLIInit(&CLI);
 
     Handle* AsyncThreads = NULL;
@@ -266,6 +309,10 @@ MainThreadBaseEntryPoint(int ArgC, char** ArgV)
         AsyncThreadsCount = U64FromStr(AsyncThreadsCountString);
 
     AsyncThreadsCount = MAX(1, AsyncThreadsCount);
+
+#if defined(NC_CLI)
+    AsyncThreadsCount = 1;
+#endif
 
     Handle Barrier = BarrierAlloc(AsyncThreadsCount);
     LaneContext* LaneCtxs = ArenaPushArrayZero(
@@ -315,4 +362,4 @@ Update(void)
 }
 #else
     #error libnc.h should only be included once in any file of your choosing
-#endif // __LIBNC_H__
+#endif // __LIBNC_H_

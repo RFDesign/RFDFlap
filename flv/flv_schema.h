@@ -58,6 +58,7 @@ struct FLVSlot {
 
 // @functions__________________________________________________________________
 void FLVSchemaBuild(Arena* MemPool, FLIParsed** Flights, u32 FlightsCount, OUT FLVSchema* Schema);
+u64 Hash(FLIParsed* FLI);
 
 INTERNAL u32
 FLVSchemaFindMessage(FLVSchema const* Schema, NameIndex Name)

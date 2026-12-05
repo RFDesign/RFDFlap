@@ -44,6 +44,7 @@
 #include <X11/keysym.h>
 #include <X11/keysymdef.h>
 #include <poll.h>                   // NOTE: need to poll for clipboard selection event
+#include <curl/curl.h>
 
 // // @defines____________________________________________________________________
 #define _NET_WM_MOVERESIZE_SIZE_TOPLEFT      0

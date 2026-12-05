@@ -27,18 +27,6 @@
 #include "nc_window.h"
 #include "nc_log.h"
 
-#if !defined(STB_IMAGE_IMPLEMENTATION)
-    #define STBI_NO_STDIO
-    #define STB_IMAGE_IMPLEMENTATION
-    #include "stb_image.h"
-#endif
-
-// TODO(nc): Change CAD references and names to Diagram, CAD view is okay but
-// TODO    : within the running application it should be refered to as Diagram
-
-// TODO(nc): add canvas, cad, diagram, component, connection p&id colours to 
-// TODO    : to themes so users can customise and colours are not hard coded
-
 AppViewState              __EMPTY_APP_VIEW_STATE_VALUE;
 AppViewState* const       EMPTY_APP_VIEW_STATE_VALUE            = &__EMPTY_APP_VIEW_STATE_VALUE;
 AppWindowState            __EMPTY_APP_WINDOW_STATE_VALUE;
@@ -1098,15 +1086,15 @@ AppCommandKindInfo APP_COMMAND_KIND_INFO_TABLE[APP_COMMAND_KIND_COUNT] = {
     },
     {
         Str8Lit("export_graph_png"),
-        Str8Lit("Writes the graph that the mouse was last over to a PNG file, in the folder of the FLV file."),
-        Str8Lit("export,save,png,image,picture,graph,screenshot"),
+        Str8Lit("Writes the graph or the map that the mouse was last over to a PNG file, in the folder of the FLV file."),
+        Str8Lit("export,save,png,image,picture,graph,map,screenshot"),
         Str8Lit(""),
         APP_COMMAND_KIND_FLAG_LIST_IN_UI
     },
     {
         Str8Lit("copy_graph_image"),
-        Str8Lit("Copies the graph that the mouse was last over to the clipboard, as an image."),
-        Str8Lit("copy,clipboard,image,picture,graph,screenshot"),
+        Str8Lit("Copies the graph or the map that the mouse was last over to the clipboard, as an image."),
+        Str8Lit("copy,clipboard,image,picture,graph,map,screenshot"),
         Str8Lit(""),
         APP_COMMAND_KIND_FLAG_LIST_IN_UI
     },
@@ -1125,6 +1113,70 @@ AppCommandKindInfo APP_COMMAND_KIND_INFO_TABLE[APP_COMMAND_KIND_COUNT] = {
         APP_COMMAND_KIND_FLAG_LIST_IN_UI
     },
     {
+        Str8Lit("export_tab_png"),
+        Str8Lit("Writes all the views of the tab to one PNG file, in the folder of the FLV file."),
+        Str8Lit("export,save,png,image,picture,tab,all,screenshot"),
+        Str8Lit(""),
+        APP_COMMAND_KIND_FLAG_LIST_IN_UI
+    },
+    {
+        Str8Lit("copy_tab_image"),
+        Str8Lit("Copies all the views of the tab to the clipboard, as one image."),
+        Str8Lit("copy,clipboard,image,picture,tab,all,screenshot"),
+        Str8Lit(""),
+        APP_COMMAND_KIND_FLAG_LIST_IN_UI
+    },
+    {
+        Str8Lit("toggle_source"),
+        Str8Lit("Flips the tab between the analysis of its FLV file and the text of the file."),
+        Str8Lit("source,text,code,flv,analysis,view"),
+        Str8Lit("$tab,"),
+        APP_COMMAND_KIND_FLAG_LIST_IN_UI | APP_COMMAND_KIND_FLAG_LIST_IN_TAB
+    },
+    {
+        Str8Lit("pin_flight"),
+        Str8Lit("Keeps the tab on the active flight when another flight is made active. On a pinned tab, it takes the pin away."),
+        Str8Lit("pin,flight,compare,lock,keep"),
+        Str8Lit("$tab,"),
+        APP_COMMAND_KIND_FLAG_LIST_IN_UI | APP_COMMAND_KIND_FLAG_LIST_IN_TAB
+    },
+    {
+        Str8Lit("find_column"),
+        Str8Lit("Finds a column of the active flight by the name of its message or of its field, and shows it."),
+        Str8Lit("search,field,column,signal,message,plot,graph"),
+        Str8Lit(""),
+        APP_COMMAND_KIND_FLAG_LIST_IN_UI,
+        {
+            APP_QUERY_KIND_FLOATING | APP_QUERY_KIND_REQUIRED,
+            APP_REGISTERS_SLOT_STRING,
+            Str8Lit("fields")
+        }
+    },
+    {
+        Str8Lit("find_message"),
+        Str8Lit("Finds a message of the active flight by its text, and goes to its time in the analysis."),
+        Str8Lit("search,msg,text,statustext,log,time"),
+        Str8Lit(""),
+        APP_COMMAND_KIND_FLAG_LIST_IN_UI,
+        {
+            APP_QUERY_KIND_FLOATING | APP_QUERY_KIND_REQUIRED,
+            APP_REGISTERS_SLOT_STRING,
+            Str8Lit("messages")
+        }
+    },
+    {
+        Str8Lit("find_flight"),
+        Str8Lit("Finds a flight by its path, its vehicle or its firmware, and makes it the active flight."),
+        Str8Lit("search,flight,firmware,version,vehicle,active"),
+        Str8Lit(""),
+        APP_COMMAND_KIND_FLAG_LIST_IN_UI,
+        {
+            APP_QUERY_KIND_FLOATING | APP_QUERY_KIND_REQUIRED,
+            APP_REGISTERS_SLOT_STRING,
+            Str8Lit("flight")
+        }
+    },
+    {
         Str8Lit("explorer"),
         Str8Lit("Opens a tab that shows the flights and the View files."),
         Str8Lit("files,views,logs,bin,fli,flv,flights"),
@@ -1140,7 +1192,7 @@ AppCommandKindInfo APP_COMMAND_KIND_INFO_TABLE[APP_COMMAND_KIND_COUNT] = {
     }
 };
 
-BindingTableEntry APP_DEFAULT_BINDING_TABLE[90] = {
+BindingTableEntry APP_DEFAULT_BINDING_TABLE[92] = {
     {
         Str8Lit("inc_window_font_size"),
         {
@@ -1770,6 +1822,20 @@ BindingTableEntry APP_DEFAULT_BINDING_TABLE[90] = {
             INPUT_KIND_C,
             INPUT_MOD_KIND_CTRL | INPUT_MOD_KIND_SHIFT
         }
+    },
+    {
+        Str8Lit("export_tab_png"),
+        {
+            INPUT_KIND_E,
+            INPUT_MOD_KIND_CTRL | INPUT_MOD_KIND_ALT
+        }
+    },
+    {
+        Str8Lit("copy_tab_image"),
+        {
+            INPUT_KIND_C,
+            INPUT_MOD_KIND_CTRL | INPUT_MOD_KIND_ALT
+        }
     }
 };
 
@@ -1920,11 +1986,11 @@ Str8 APP_THEME_PRESET_CONFIG_STR_TABLE[APP_THEME_PRESET_COUNT] = {
     Str8Lit("theme:\n{\n  theme_colour:{tags: background, value: 0x272822ff}\n  theme_colour:{tags: \"alt background\", value: 0x2d2e27ff}\n  theme_colour:{tags: \"pop background\", value: 0x3e3d32ff}\n  theme_colour:{tags: \"fresh background\", value: 0x3e3d32ff}\n  theme_colour:{tags: \"match background\", value: 0x49483eff}\n  theme_colour:{tags: border, value: 0x49483eff}\n  theme_colour:{tags: text, value: 0xf8f8f2ff}\n  theme_colour:{tags: \"weak text\", value: 0xcfcfc2ff}\n  theme_colour:{tags: \"good text\", value: 0xa6e22eff}\n  theme_colour:{tags: \"neutral text\", value: 0x66d9efff}\n  theme_colour:{tags: \"bad text\", value: 0xf92672ff}\n  theme_colour:{tags: hover, value: 0xffffffff}\n  theme_colour:{tags: \"focus overlay\", value: 0xfd971f1c}\n  theme_colour:{tags: \"focus border\", value: 0xfd971fff}\n  theme_colour:{tags: cursor, value: 0xf8f8f0ff}\n  theme_colour:{tags: selection, value: 0x49483eff}\n  theme_colour:{tags: \"inactive background\", value: 0x0000002f}\n  theme_colour:{tags: drop_shadow, value: 0x0000007f}\n  theme_colour:{tags: \"good_pop background\", value: 0x3a4a23ff}\n  theme_colour:{tags: \"good_pop border\", value: 0xa6e22e80}\n  theme_colour:{tags: \"good_pop hover\", value: 0xe3f5d3ff}\n  theme_colour:{tags: \"good_pop weak text\", value: 0xe3f5d3ff}\n  theme_colour:{tags: \"bad_pop background\", value: 0x5a1d2cff}\n  theme_colour:{tags: \"bad_pop hover\", value: 0xf92672ff}\n  theme_colour:{tags: code_default, value: 0xf8f8f2ff}\n  theme_colour:{tags: code_symbol, value: 0xa6e22eff}\n  theme_colour:{tags: code_type, value: 0x66d9efff}\n  theme_colour:{tags: code_local, value: 0xf8f8f2ff}\n  theme_colour:{tags: code_register, value: 0xae81ffff}\n  theme_colour:{tags: code_keyword, value: 0xf92672ff}\n  theme_colour:{tags: code_delimiter_or_operator, value: 0xf92672ff}\n  theme_colour:{tags: code_numeric, value: 0xae81ffff}\n  theme_colour:{tags: code_numeric_alt_digit_group, value: 0x7e5fc1ff}\n  theme_colour:{tags: code_string, value: 0xe6db74ff}\n  theme_colour:{tags: code_meta, value: 0xfd971fff}\n  theme_colour:{tags: code_comment, value: 0x75715eff}\n  theme_colour:{tags: line_info_0, value: 0x3e3022ff}\n  theme_colour:{tags: line_info_1, value: 0x3e3a15ff}\n  theme_colour:{tags: line_info_2, value: 0x334a2aff}\n  theme_colour:{tags: line_info_3, value: 0x2e221fff}\n  theme_colour:{tags: line_info_4, value: 0x3e3022ff}\n  theme_colour:{tags: line_info_5, value: 0x3e3a15ff}\n  theme_colour:{tags: line_info_6, value: 0x334a2aff}\n  theme_colour:{tags: line_info_7, value: 0x2e221fff}\n  theme_colour:{tags: thread_0, value: 0xfd971fff}\n  theme_colour:{tags: thread_1, value: 0xa6e22eff}\n  theme_colour:{tags: thread_2, value: 0xf92672ff}\n  theme_colour:{tags: thread_3, value: 0x66d9efff}\n  theme_colour:{tags: thread_4, value: 0xae81ffff}\n  theme_colour:{tags: thread_5, value: 0xe6db74ff}\n  theme_colour:{tags: thread_6, value: 0xfd5ff8ff}\n  theme_colour:{tags: thread_7, value: 0xa6e22eff}\n  theme_colour:{tags: thread_unwound, value: 0x75715eff}\n  theme_colour:{tags: thread_error, value: 0xf92672ff}\n  theme_colour:{tags: breakpoint, value: 0xf92672ff}\n  theme_colour:{tags: \"floating background\", value: 0x272822c8}\n  theme_colour:{tags: \"floating background alt\", value: 0x1c1d188c}\n  theme_colour:{tags: \"floating background fresh\", value: 0x3e3d325f}\n  theme_colour:{tags: \"floating border\", value: 0xfd971f2f}\n  theme_colour:{tags: \"floating scroll_bar background\", value: 0x3b3b3b5f}\n  theme_colour:{tags: \"floating scroll_bar border\", value: 0x5f5f5f5f}\n  theme_colour:{tags: \"menu_bar background\", value: 0x2d2e27ff}\n  theme_colour:{tags: \"menu_bar border\", value: 0x49483eff}\n  theme_colour:{tags: \"scroll_bar background\", value: 0x2d2e27ff}\n  theme_colour:{tags: \"scroll_bar border\", value: 0x49483eff}\n  theme_colour:{tags: \"implicit background\", value: 0x00000000}\n  theme_colour:{tags: \"implicit border\", value: 0x00000000}\n  theme_colour:{tags: \"hollow background\", value: 0x00000000}\n  theme_colour:{tags: \"hollow border\", value: 0xffffff1f}\n  theme_colour:{tags: \"tab background\", value: 0xfd971fff}\n  theme_colour:{tags: \"tab border\", value: 0xcd771fff}\n  theme_colour:{tags: \"tab inactive background\", value: 0x2d2e27ff}\n  theme_colour:{tags: \"tab inactive border\", value: 0x49483eff}\n  theme_colour:{tags: \"tab auto background\", value: 0x4a2c44ff}\n  theme_colour:{tags: \"tab auto border\", value: 0xf92672ff}\n  theme_colour:{tags: \"tab auto inactive background\", value: 0x2a1d27ff}\n  theme_colour:{tags: \"tab auto inactive border\", value: 0x8b3f5cff}\n  theme_colour:{tags: \"drop_site background\", value: 0xffffff05}\n  theme_colour:{tags: \"drop_site border\", value: 0xffffff0f}\n}\n")
 };
 
-AppNameSchemaInfo APP_NAME_SCHEMA_INFO_TABLE[12] = {
+AppNameSchemaInfo APP_NAME_SCHEMA_INFO_TABLE[17] = {
     {
         Str8Lit("session"),
         FALSE,
-        Str8Lit("@expand_commands(edit_session_theme) x:\n{\n @display_name('Animations') @description(\"Enables animations.\")\n\n@default(1) 'animations': bool,\n@display_name('Scrolling Animations') @description(\"Enables scrolling animations.\")\n@expand_if(\"$.animations\") @default(1) 'scrolling_animations': bool,\n@display_name('Tooltip Animations') @description(\"Enables tooltip animations.\")\n@expand_if(\"$.animations\") @default(1) 'tooltip_animations': bool,\n@display_name('Menu Animations') @description(\"Enables menu animations.\")\n@expand_if(\"$.animations\") @default(1) 'menu_animations': bool,\n\n@display_name('UI Font') @description(\"The name of, or path to, the font used when displaying non-code UI elements.\")\n@default('') 'main_font': string,\n@display_name('Code Font') @description(\"The name of, or path to, the font used when displaying code.\")\n@default('') 'code_font': string,\n\n@no_expand @default('query:commands') 'cmd': string,\n\n@default(\"Ayu Dark\") @display_name('Theme')\n@description(\"The session theme, which describes all colours used throughout the UI.\")\n'theme': string,\n@no_expand @display_name('Theme Colours')\n'theme_colours': query,\n\n@display_name('Autocompletion Lister') @description(\"Enables the autocompletion lister while typing expressions.\") @default(1)\n'autocompletion_lister': bool,\n\n@default(1) @display_name('Cursor Trail') @description(\"Shows a trail after the cursor as it moves\")\n'cursor_trail': bool,\n\n@default(0) @display_name('Opaque Backgrounds') @description(\"Controls whether or not all floating background colours are forced to be fully opaque.\")\n'opaque_backgrounds': bool,\n@default(1) @display_name('Background Blur') @description(\"Controls whether or not occluded regions behind floating elements are blurred.\")\n'background_blur': bool,\n\n@default(1) @display_name('Drop Shadows') @description(\"Controls whether or not drop shadows are drawn.\")\n'drop_shadows': bool,\n@default(1.0f) @display_name('Rounded Corner Amount') @description(\"Controls the degree to which UI corners are rounded.\")\n'rounded_corner_amount': @range[0, 1] f32,\n\n@default(2) @display_name('Tab Width') 'tab_width': @range[1, 32] u64,\n\n@default(1) @display_name('Focus Menu Bar With Alt') @description(\"Mimics standard Windows behavior of focusing the menu bar using the Alt key.\")\n'focus_menu_bar_with_alt': bool,\n\n@default(0) @display_name('Use Native File System Dialog') @description(\"Uses the operating system's file system dialog box, rather than the application's built-in UI.\")\n'use_native_file_system_dialog': bool,\n}\n")
+        Str8Lit("@expand_commands(edit_session_theme) x:\n{\n @display_name('Animations') @description(\"Enables animations.\")\n\n@default(1) 'animations': bool,\n@display_name('Scrolling Animations') @description(\"Enables scrolling animations.\")\n@expand_if(\"$.animations\") @default(1) 'scrolling_animations': bool,\n@display_name('Tooltip Animations') @description(\"Enables tooltip animations.\")\n@expand_if(\"$.animations\") @default(1) 'tooltip_animations': bool,\n@display_name('Menu Animations') @description(\"Enables menu animations.\")\n@expand_if(\"$.animations\") @default(1) 'menu_animations': bool,\n\n@display_name('UI Font') @description(\"The name of, or path to, the font used when displaying non-code UI elements.\")\n@default('') 'main_font': string,\n@display_name('Code Font') @description(\"The name of, or path to, the font used when displaying code.\")\n@default('') 'code_font': string,\n\n@no_expand @default('query:commands') 'cmd': string,\n\n@default(\"Ayu Dark\") @display_name('Theme')\n@description(\"The session theme, which describes all colours used throughout the UI.\")\n'theme': string,\n@no_expand @display_name('Theme Colours')\n'theme_colours': query,\n\n@display_name('Autocompletion Lister') @description(\"Enables the autocompletion lister while typing expressions.\") @default(1)\n'autocompletion_lister': bool,\n\n@default(1) @display_name('Cursor Trail') @description(\"Shows a trail after the cursor as it moves\")\n'cursor_trail': bool,\n\n@default(0) @display_name('Opaque Backgrounds') @description(\"Controls whether or not all floating background colours are forced to be fully opaque.\")\n'opaque_backgrounds': bool,\n@default(1) @display_name('Background Blur') @description(\"Controls whether or not occluded regions behind floating elements are blurred.\")\n'background_blur': bool,\n\n@default(1) @display_name('Drop Shadows') @description(\"Controls whether or not drop shadows are drawn.\")\n'drop_shadows': bool,\n@default(1.0f) @display_name('Rounded Corner Amount') @description(\"Controls the degree to which UI corners are rounded.\")\n'rounded_corner_amount': @range[0, 1] f32,\n\n@default(2) @display_name('Tab Width') 'tab_width': @range[1, 32] u64,\n\n@default(1) @display_name('Focus Menu Bar With Alt') @description(\"Mimics standard Windows behavior of focusing the menu bar using the Alt key.\")\n'focus_menu_bar_with_alt': bool,\n\n@default(0) @display_name('Use Native File System Dialog') @description(\"Uses the operating system's file system dialog box, rather than the application's built-in UI.\")\n'use_native_file_system_dialog': bool,\n  @default(1) @display_name('Add Folders Recursively') @description(\"When a folder is added, the folders inside it are read too.\")\n'recursive_folders': bool,\n\n}\n")
     },
     {
         Str8Lit("theme_colour"),
@@ -1979,7 +2045,32 @@ AppNameSchemaInfo APP_NAME_SCHEMA_INFO_TABLE[12] = {
     {
         Str8Lit("flv_view"),
         FALSE,
-        Str8Lit("@inherit(tab) x:\n{\n  @display_name('View File') @description(\"The FLV file that the tab shows.\")\n  'file': @no_relativise path,\n  @default(0) @display_name('Auto Fit Y') @description(\"Fits the value axis of a graph to the data in view as the view moves. When off, the value axis is held from the last fit.\")\n  @default(0) @display_name('Lock Y Axis') @description(\"Keeps the value axis of a graph where it is. A drag moves the view in time only.\")\n  'lock_y': bool,\n  @default(0) @display_name('Show Minimap') @description(\"Shows a small picture of the whole flight under each graph, with a box for the view.\")\n  'show_minimap': bool,\n  @default(0) @display_name('Show Flags On Graph') @description(\"Draws the flags of an analysis on its graph.\")\n  'show_flags_on_graph': bool,\n  @default(0) @display_name('Show Modes On Graph') @description(\"Tints the plot of a graph with the flight mode.\")\n  'show_modes_on_graph': bool,\n  @default(0) @display_name('Show Flags On Minimap') @description(\"Draws the flags of an analysis on its minimap.\")\n  'show_flags_on_minimap': bool,\n  @default(0) @display_name('Show Modes On Minimap') @description(\"Tints the minimap of a graph with the flight mode.\")\n  'show_modes_on_minimap': bool,\n  @default(0) @display_name('Time') @description(\"Relative Time is the seconds from the start of the file. Local Time is the local time of day, from the GPS time of the flight. A flight with no GPS time shows Relative Time.\")\n  'time_mode': @options('Relative Time', 'Local Time') u64,\n  @default(0) @display_name('Relative To Cursor') @description(\"Shows the time axis of a graph as the time before and after the cursor, with the time of the cursor at its line. With no cursor on a graph, the time axis has no labels. Turning this on sets Time to Local Time.\")\n  'time_from_cursor': bool,\n}\n")
+        Str8Lit("@inherit(tab) x:\n{\n  @display_name('View File') @description(\"The FLV file that the tab shows.\")\n  'file': @no_relativise path,\n  @display_name('Flight') @description(\"The flight that the tab shows. When empty, the tab shows the active flight.\")\n  'flight': @no_relativise path,\n  @default(0) @display_name('Auto Fit Y') @description(\"Fits the value axis of a graph to the data in view as the view moves. When off, the value axis is held from the last fit.\")\n  @default(0) @display_name('Lock Y Axis') @description(\"Keeps the value axis of a graph where it is. A drag moves the view in time only.\")\n  'lock_y': bool,\n  @default(0) @display_name('Show Minimap') @description(\"Shows a small picture of the whole flight under each graph, with a box for the view.\")\n  'show_minimap': bool,\n   @default(0) @display_name('Show Flags') @description(\"Shows the flags of an analysis as colours on the time scale of its graph, and under the track of its map.\")\n  'show_flags': bool,\n  @default(0) @display_name('Show Modes') @description(\"Shows the flight mode as a tint of the plot and of the minimap of a graph, and as the colour of the track of a map.\") 'show_modes': bool,\n  @default(1) @display_name('Show Map Tiles') @description(\"Shows satellite imagery under a map. When off, no tile is downloaded, loaded or drawn.\")\n  'show_map_tiles': bool,\n  @default(0) @display_name('Time') @description(\"Relative Time is the seconds from the start of the file. Local Time is the local time of day, from the GPS time of the flight. A flight with no GPS time shows Relative Time.\")\n  'time_mode': @options('Relative Time', 'Local Time') u64,\n  @default(0) @display_name('Relative To Cursor') @description(\"Shows the time axis of a graph as the time before and after the cursor, with the time of the cursor at its line. With no cursor on a graph, the time axis has no labels. Turning this on sets Time to Local Time.\")\n  'time_from_cursor': bool,\n  @default(0) @display_name('Time Min') @description(\"The start of the time that the graphs show, in microseconds from the start of the file.\")\n  'time_min': u64,\n  @default(0) @display_name('Time Max') @description(\"The end of the time that the graphs show, in microseconds from the start of the file.\")\n  'time_max': u64,\n  @default(0) @display_name('Unlink Time') @description(\"Keeps the time range of the tab its own. When off, the tabs of the same FLV file that are not unlinked show the same time range.\")\n  'unlink_time': bool,\n}\n")
+    },
+    {
+        Str8Lit("flv_graph"),
+        FALSE,
+        Str8Lit("@inherit(tab) x:\n{\n  @display_name('Analysis') @description(\"The analysis that the view shows, as the names of its scopes with a / between them.\")\n  'scope': string,\n  @display_name('Request') @description(\"The FLV text that the view shows when it has no file.\")\n  'request': string,\n  @display_name('Y Min') @description(\"The low end of the held value axis.\")\n  'y_min': f32,\n  @display_name('Y Max') @description(\"The high end of the held value axis.\")\n  'y_max': f32,\n  @display_name('Y2 Min') @description(\"The low end of the held second value axis.\")\n  'y2_min': f32,\n  @display_name('Y2 Max') @description(\"The high end of the held second value axis.\")\n  'y2_max': f32,\n}\n")
+    },
+    {
+        Str8Lit("flv_map"),
+        FALSE,
+        Str8Lit("@inherit(tab) x:\n{\n  @display_name('Analysis') @description(\"The analysis that the view shows, as the names of its scopes with a / between them.\")\n  'scope': string,\n  @display_name('Request') @description(\"The FLV text that the view shows when it has no file.\")\n  'request': string,\n  @display_name('Centre North') @description(\"The north of the centre of the map, in metres from the origin of the flight.\")\n  'centre_north': f32,\n  @display_name('Centre East') @description(\"The east of the centre of the map, in metres from the origin of the flight.\")\n  'centre_east': f32,\n  @display_name('Metres Per Pixel') @description(\"The scale of the map.\")\n  'metres_per_px': f32,\n}\n")
+    },
+    {
+        Str8Lit("flv_table"),
+        FALSE,
+        Str8Lit("@inherit(tab) x:\n{\n  @display_name('Analysis') @description(\"The analysis that the view shows, as the names of its scopes with a / between them.\")\n  'scope': string,\n  @display_name('Request') @description(\"The FLV text that the view shows when it has no file.\")\n  'request': string,\n}\n")
+    },
+    {
+        Str8Lit("flv_flags"),
+        FALSE,
+        Str8Lit("@inherit(tab) x:\n{\n  @display_name('Analysis') @description(\"The analysis that the view shows, as the names of its scopes with a / between them.\")\n  'scope': string,\n  @display_name('Request') @description(\"The FLV text that the view shows when it has no file.\")\n  'request': string,\n}\n")
+    },
+    {
+        Str8Lit("flv_analysis"),
+        FALSE,
+        Str8Lit("@inherit(tab) x:\n{\n  @display_name('Analysis') @description(\"The analysis that the view shows, as the names of its scopes with a / between them.\")\n  'scope': string,\n  @display_name('Request') @description(\"The FLV text that the view shows when it has no file.\")\n  'request': string,\n}\n")
     }
 };
 
@@ -1997,7 +2088,8 @@ Str8 APP_REGISTERS_SLOT_CODE_NAME_TABLE[APP_REGISTERS_SLOT_COUNT] = {
     Str8Lit("FilePath"),
     Str8Lit("Cursor"),
     Str8Lit("Mark"),
-    Str8Lit("FlightIndex"),
+    Str8Lit("Flight"),
+    Str8Lit("TimeUSecs"),
     Str8Lit("TextKey"),
     Str8Lit("Expression"),
     Str8Lit("UI"),
@@ -2069,8 +2161,12 @@ r1u64 APP_REGISTERS_SLOT_RANGE_TABLE[APP_REGISTERS_SLOT_COUNT] = {
         OFFSETOF(AppRegisters, Mark) + sizeof(TextPoint)
     },
     {
-        OFFSETOF(AppRegisters, FlightIndex),
-        OFFSETOF(AppRegisters, FlightIndex) + sizeof(u32)
+        OFFSETOF(AppRegisters, Flight),
+        OFFSETOF(AppRegisters, Flight) + sizeof(u128)
+    },
+    {
+        OFFSETOF(AppRegisters, TimeUSecs),
+        OFFSETOF(AppRegisters, TimeUSecs) + sizeof(u64)
     },
     {
         OFFSETOF(AppRegisters, TextKey),
@@ -2157,7 +2253,7 @@ Str8 APP_TAB_FAST_PATH_QUERY_NAME[APP_COMMAND_KIND_COUNT - APP_COMMAND_KIND_FIRS
     Str8Lit("")
 };
 
-AppVocabInfo APP_VOCAB_INFO_TABLE[182] = {
+AppVocabInfo APP_VOCAB_INFO_TABLE[189] = {
     { 
         Str8Lit("view"),
         Str8Lit("views"),
@@ -2260,6 +2356,13 @@ AppVocabInfo APP_VOCAB_INFO_TABLE[182] = {
         Str8Lit("flv"),
         Str8Lit(""),
         Str8Lit("FLV"),
+        Str8Lit(""),
+        APP_ICON_KIND_FILE_OUTLINE
+    },
+    { 
+        Str8Lit("toggle_source"),
+        Str8Lit(""),
+        Str8Lit("Toggle Source"),
         Str8Lit(""),
         APP_ICON_KIND_FILE_OUTLINE
     },
@@ -3407,14 +3510,14 @@ AppVocabInfo APP_VOCAB_INFO_TABLE[182] = {
     {
         Str8Lit("export_graph_png"),
         Str8Lit(""),
-        Str8Lit("Export Graph as PNG"),
+        Str8Lit("Export Graph or Map as PNG"),
         Str8Lit(""),
         APP_ICON_KIND_PALETTE
     },
     {
         Str8Lit("copy_graph_image"),
         Str8Lit(""),
-        Str8Lit("Copy Graph as Image"),
+        Str8Lit("Copy Graph or Map as Image"),
         Str8Lit(""),
         APP_ICON_KIND_NULL
     },
@@ -3431,6 +3534,48 @@ AppVocabInfo APP_VOCAB_INFO_TABLE[182] = {
         Str8Lit("Export Table as TXT"),
         Str8Lit(""),
         APP_ICON_KIND_FILE_FILLED
+    },
+    {
+        Str8Lit("export_tab_png"),
+        Str8Lit(""),
+        Str8Lit("Export All Tab Contents as Single PNG"),
+        Str8Lit(""),
+        APP_ICON_KIND_FILE_FILLED
+    },
+    {
+        Str8Lit("copy_tab_image"),
+        Str8Lit(""),
+        Str8Lit("Copy All Tab Contents as Single Image"),
+        Str8Lit(""),
+        APP_ICON_KIND_FILE_FILLED
+    },
+    {
+        Str8Lit("pin_flight"),
+        Str8Lit(""),
+        Str8Lit("Pin Flight"),
+        Str8Lit(""),
+        APP_ICON_KIND_PIN
+    },
+    {
+        Str8Lit("find_flight"),
+        Str8Lit(""),
+        Str8Lit("Find Flight"),
+        Str8Lit(""),
+        APP_ICON_KIND_FIND
+    },
+    {
+        Str8Lit("find_message"),
+        Str8Lit(""),
+        Str8Lit("Find Message"),
+        Str8Lit(""),
+        APP_ICON_KIND_FIND
+    },
+    {
+        Str8Lit("find_column"),
+        Str8Lit(""),
+        Str8Lit("Find Column"),
+        Str8Lit(""),
+        APP_ICON_KIND_FIND
     }
 };
 EXTERN_C_LINK_END
@@ -3511,13 +3656,16 @@ ConfigNode*
 AppViewFromEval(ConfigNode* Parent, EvalEval Eval)
 {
     TempArena Scratch = GetScratch(NULL, 0);
-    EvalTypeKey TypeKey = Eval.IRTree.TypeKey;
+    EvalTypeKey TypeKey = EvalTypeKeyUnwrap(
+        Eval.IRTree.TypeKey,
+        EVAL_TYPE_UNWRAP_FLAG_META
+    );
     EvalType* __Type = EvalTypeFromKey(TypeKey);
     Str8 SchemaName = "watch"_s8;
     b32 TypeIsVisualiser = FALSE;
 
     if (__Type->Kind == EVAL_TYPE_KIND_LENS) {
-        AppViewUIRule* ViewUIRule = AppViewUIRuleFomStr(__Type->Name);
+        AppViewUIRule* ViewUIRule = AppViewUIRuleFromStr(__Type->Name);
 
         if (ViewUIRule != EMPTY_APP_VIEW_UI_RULE_VALUE) {
             SchemaName = __Type->Name;
@@ -3636,6 +3784,10 @@ AppEvalSpaceGen(EvalSpace Space)
         default: {
             Result = ConfigChangeGeneration();
         } break;
+
+        case APP_EVAL_SPACE_KIND_FLIGHT: {
+            Result = ConfigChangeGeneration() + AppFlightSpaceGen();
+        } break;
     }
 
     return Result;
@@ -3653,6 +3805,10 @@ AppEvalSpaceRead(
 
     switch (Space.Kind) {
         default: {} break;
+
+        case APP_EVAL_SPACE_KIND_FLIGHT: {
+            Result = AppFlightSpaceRead(Space, Data, Range);
+        } break;
 
         case APP_EVAL_SPACE_KIND_META_CFG: {
             ConfigNode* RootCfg = AppConfigFromEvalSpace(Space);
@@ -4208,11 +4364,11 @@ AppSpaceRangeFromEval(EvalEval Eval)
 }
 
 AppViewUIRule* 
-AppViewUIRuleFomStr(Str8 String)
+AppViewUIRuleFromStr(Str8 String)
 {
     AppViewUIRule* Result = EMPTY_APP_VIEW_UI_RULE_VALUE;
     AppViewUIRuleMap* Map = APP_STATE->ViewUIRuleMap;
-    u64 StringHash = Hash(String);
+    u64 StringHash = DHash(String);
     u64 SlotIndex = StringHash % Map->SlotsCount;
 
     for (
@@ -4263,21 +4419,29 @@ AppTitleFStrFromCodeName(Arena* MemPool, Str8 CodeName)
                 "  "_s8
             );
         }
+    } else {
+        ListPush(
+            MemPool,
+            &Result,
+            &Params,
+            NULL,
+            "   "_s8
+        );
+    }
 
-        if (Info->DisplayName.Size) {
-            ListPush(MemPool, &Result, &Params, NULL, Info->DisplayName);
-        } else {
-            Overrides.Font = AppFontFromSlot(APP_FONT_SLOT_CODE);
-            Overrides.RasterKind = AppRasterKindFromSlot(APP_FONT_SLOT_CODE);
-            Overrides.Colour = Vec(0.0f, 0.0f, 0.0f, 0.0f);
-            ListPush(
-                MemPool,
-                &Result,
-                &Params,
-                &Overrides,
-                CodeName
-            );
-        }
+    if (Info->DisplayName.Size) {
+        ListPush(MemPool, &Result, &Params, NULL, Info->DisplayName);
+    } else {
+        Overrides.Font = AppFontFromSlot(APP_FONT_SLOT_CODE);
+        Overrides.RasterKind = AppRasterKindFromSlot(APP_FONT_SLOT_CODE);
+        Overrides.Colour = Vec(0.0f, 0.0f, 0.0f, 0.0f);
+        ListPush(
+            MemPool,
+            &Result,
+            &Params,
+            &Overrides,
+            CodeName
+        );
     }
 
     return Result;
@@ -4566,11 +4730,16 @@ AppInfoFromWatchRowCell(
     Result.FilePath = AppFilePathFromEval(MemPool, Cell->Eval);
 
     for (
-        EvalType* __Type = CellType;
+        EvalType* __Type = EvalTypeFromKey(
+            EvalTypeKeyUnwrap(
+                Cell->Eval.IRTree.TypeKey,
+                EVAL_TYPE_UNWRAP_FLAG_META
+            )
+        );
         __Type->Kind == EVAL_TYPE_KIND_LENS;
         __Type = EvalTypeFromKey(__Type->DirectTypeKey)
     ) {
-        AppViewUIRule* ViewUIRule = AppViewUIRuleFomStr(__Type->Name);
+        AppViewUIRule* ViewUIRule = AppViewUIRuleFromStr(__Type->Name);
 
         if (ViewUIRule != EMPTY_APP_VIEW_UI_RULE_VALUE) {
             Result.ViewUIRule = ViewUIRule;
@@ -4610,6 +4779,7 @@ AppInfoFromWatchRowCell(
         default: {
             if (
                 Cell->Eval.Msgs.MaxKind > EVAL_MSG_KIND_NULL &&
+
                 !(Cell->Flags & APP_WATCH_CELL_FLAG_NO_EVAL)
             ) {
                 AppFont(APP_FONT_SLOT_MAIN) {
@@ -4651,6 +4821,8 @@ AppInfoFromWatchRowCell(
                                 MemPool,
                                 Msg->Text
                             );
+
+                            ListCat(&FStrings, &MsgFStrings);
 
                             if (Msg->Next) {
                                 ListPush(
@@ -4887,6 +5059,37 @@ AppInfoFromWatchRowCell(
                             Result.Flags |= APP_WATCH_CELL_FLAG_IS_NONE_CODE;
                         }
                     }
+
+                    // NOTE(nc): a value of a flight that is not text, and
+                    //         : not a set, is drawn as its string in the
+                    //         : code font.
+                    if (
+                        IsCode &&
+                        Cell->Eval.Space.Kind == APP_EVAL_SPACE_KIND_FLIGHT &&
+                        EvalTypeKindFromKey(
+                            EvalTypeKeyUnwrap(
+                                Cell->Eval.IRTree.TypeKey,
+                                EVAL_TYPE_UNWRAP_FLAG_ALL_DECORATIVE
+                            )
+                        ) != EVAL_TYPE_KIND_SET
+                    ) {
+                        FancyStrParams Params = {
+                            AppFontFromSlot(APP_FONT_SLOT_CODE),
+                            AppRasterKindFromSlot(APP_FONT_SLOT_CODE),
+                            UIColourFromName("text"_s8),
+                            FontSize,
+                            0,
+                            0
+                        };
+
+                        ListPush(
+                            MemPool,
+                            &EvalFStrings,
+                            &Params,
+                            NULL,
+                            String
+                        );
+                    }
                 }
 
                 if (Cell->Flags & APP_WATCH_CELL_FLAG_NO_EVAL) {
@@ -5086,7 +5289,7 @@ AppWatchRowInfoFromRow(Arena* MemPool, EVRow* Row)
         }
     }
 
-    Result.ViewUIRule = AppViewUIRuleFomStr(Row->Block->VisualExpandRule->String);
+    Result.ViewUIRule = AppViewUIRuleFromStr(Row->Block->VisualExpandRule->String);
 
     EvalType* MaybeTableType = BlockType;
 
@@ -5658,28 +5861,6 @@ MapInsert(
         Map->Slots[SlotIndex].Tail,
         Node
     );
-}
-
-AppViewUIRule*
-AppViewUIRuleFromStr(Str8 String)
-{
-    AppViewUIRule* Result = EMPTY_APP_VIEW_UI_RULE_VALUE;
-    AppViewUIRuleMap* Map = APP_STATE->ViewUIRuleMap;
-    u64 StringHash = DHash(String);
-    u64 SlotIndex = StringHash % Map->SlotsCount;
-
-    for (
-        AppViewUIRuleNode* Node = Map->Slots[SlotIndex].Head;
-        Node;
-        Node = Node->Next
-    ) {
-        if (StrMatch(Node->V.Name, String, 0)) {
-            Result = &Node->V;
-            break;
-        }
-    }
-
-    return Result;
 }
 
 Str8 
@@ -8494,9 +8675,16 @@ AppPathIsLog(Str8 Path)
     return Result;
 }
 
+// NOTE(nc): the BIN, FLI and FLV files of a folder, and of the folders
+//         : inside it when IsRecursive. an FLI with a BIN of the same
+//         : name is not added, since the BIN uses it.
 INTERNAL void
-AppPushLogPathsFromDir(Arena* MemPool, Str8List* Paths, Str8 Dir)
-{
+AppPushLogPathsFromDir(
+    Arena* MemPool,
+    Str8List* Paths,
+    Str8 Dir,
+    b32 IsRecursive
+) {
     Str8List Dirs = {};
     Str8List FLIs = {};
 
@@ -8513,16 +8701,16 @@ AppPushLogPathsFromDir(Arena* MemPool, Str8List* Paths, Str8 Dir)
                 PRINT_STR(DirNode->String),
                 PRINT_STR(Info.Name)
             );
+            Str8 Ext = StrSkipLastDot(FullPath);
 
             if (Info.Properties.Kind & SYS_FILE_IS_DIR) {
-                ListPush(MemPool, &Dirs, FullPath);
-            } else if (
-                StrMatch(
-                    StrSkipLastDot(FullPath), 
-                    "bin"_s8, 
-                    STR_MATCH_ALL_CASES
-                )
-            ) {
+                if (IsRecursive)
+                    ListPush(MemPool, &Dirs, FullPath);
+            } else if (StrMatch(Ext, "bin"_s8, STR_MATCH_ALL_CASES)) {
+                ListPush(MemPool, Paths, FullPath);
+            } else if (StrMatch(Ext, "flv"_s8, STR_MATCH_ALL_CASES)) {
+                // NOTE(nc): take this branch out to leave the FLV files
+                //         : of a folder out
                 ListPush(MemPool, Paths, FullPath);
             } else if (AppPathIsLog(FullPath)) {
                 ListPush(MemPool, &FLIs, FullPath);
@@ -8546,6 +8734,76 @@ AppPushLogPathsFromDir(Arena* MemPool, Str8List* Paths, Str8 Dir)
 
         if (!HasBIN)
             ListPush(MemPool, Paths, Node->String);
+    }
+}
+
+// NOTE(nc): a BIN, an FLI or an FLV, or the ones of a folder, into the
+//         : lists of the session. a file of another kind is not added.
+//         : the explorer is opened, so what was added is seen.
+INTERNAL void
+AppOpenPath(Str8 RawPath, b32 IsRecursive)
+{
+    TempArena Scratch = GetScratch(NULL, 0);
+    Str8 Path = StrTrimLastSlash(
+        PathAbsoluteDstFromRelativeDstSrc(
+            Scratch.MemPool,
+            RawPath,
+            GetCurrentPath(Scratch.MemPool)
+        )
+    );
+    FileProperties Props = SystemGetFileProperties(Path);
+    b32 IsFolder = !!(Props.Kind & SYS_FILE_IS_DIR);
+    Str8List Paths = {};
+
+    if (IsFolder) {
+        AppPushLogPathsFromDir(Scratch.MemPool, &Paths, Path, IsRecursive);
+    } else if (
+        Props.Created &&
+        (
+            AppPathIsLog(Path) ||
+            StrMatch(StrSkipLastDot(Path), "flv"_s8, STR_MATCH_ALL_CASES)
+        )
+    ) {
+        ListPush(Scratch.MemPool, &Paths, Path);
+    }
+
+    for (Str8Node* Node = Paths.Head; Node; Node = Node->Next) {
+        if (AppSessionRecordPath(Node->String))
+            AppFileRecorded(Node->String);
+    }
+
+    if (!Paths.Count) {
+        LogError("could not open file '%S'", PRINT_STR(Path));
+    } else {
+        AppCmd(APP_COMMAND_KIND_OPEN_EXPLORER);
+        AppCmd(
+            APP_COMMAND_KIND_SET_CURRENT_PATH,
+            __Registers.FilePath = IsFolder
+                ? Path
+                : StrChopLastSlash(Path)
+        );
+    }
+
+    ReleaseScratch(Scratch);
+}
+
+// NOTE(nc): the paths of one drop. a folder is always read with the
+//         : folders inside it. the BIN files are first, so an FLI that is
+//         : dropped with its BIN is not added.
+INTERNAL void
+AppOpenDroppedPaths(Str8List* Paths)
+{
+    for (u32 Pass = 0; Pass < 2; ++Pass) {
+        for (Str8Node* Node = Paths->Head; Node; Node = Node->Next) {
+            b32 IsBIN = !!StrMatch(
+                StrSkipLastDot(Node->String),
+                "bin"_s8,
+                STR_MATCH_ALL_CASES
+            );
+
+            if (IsBIN == !Pass)
+                AppOpenPath(Node->String, TRUE);
+        }
     }
 }
 
@@ -9434,6 +9692,18 @@ AppFrame(void)
         }
 
         {
+            EvalExpr* Expr = EvalPushExpr(
+                Scratch.MemPool,
+                EVAL_EXPR_KIND_LEAF_OFFSET,
+                Rng((u64) 0, (u64) 0)
+            );
+
+            Expr->TypeKey = AppFlightsTypeKey();
+            Expr->Space = EvalSpaceAlloc(APP_EVAL_SPACE_KIND_FLIGHT);
+            MapInsert(Scratch.MemPool, MacroMap, "flight"_s8, Expr);
+        }
+
+        {
             Str8 Name = "config"_s8;
             EvalTypeKey TypeKey = EvalTypeKeyConstruct(
                 __Params.Name = Name,
@@ -9890,7 +10160,38 @@ AppFrame(void)
                 NULL,
                 NULL,
                 {}
-            }
+            },
+            {
+                "text"_s8,
+                FALSE,
+                FALSE,
+                FALSE,
+                NULL,
+                NULL,
+                {},
+                APP_VIEW_UI_FUNC_NAME(Text)
+            },
+            {
+                "flv_view"_s8,
+                FALSE,
+                FALSE,
+                FALSE,
+                NULL,
+                NULL,
+                {},
+                APP_VIEW_UI_FUNC_NAME(FLVView)
+            },
+            {
+                "flight_column"_s8,
+                FALSE,
+                FALSE,
+                FALSE,
+                NULL,
+                NULL,
+                {},
+                APP_VIEW_UI_FUNC_NAME(FlightColumn),
+                EV_EXPAND_RULE_INFO_FUNC_NAME(FlightColumn)
+            },
         };
 
         {
@@ -9925,8 +10226,24 @@ AppFrame(void)
                     APP_VIEW_UI_FUNC_NAME(Explorer)
                 },
                 {
-                    "flv_view"_s8,
-                    APP_VIEW_UI_FUNC_NAME(FLVView)
+                    "flv_graph"_s8,
+                    APP_VIEW_UI_FUNC_NAME(FLVGraph)
+                },
+                {
+                    "flv_table"_s8,
+                    APP_VIEW_UI_FUNC_NAME(FLVTable)
+                },
+                {
+                    "flv_map"_s8,
+                    APP_VIEW_UI_FUNC_NAME(FLVMap)
+                },
+                {
+                    "flv_flags"_s8,
+                    APP_VIEW_UI_FUNC_NAME(FLVFlags)
+                },
+                {
+                    "flv_analysis"_s8,
+                    APP_VIEW_UI_FUNC_NAME(FLVAnalysis)
                 }
             };
 
@@ -9984,6 +10301,7 @@ AppFrame(void)
     );
 
     IRCtx->MacroMap = MacroMap;
+    IRCtx->IdentFunc = AppFlightIdent;
     EvalIRContextSelect(IRCtx);
 
     EvalInterpretContext* InterpCtx = ArenaPushArrayZero(
@@ -11955,6 +12273,10 @@ AppFrame(void)
                         ) {
                             if (
                                 StrMatch(Child->String, Registers()->String, 0) &&
+                                ConfigNodeChildFromStr(
+                                    Child,
+                                    "scope"_s8
+                                ) == EMPTY_CFG_NODE_VALUE &&
                                 StrMatch(
                                     ConfigNodeChildFromStr(
                                         Child, 
@@ -12210,6 +12532,54 @@ AppFrame(void)
                         }
                     } break;
 
+                    case APP_COMMAND_KIND_TOGGLE_SOURCE: {
+                        ConfigNode* Tab = ConfigNodeFromID(Registers()->Tab);
+                        Str8 Path = ConfigNodeChildFromStr(
+                            Tab, 
+                            "file"_s8
+                        )->Head->String;
+                        b32 IsFLV = StrMatch(
+                            StrSkipLastDot(Path),
+                            "flv"_s8,
+                            STR_MATCH_ALL_CASES
+                        );
+
+                        // NOTE(nc): the tab keeps its file and its config.
+                        //         : only the view of the file is another
+                        //         : one, so the layout and the ranges are
+                        //         : there when the tab is flipped back.
+                        if (IsFLV && StrMatch(Tab->String, "flv_view"_s8, 0)) {
+                            AppCmd(
+                                APP_COMMAND_KIND_SET_TAB_VIEW,
+                                __Registers.String = "text"_s8
+                            );
+                        } else if (IsFLV && StrMatch(Tab->String, "text"_s8, 0)) {
+                            AppCmd(
+                                APP_COMMAND_KIND_SET_TAB_VIEW,
+                                __Registers.String = "flv_view"_s8
+                            );
+                        }
+                    } break;
+
+                    case APP_COMMAND_KIND_FIND_COLUMN: {
+                        if (Registers()->Expression.Size) {
+                            AppCmd(
+                                APP_COMMAND_KIND_PUSH_QUERY,
+                                __Registers.CommandName = ""_s8,
+                                __Registers.DoImplicitRoot = TRUE,
+                                __Registers.DoLister = FALSE
+                            );
+                        }
+                    } break;
+
+                    case APP_COMMAND_KIND_FIND_FLIGHT: {
+                        if (Registers()->Expression.Size) {
+                            AppFlightActivate(
+                                EvalEvalFromStr(Registers()->Expression)
+                            );
+                        }
+                    } break;
+
                     case APP_COMMAND_KIND_SET_TAB_FILE: {
                         ConfigNode* Tab = ConfigNodeFromID(Registers()->Tab);
                         ConfigNode* TabFile = ConfigNodeChildFromStr(
@@ -12286,50 +12656,10 @@ AppFrame(void)
                     } break;
 
                     case APP_COMMAND_KIND_OPEN: {
-                        Str8 Path = StrTrimLastSlash(
-                            PathAbsoluteDstFromRelativeDstSrc(
-                                Scratch.MemPool,
-                                Registers()->FilePath,
-                                GetCurrentPath(Scratch.MemPool)
-                            )
+                        AppOpenPath(
+                            Registers()->FilePath,
+                            AppSettingFromNameB32("recursive_folders"_s8)
                         );
-                        FileProperties Props = SystemGetFileProperties(Path);
-                        b32 IsFolder = !!(Props.Kind & SYS_FILE_IS_DIR);
-                        Str8List Paths = {};
-
-                        if (IsFolder) {
-                            AppPushLogPathsFromDir(
-                                Scratch.MemPool, 
-                                &Paths, 
-                                Path
-                            );
-                        } else if (Props.Created) {
-                            ListPush(Scratch.MemPool, &Paths, Path);
-                        }
-
-                        for (
-                            Str8Node* Node = Paths.Head; 
-                            Node; 
-                            Node = Node->Next
-                        ) {
-                            if (AppSessionRecordPath(Node->String))
-                                AppFileRecorded(Node->String);
-                        }
-
-                        if (!Paths.Count) {
-                            LogError(
-                                "could not open file '%S'", 
-                                PRINT_STR(Path)
-                            );
-                        } else {
-                            AppCmd(APP_COMMAND_KIND_OPEN_EXPLORER);
-                            AppCmd(
-                                APP_COMMAND_KIND_SET_CURRENT_PATH,
-                                __Registers.FilePath = IsFolder
-                                    ? Path
-                                    : StrChopLastSlash(Path)
-                            );
-                        }
                     } break;
 
                     case APP_COMMAND_KIND_SWITCH: {} break;
@@ -14014,6 +14344,8 @@ AppFrame(void)
         ++APP_STATE->CommandsGeneration;
     }
 
+    Registers()->Flight = AppActiveFlight();
+
     f32 MasterAnimationsF = (f32) !!AppSettingFromNameB32("animations"_s8);
     f32 MenuAnimationsF = (f32) !!AppSettingFromNameB32("menu_animations"_s8);
     f32 ScrollingAnimationsF = (f32) !!AppSettingFromNameB32("scrolling_animations"_s8);
@@ -14779,6 +15111,24 @@ AppTitleFStrFromConfig(Arena* MemPool, ConfigNode* Config, b32 IncludeExtras)
             if (FileName.Size) {
                 ListPush(MemPool, &Result, &DimParams, NULL, " "_s8);
                 ListPush(MemPool, &Result, &DimParams, NULL, FileName);
+            }
+
+            // NOTE(nc): a tab that is pinned to a flight shows the name
+            //         : of the flight too
+            Str8 PinnedFlight = ConfigNodeChildFromStr(
+                Config,
+                "flight"_s8
+            )->Head->String;
+
+            if (PinnedFlight.Size) {
+                ListPush(MemPool, &Result, &DimParams, NULL, " : "_s8);
+                ListPush(
+                    MemPool,
+                    &Result,
+                    &DimParams,
+                    NULL,
+                    StrSkipLastSlash(PinnedFlight)
+                );
             }
 
             ReleaseScratch(Scratch);
@@ -16830,7 +17180,7 @@ AppWindowFrame(void)
 
         if (BuildHoverEval) {
             EVExpandRule* ExpandRule = EVExpandRuleFromTypeKey(HoverEval.IRTree.TypeKey);
-            AppViewUIRule* ViewUIRule = AppViewUIRuleFomStr(ExpandRule->String);
+            AppViewUIRule* ViewUIRule = AppViewUIRuleFromStr(ExpandRule->String);
             ConfigNode* Root = AppImmediateConfigFromKey("hover_eval_view_%llx", WS->CfgID);
             ConfigNode* View = AppViewFromEval(Root, HoverEval);
 
@@ -18073,9 +18423,15 @@ AppWindowFrame(void)
 
                                                 UIParent(RowOrColumn) {
                                                     UIPadding(UI_PX(Padding, 1.0f)) {
-                                                        UIBuildBoxFromKey(UI_BOX_KIND_DRAW_BORDER, EMPTY_UI_KEY_VALUE);
+                                                        UIBuildBoxFromKey(
+                                                            UI_BOX_KIND_DRAW_BORDER, 
+                                                            EMPTY_UI_KEY_VALUE
+                                                        );
                                                         UISpacer(UI_PX(Padding, 1.0f));
-                                                        UIBuildBoxFromKey(UI_BOX_KIND_DRAW_BORDER, EMPTY_UI_KEY_VALUE);
+                                                        UIBuildBoxFromKey(
+                                                            UI_BOX_KIND_DRAW_BORDER, 
+                                                            EMPTY_UI_KEY_VALUE
+                                                        );
                                                     }
                                                 }
                                             }
@@ -18325,7 +18681,10 @@ AppWindowFrame(void)
                                 UITag("drop_site"_s8) {
                                     UICornerRadius(UIHeadFontSize() * 2.0f) {
                                         UIBuildBoxFromKey(
-                                            UI_BOX_KIND_DRAW_BACKGROUND | UI_BOX_KIND_DRAW_BORDER,
+                                            (
+                                                UI_BOX_KIND_DRAW_BACKGROUND_BLUR |
+                                                UI_BOX_KIND_DRAW_BORDER
+                                            ),
                                             EMPTY_UI_KEY_VALUE
                                         );
                                     }
@@ -18933,10 +19292,15 @@ AppWindowFrame(void)
 
                                 UIRect(FutureSplitRect) {
                                     UITag("drop_site"_s8) {
-                                        UIBuildBoxFromKey(
-                                            UI_BOX_KIND_DRAW_BACKGROUND | UI_BOX_KIND_DRAW_BORDER,
-                                            {}
-                                        );
+                                        UICornerRadius(UIHeadFontSize() * 2.0f) {
+                                            UIBuildBoxFromKey(
+                                                (
+                                                    UI_BOX_KIND_DRAW_BACKGROUND_BLUR |
+                                                    UI_BOX_KIND_DRAW_BORDER
+                                                ),
+                                                {}
+                                            );
+                                        }
                                     }
                                 }
                             }
@@ -19152,7 +19516,7 @@ AppWindowFrame(void)
                     if (SelectedTabLoadingT > 0.01f) {
                         UIParent(LoadingOverlayContainer) {
                             UILoadingOverlay(
-                                LoadingOverlayContainer->Rect,
+                                ContentRect,
                                 SelectedTabLoadingT,
                                 SelectedTabViewState->LoadingProgressV,
                                 SelectedTabViewState->LoadingProgressVTarget
@@ -19179,7 +19543,7 @@ AppWindowFrame(void)
                 TabTask* TailTabTask = NULL;
                 u64 TabTaskCount = 0;
                 f32 TabCloseWidthPX = UIHeadFontSize() * 2.5f;
-                f32 MaxTabWidthPX = UIHeadFontSize() * 40.0f;
+                f32 MaxTabWidthPX = UIHeadFontSize() * 20.0f;
 
                 if (BuildPanel) {
                     UITag("tab"_s8) {
@@ -19206,7 +19570,7 @@ AppWindowFrame(void)
                                 T->FancyStrings = AppTitleFStrFromConfig(Scratch.MemPool, Tab, FALSE);
 
                                 // NOTE(nc): the title, the title box padding, the lead
-                                //         : spacer, and the edit and close buttons
+                                //         : spacer, and the edit and close buttons FUCK
                                 f32 TabWidthTarget = (
                                     DDimensionsFromFancyStrList(UIHeadTabSize(), &T->FancyStrings).X +
                                     10.0f + 
@@ -19215,7 +19579,10 @@ AppWindowFrame(void)
                                     TabCloseWidthPX * 2.0f
                                 );
 
-                                TabWidthTarget = MIN(MaxTabWidthPX, TabWidthTarget);
+                                TabWidthTarget = MIN(
+                                    MaxTabWidthPX, 
+                                    TabWidthTarget
+                                );
 
                                 f32 TabWidth = UIAnimate(
                                     UIKeyFromStrFmt({}, "tab_width_%p", Tab),
@@ -19636,29 +20003,20 @@ AppWindowFrame(void)
 
                 {
                     for (UIEvent* Evt = NULL; UINextEvent(&Evt); ) {
-                        if (Evt->Kind == UI_EVENT_KIND_FILE_DROP && InRange(ContentRect, Evt->Position)) {
+                        if (
+                            Evt->Kind == UI_EVENT_KIND_FILE_DROP && 
+                            InRange(ContentRect, Evt->Position)
+                        ) {
                             b32 NeedDropCompletion = FALSE;
 
                             ArenaClear(WS->DropCompletionMemPool);
                             WS->HeadDropCompletionTask = NULL;
                             WS->DropCompletionPanel = Panel->Config->ID;
 
-                            for (Str8Node* N = Evt->Paths.Head; N; N = N->Next) {
-                                TempArena Scratch = GetScratch(NULL, 0);
-                                Str8 Path = N->String;
-
-                                if (FALSE) {
-                                    // TODO(nathan): add specific file types that need
-                                    //             : specific actions to be taken when dropped
-                                } else {
-                                    AppCmd(
-                                        APP_COMMAND_KIND_OPEN, 
-                                        __Registers.FilePath = Path,
-                                        __Registers.Panel = Panel->Config->ID
-                                    );
-                                }
-
-                                ReleaseScratch(Scratch);
+                            AppRegistersScope(
+                                __Registers.Panel = Panel->Config->ID
+                            ) {
+                                AppOpenDroppedPaths(&Evt->Paths);
                             }
 
                             if (NeedDropCompletion)
@@ -19670,6 +20028,17 @@ AppWindowFrame(void)
                 }
             }
         }
+    }
+
+    // NOTE(nc): a drop that no panel took: on a tab bar, on the menu bar,
+    //         : or between two panels. a drop is taken anywhere on a
+    //         : window.
+    for (UIEvent* Evt = NULL; UINextEvent(&Evt); ) {
+        if (Evt->Kind != UI_EVENT_KIND_FILE_DROP)
+            continue;
+
+        AppOpenDroppedPaths(&Evt->Paths);
+        UIEatEvent(Evt);
     }
 
     // NOTE(nathan): Drag+drop cancelling

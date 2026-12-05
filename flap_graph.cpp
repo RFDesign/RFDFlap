@@ -6,10 +6,6 @@
 
 #include "flap_graph.h"
 
-// NOTE(nc): the step is a power of two. a zoom between two powers moves the
-//         : columns on the screen and does not reduce them again. the step
-//         : is not above SpanUSecs / Count, so a column is one unit wide
-//         : or less, and it is more than half of one.
 INTERNAL u64
 FLAPGraphStepFromSpan(u64 SpanUSecs, u32 Count)
 {
@@ -24,7 +20,6 @@ FLAPGraphStepFromSpan(u64 SpanUSecs, u32 Count)
     return Result;
 }
 
-// NOTE(nc): the columns that have a part in the time range
 INTERNAL r1u64
 FLAPGraphViewFromTimeRange(r1u64 TimeRangeUSecs, u64 StepUSecs)
 {
@@ -96,7 +91,7 @@ FLAPGraphSampleValue(
             ];
         } else {
             *SampleValue = (f32) FLVColumnF64At(Value, Sample);
-            Result = (*SampleValue == *SampleValue);
+            Result = (*SampleValue * 0.0f == 0.0f);
         }
     }
 
@@ -149,8 +144,6 @@ FLAPGraphReduceSamples(
                 Run->Sum += (f64) V;
             }
 
-            // NOTE(nc): fewer values than samples, so the mask cut some of
-            //         : them. only then are the two ends of the run read.
             if ((u64) Run->Count < Length(Samples)) {
                 for (
                     ;
@@ -179,7 +172,7 @@ FLAPGraphReduceSamples(
 
             f32 V = (f32) FLVColumnF64At(Value, Index);
 
-            if (V != V) {
+            if (V * 0.0f != 0.0f) {
                 IsBroken = TRUE;
                 continue;
             }
@@ -255,11 +248,6 @@ FLAPGraphReduce(
 
         u64 Sample = FLAPGraphSampleFromTime(Time, Range, TimeRange.Min);
         f32 Before = 0.0f;
-
-        // NOTE(nc): a line comes to a sample only from the sample before it
-        //         : in the same range, and only if that sample has a value.
-        //         : so a cut sample, a NaN or the start of a range is a gap,
-        //         : and the edge of a column is not.
         b32 IsBroken = !(
             Sample > Range.Min &&
             FLAPGraphSampleValue(
@@ -311,9 +299,6 @@ FLAPGraphReduce(
                     Columns->First[Slot] = Run.FirstValue;
                     Columns->Last[Slot] = Run.LastValue;
                     Columns->Sum[Slot] = (f32) Run.Sum;
-                    // NOTE(nc): where the first sample is in the column,
-                    //         : from 0 to 1. the draw uses it when the
-                    //         : column has one sample.
                     Columns->Phase[Slot] = (
                         (f32) (FirstUSecs - Column * Step) / (f32) Step
                     );
@@ -334,7 +319,6 @@ FLAPGraphReduce(
     }
 }
 
-// NOTE(nc): the caller clears Lead, Trail and HasBridge before this.
 INTERNAL void
 FLAPGraphEdges(
     FLAPGraphColumns* Columns,
@@ -364,10 +348,6 @@ FLAPGraphEdges(
             continue;
         }
 
-        // NOTE(nc): Head is the first sample in the columns or after them,
-        //         : Tail is the first sample after them. the range is not
-        //         : all before the columns and not all after them, so
-        //         : Head is below Range.Max and Tail is above Range.Min.
         u64 Head = FLAPGraphSampleFromTime(Time, Range, TimeRange.Min);
         u64 Tail = FLAPGraphSampleFromTime(
             Time,
@@ -376,8 +356,6 @@ FLAPGraphEdges(
         );
         f32 Inner = 0.0f;
 
-        // NOTE(nc): the Join bit of the first column with a value says if
-        //         : the line from Lead is drawn.
         if (Head > Range.Min) {
             Columns->Lead.TimeUSecs = FLVTimeAt(Time, Head - 1);
             Columns->Lead.Has = FLAPGraphSampleValue(
@@ -389,8 +367,6 @@ FLAPGraphEdges(
             );
         }
 
-        // NOTE(nc): no column has a bit for Trail, so the sample before it
-        //         : is tested here.
         if (Tail < Range.Max) {
             Columns->Trail.TimeUSecs = FLVTimeAt(Time, Tail);
             Columns->Trail.Has = (
@@ -409,8 +385,6 @@ FLAPGraphEdges(
                     &Columns->Trail.Value
                 )
             );
-            // NOTE(nc): no sample is in the columns, so Lead and Trail are
-            //         : the two ends of one line.
             Columns->HasBridge = (Columns->Trail.Has && Head == Tail);
         }
     }
@@ -460,8 +434,6 @@ FLAPGraphColumnsFromKey(
             Spans[SpansCount++] = Rng(Columns->Valid.Max, View.Max);
     }
 
-    // NOTE(nc): the columns and the edges are for this view already. this
-    //         : is the frame where nothing moved.
     if (
         !SpansCount &&
         Columns->Valid.Min == View.Min &&
@@ -470,8 +442,6 @@ FLAPGraphColumnsFromKey(
         return Result;
     }
 
-    // NOTE(nc): the edges are for the old view. if the columns are not
-    //         : ready, no edge is drawn.
     Columns->Lead.Has = FALSE;
     Columns->Trail.Has = FALSE;
     Columns->HasBridge = FALSE;
@@ -572,9 +542,6 @@ FLAPGraphColumnsFromKey(
     return Result;
 }
 
-// NOTE(nc): the time of the one sample of a column. the phase is the
-//         : place of the sample in the column, so the time is exact to
-//         : the microsecond.
 INTERNAL u64
 FLAPGraphSampleTime(FLAPGraphColumns const* Columns, u64 Column, u64 Slot)
 {
@@ -586,9 +553,6 @@ FLAPGraphSampleTime(FLAPGraphColumns const* Columns, u64 Column, u64 Slot)
     return Result;
 }
 
-// NOTE(nc): all that the columns hold for a range of time. it reads the
-//         : columns only, so it is for the view that they were reduced
-//         : for. the result is FALSE when the range has no sample.
 INTERNAL b32
 FLAPGraphProbeFromTimeRange(
     FLAPGraphColumns const* Columns,
@@ -626,9 +590,6 @@ FLAPGraphProbeFromTimeRange(
     return Result;
 }
 
-// NOTE(nc): the nearest column that holds one sample, within the radius.
-//         : a column with more than one sample is a range and has no one
-//         : time, so it is not a target.
 INTERNAL b32
 FLAPGraphSampleNearTime(
     FLAPGraphColumns const* Columns,
@@ -668,6 +629,114 @@ FLAPGraphSampleNearTime(
             *SampleTimeUSecs = SampleUSecs;
             Result = TRUE;
         }
+    }
+
+    return Result;
+}
+
+INTERNAL u64
+FLAPGraphFitValueRange(
+    FLAPGraphColumns const* Columns,
+    r1u64 View,
+    r1u64 TimeRangeUSecs,
+    r1f32* Range,
+    b32* HasRange
+) {
+    u64 Result = 0;
+
+    if (!Columns->Key.StepUSecs)
+        return Result;
+
+    for (u64 Column = View.Min; Column < View.Max; ++Column) {
+        u64 Slot = 0;
+
+        if (!FLAPGraphColumnHas(Columns, Column, &Slot))
+            continue;
+
+        Result += Columns->Samples[Slot];
+
+        if (!*HasRange) {
+            Range->Min = Columns->Min[Slot];
+            Range->Max = Columns->Max[Slot];
+            *HasRange = TRUE;
+        } else {
+            Range->Min = MIN(Range->Min, Columns->Min[Slot]);
+            Range->Max = MAX(Range->Max, Columns->Max[Slot]);
+        }
+    }
+
+    if (Columns->HasBridge) {
+        FLAPGraphEdge Lead = Columns->Lead;
+        FLAPGraphEdge Trail = Columns->Trail;
+        f64 Span = (f64) (Trail.TimeUSecs - Lead.TimeUSecs);
+        f32 Rise = Trail.Value - Lead.Value;
+        f32 Enter = Lead.Value + Rise * (f32) (
+            ((f64) TimeRangeUSecs.Min - (f64) Lead.TimeUSecs) / Span
+        );
+        f32 Leave = Lead.Value + Rise * (f32) (
+            ((f64) TimeRangeUSecs.Max - (f64) Lead.TimeUSecs) / Span
+        );
+
+        if (!*HasRange) {
+            Range->Min = MIN(Enter, Leave);
+            Range->Max = MAX(Enter, Leave);
+            *HasRange = TRUE;
+        } else {
+            Range->Min = MIN(Range->Min, MIN(Enter, Leave));
+            Range->Max = MAX(Range->Max, MAX(Enter, Leave));
+        }
+    }
+
+    return Result;
+}
+
+INTERNAL b32
+FLAPGraphClipLine(
+    r2f32 Rect,
+    f64 Pad,
+    f64* FromX,
+    f64* FromY,
+    f64* ToX,
+    f64* ToY
+) {
+    f64 DeltaX = *ToX - *FromX;
+    f64 DeltaY = *ToY - *FromY;
+    f64 Deltas[4] = {
+        -DeltaX,
+        DeltaX,
+        -DeltaY,
+        DeltaY
+    };
+    f64 Distances[4] = {
+        *FromX - ((f64) Rect.X0 - Pad),
+        ((f64) Rect.X1 + Pad) - *FromX,
+        *FromY - ((f64) Rect.Y0 - Pad),
+        ((f64) Rect.Y1 + Pad) - *FromY
+    };
+    f64 Enter = 0.0;
+    f64 Leave = 1.0;
+    b32 IsVisible = TRUE;
+
+    for (u32 Index = 0; Index < 4 && IsVisible; ++Index) {
+        if (Deltas[Index] == 0.0) {
+            IsVisible = (Distances[Index] >= 0.0);
+        } else if (Deltas[Index] < 0.0) {
+            Enter = MAX(Enter, Distances[Index] / Deltas[Index]);
+        } else {
+            Leave = MIN(Leave, Distances[Index] / Deltas[Index]);
+        }
+    }
+
+    b32 Result = (IsVisible && Enter < Leave);
+
+    if (Result) {
+        f64 X = *FromX;
+        f64 Y = *FromY;
+
+        *FromX = X + Enter * DeltaX;
+        *FromY = Y + Enter * DeltaY;
+        *ToX = X + Leave * DeltaX;
+        *ToY = Y + Leave * DeltaY;
     }
 
     return Result;

@@ -24,14 +24,14 @@
 #include "flap_graph.h"
 #include "flap_widgets.h"
 #include "flap_export.h"
+#include "flap_eval.h"
 #include "flap_views.h"
+#include "flap_raster.h"
+
+#include "cli_main.h"
 
 #include "fli.cpp"
 #include "fli_bin.cpp"
-
-#if defined(NC_FLI)
-    #include "fli_main.cpp"
-#endif
 
 #include "flv_intern.cpp"
 #include "flv_token.cpp"
@@ -55,7 +55,17 @@
 #include "flap_export_png.cpp"
 #include "flap_export_csv.cpp"
 #include "flap_export_txt.cpp"
+#include "flap_eval.cpp"
 #include "flap_views.cpp"
+#include "flap_raster.cpp"
+
+#if defined(NC_FLI)
+    #include "fli_main.cpp"
+#endif
+
+#if defined(NC_CLI)
+    #include "cli_main.cpp"
+#endif
 
 #define FLAP_MAX_LANE_COUNT 256
 
@@ -109,6 +119,18 @@ AppViewUI(r2f32 Rect)
     Str8 ViewName = View->String;
     Str8 ExprString = AppExpressionFromConfig(View);
     b32 ViewIsFloating = FALSE;
+
+    if (!ExprString.Size) {
+        Str8 FilePath = ConfigNodeChildFromStr(View, "file"_s8)->Head->String;
+
+        if (FilePath.Size) {
+            ExprString = ArenaPushStrFmt(
+                AppFrameMemPool(),
+                "file:\"%S\"",
+                PRINT_STR(EscapedFromRawStr8(AppFrameMemPool(), FilePath))
+            );
+        }
+    }
 
     for (
         ConfigNode* Parent = View->Parent;
@@ -655,8 +677,28 @@ AppViewUI(r2f32 Rect)
                                         );
                                         Str8 CmdName = Cmd->Head->String;
                                         EVRow* Row = NULL;
+                                        b32 IsFolderAccept = (
+                                            !SelectionTable.Min.Y &&
+                                            !SelectionTable.Max.Y &&
+                                            CmdName.Size &&
+                                            (
+                                                AppCommandKindInfoFromStr(CmdName)->Query.Kind &
+                                                APP_QUERY_KIND_ALLOW_FOLDERS
+                                            ) &&
+                                            Filter.Size &&
+                                            (
+                                                Filter.Str[Filter.Size - 1] == '/' ||
+                                                Filter.Str[Filter.Size - 1] == '\\'
+                                            )
+                                        );
 
-                                        if (
+                                        if (IsFolderAccept) {
+                                            Taken = TRUE;
+                                            AppCmd(
+                                                APP_COMMAND_KIND_COMPLETE_QUERY,
+                                                __Registers.FilePath = Filter
+                                            );
+                                        } else if (
                                             !SelectionTable.Min.Y &&
                                             !SelectionTable.Max.Y
                                         ) {
@@ -675,7 +717,7 @@ AppViewUI(r2f32 Rect)
                                             );
                                         }
 
-                                        if (Row->Eval.Expr != EMPTY_EVAL_EXPR_VALUE) {
+                                        if (Row && Row->Eval.Expr != EMPTY_EVAL_EXPR_VALUE) {
                                             Taken = TRUE;
 
                                             EvalEval Eval = Row->Eval;
@@ -739,6 +781,16 @@ AppViewUI(r2f32 Rect)
                                                         AppCmd(
                                                             APP_COMMAND_KIND_COMPLETE_QUERY,
                                                             __Registers.String = Name
+                                                        );
+                                                    } break;
+
+                                                    case APP_EVAL_SPACE_KIND_FLIGHT: {
+                                                        AppCmd(
+                                                            APP_COMMAND_KIND_COMPLETE_QUERY,
+                                                            __Registers.Expression = EvalFullExprFromKey(
+                                                                Scratch.MemPool,
+                                                                Eval.Key
+                                                            )
                                                         );
                                                     } break;
                                                 }
@@ -1556,8 +1608,6 @@ AppViewUI(r2f32 Rect)
                                         MemZero(&Delta, sizeof(Delta));
                                     }
 
-                                    // NOTE(nc): only an event with no stride does not move the
-                                    //         : cursor, see the default case.
                                     b32 Moved = TRUE;
 
                                     switch (E->DeltaStride) {
@@ -2348,17 +2398,15 @@ AppViewUI(r2f32 Rect)
                                                                     }
 
                                                                     f32 NextCellSliderValue = CellSliderValue;
-
-                                                                    // NOTE(nc): a setting with a list of options is a drop down. its
-                                                                    //         : value is the index of the option, and the names of
-                                                                    //         : the options are in its schema.
                                                                     Str8Array CellOptions = {};
                                                                     i64 CellOption = (i64) CellValueEval.Value.U64;
                                                                     i64 NextCellOption = CellOption;
                                                                     i64 CellOptionHovered = -1;
                                                                     b32 CellIsTheme = FALSE;
                                                                     ConfigNode* CellThemeCfg = EMPTY_CFG_NODE_VALUE;
-
+                                                                    b32 CellIsFlight = FALSE;
+                                                                    ConfigNode* CellFlightCfg = EMPTY_CFG_NODE_VALUE;
+                                                                    ConfigNodePtrArray CellFlights = {};
 
                                                                     if (
                                                                         CellType->Kind == EVAL_TYPE_KIND_LENS &&
@@ -2752,9 +2800,6 @@ AppViewUI(r2f32 Rect)
                                                                                                     CellParams.SliderValue = &NextCellSliderValue;
                                                                                                 }
 
-                                                                                                // NOTE(nc): the theme is a name, not an index, so its options are the theme
-                                                                                                //         : names and the selected option is found by name. while an entry
-                                                                                                //         : is being previewed the set name is the second child.
                                                                                                 if (
                                                                                                     CellHasFancyEditors &&
                                                                                                     !CellOptions.Count &&
@@ -2786,6 +2831,43 @@ AppViewUI(r2f32 Rect)
 
                                                                                                     NextCellOption = CellOption;
                                                                                                     CellIsTheme = TRUE;
+                                                                                                }
+
+                                                                                                if (
+                                                                                                    CellHasFancyEditors &&
+                                                                                                    !CellOptions.Count &&
+                                                                                                    Cell->Eval.Space.Kind == APP_EVAL_SPACE_KIND_META_CFG &&
+                                                                                                    StrMatch(EvalStrFromID(Cell->Eval.Space.U64s[1]), "flight"_s8, 0) &&
+                                                                                                    StrMatch(AppConfigFromEvalSpace(Cell->Eval.Space)->String, "flv_view"_s8, 0)
+                                                                                                ) {
+                                                                                                    CellFlightCfg = AppConfigFromEvalSpace(Cell->Eval.Space);
+
+                                                                                                    Str8 Pinned = ConfigNodeChildFromStr(CellFlightCfg, "flight"_s8)->Head->String;
+                                                                                                    ConfigNodePtrList FileList = ConfigNodeTopLevelListFromStr(
+                                                                                                        Scratch.MemPool,
+                                                                                                        "file"_s8
+                                                                                                    );
+                                                                                                    Str8List Names = {};
+
+                                                                                                    CellFlights = ConfigNodePtrArrayFromList(
+                                                                                                        Scratch.MemPool, 
+                                                                                                        &FileList
+                                                                                                    );
+                                                                                                    ListPush(Scratch.MemPool, &Names, "Active flight"_s8);
+                                                                                                    CellOption = Pinned.Size ? -1 : 0;
+
+                                                                                                    for (u64 I = 0; I < CellFlights.Count; ++I) {
+                                                                                                        Str8 Path = CellFlights.V[I]->Head->String;
+
+                                                                                                        ListPush(Scratch.MemPool, &Names, StrSkipLastSlash(Path));
+
+                                                                                                        if (Pinned.Size && PathMatchNormalised(Path, Pinned))
+                                                                                                            CellOption = (i64) I + 1;
+                                                                                                    }
+
+                                                                                                    CellOptions = StrArrayFromList(Scratch.MemPool, &Names);
+                                                                                                    NextCellOption = CellOption;
+                                                                                                    CellIsFlight = TRUE;
                                                                                                 }
 
                                                                                                 if (CellHasFancyEditors && CellOptions.Count) {
@@ -3087,7 +3169,6 @@ AppViewUI(r2f32 Rect)
                                                                                             UITextPadding(0) {
                                                                                                 UILabel("Inherited from "_s8);
                                                                                                 AppFont(APP_FONT_SLOT_CODE) {
-                                                                                                    // TODO(nc): AppPIDLabel to show rich PID labels
                                                                                                     // AppPIDLabel(
                                                                                                     //     1.0f,
                                                                                                     //     0,
@@ -3163,7 +3244,6 @@ AppViewUI(r2f32 Rect)
                                                                         );
 
                                                                         if (NextCellOption != CellOption) {
-                                                                            // NOTE(nc): the replace drops the kept name, so the choice stays.
                                                                             ConfigNodeNewReplace(
                                                                                 APP_STATE->Config,
                                                                                 ConfigNodeChildFromStrOrAlloc(APP_STATE->Config, CellThemeCfg, "theme"_s8),
@@ -3186,6 +3266,23 @@ AppViewUI(r2f32 Rect)
                                                                             }
                                                                         } else if (IsPreviewing) {
                                                                             ConfigNodeNewReplace(APP_STATE->Config, Theme, Theme->Head->Next->String);
+                                                                            AppRequestFrame();
+                                                                        }
+                                                                    } else if (CellIsFlight) {
+                                                                        if (NextCellOption != CellOption) {
+                                                                            if (NextCellOption <= 0) {
+                                                                                ConfigNodeRelease(
+                                                                                    APP_STATE->Config,
+                                                                                    ConfigNodeChildFromStr(CellFlightCfg, "flight"_s8)
+                                                                                );
+                                                                            } else {
+                                                                                ConfigNodeNewReplace(
+                                                                                    APP_STATE->Config,
+                                                                                    ConfigNodeChildFromStrOrAlloc(APP_STATE->Config, CellFlightCfg, "flight"_s8),
+                                                                                    CellFlights.V[NextCellOption - 1]->Head->String
+                                                                                );
+                                                                            }
+
                                                                             AppRequestFrame();
                                                                         }
                                                                     } else if (NextCellOption != CellOption) {
@@ -3511,8 +3608,6 @@ AppViewUI(r2f32 Rect)
                         if (ViewUIRule->ViewUIFunc) {
                             ViewUIRule->ViewUIFunc(ExprEval, Rect);
                         } else {
-                            // NOTE(nc): a tab with a view name that has no
-                            //         : rule, so there is no function to call
                             UITag("weak"_s8) {
                                 UILabel(
                                     ArenaPushStrFmt(
@@ -3590,7 +3685,11 @@ ASYNC_THREAD_FUNC_SIG(EntryPoint)
             }
 
             AtomicExchangeU32(&ASYNC_LOOP_REPEAT, 0, MEM_ORDER_SEQ_CST);
-            AtomicExchangeU32(&ASYNC_LOOP_REPEAT_HIGH_PRIORITY, 0, MEM_ORDER_SEQ_CST);
+            AtomicExchangeU32(
+                &ASYNC_LOOP_REPEAT_HIGH_PRIORITY, 
+                0, 
+                MEM_ORDER_SEQ_CST
+            );
         }
 
         LaneSync();
@@ -3599,7 +3698,11 @@ ASYNC_THREAD_FUNC_SIG(EntryPoint)
         FSAsyncTick();
         LogAsyncTick();
         FLIAsyncTick();
-        // HTTPAsyncTick();
+
+    #if !defined(NC_CLI) && !defined(NC_FLI)
+        HTTPAsyncTick();
+    #endif
+
         LaneSync();
 
         b32 ShouldQuit = FALSE;
@@ -3621,10 +3724,12 @@ EntryPoint(CommandLine* CLI)
 #if defined(NC_FLI)
     FLIEntryPoint(CLI);
 #elif defined(NC_CLI)
-    PrintOut("Hello, World!\n");
+    FLVCompilerInit();
+    CLIEntryPoint(CLI);
 #else
-    // SockInit();
-    // HTTPInit();
+    SockInit();
+    HTTPInit();
+    FLAPMapInit();
     MDInit();
     ConfigInit();
     FLVCompilerInit();

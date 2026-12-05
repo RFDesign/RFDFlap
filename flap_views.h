@@ -4,8 +4,8 @@
 #include "nc_types.h"
 #include "nc_math.h"
 #include "nc_string.h"
-#include "nc_ui.h"
 #include "nc_config.h"
+#include "nc_eval.h"
 
 #include "fli.h"
 
@@ -25,49 +25,65 @@ enum : u32 {
 };
 
 // @types______________________________________________________________________
-struct FLAPViewTabState {
-    u64               UnitHash;
-    FLAPGraphState    Graph;
-    v2i64             ErrorCursor;
-    v2i64             ErrorMark;
-    FLAPGraphColumns* GraphColumns[FLV_LAYOUT_MAX];
-    u32               GraphColumnsCount[FLV_LAYOUT_MAX];
-    UIScrollPoint     Scroll[FLV_LAYOUT_MAX];
-    v2i64             Cursor[FLV_LAYOUT_MAX];
-    v2i64             Mark[FLV_LAYOUT_MAX];
-    f32*              Percents[FLV_LAYOUT_MAX];
-    u32               PercentsCount[FLV_LAYOUT_MAX];
-    u32               HotTable;
-    b32               HasHotTable;
-    FLAPExportKind    TableExportKind;
-    b32               IsTableExportWaiting;
-    FLAPGraphHold     GraphHolds[FLV_LAYOUT_MAX];
-    FLAPGraphClock    GraphClock;
-    b32               IsFitRequested;
-    u32               PrevGraphSettings;
-    b32               HasPrevGraphSettings;
-    u32               __Padding;
+struct FLAPGraphViewState {
+    Arena*            ColumnsMemPool;
+    FLAPGraphColumns* Columns;
+    u32               ColumnsCount;
+    b32               IsCursorSource;
+    FLAPGraphClock    Clock;
 };
 
-struct FLAPViewTabCtx {
-    Access*           Acc;
-    ConfigNode*       View;
-    FLVUnit const*    Unit;
-    FLIKey const*     Keys;
-    u64               KeysCount;
-    Str8              MinimapSource;
-    u32               Flight;
-    u32               GraphSettings;
-    FLAPGraphTimeKind GraphTimeKind;
-    u32               __Padding;
+struct FLAPTableViewState {
+    v2i64          Cursor;
+    v2i64          Mark;
+    FLAPExportKind ExportKind;
+    u32            __Padding;
+};
+
+struct FLAPFlagsViewState {
+    v2i64 Cursor;
+    v2i64 Mark;
+};
+
+struct FLAPMapViewState {
+    u64            SettleEndUSecs;
+    FLAPGraphClock Clock;
+    b32            IsCursorSource;
+    u32            __Padding;
+};
+
+struct FLAPViewTabState {
+    u64      UnitHash;
+    FLIKey   Flight;
+    v2i64    ErrorCursor;
+    v2i64    ErrorMark;
+    ConfigID FocusChild;
+    b32      IsFitRequested;
+    u32      PrevGraphSettings;
+    b32      HasPrevGraphSettings;
+    b32      HasFlight;
+};
+
+struct FLAPLeaf {
+    Str8              Path;
+    Str8              Message;
+    FLVUnit*          Unit;
     FLIParsed*        FLI;
-    FLAPViewTabState* State;
+    FLVProgram const* Program;
+    FLVRenderItem*    Items;
+    ConfigNode*       Tab;
+    ConfigNode*       Time;
+    FLAPGraphState    Graph;
+    FLIKey            Flight;
+    u32               Settings;
+    FLAPGraphTimeKind TimeKind;
+    u32               Node;
+    u32               __Padding;
 };
 
 struct FLAPFlightSet {
-    FLIKeyArray Keys;
-    u32         Selected;
-    u32         __Padding;
+    FLIKeyArray        Keys;
+    ConfigNodePtrArray Files;
 };
 
 struct FLAPFilesViewState {
@@ -87,10 +103,11 @@ struct FLAPLayoutRecord {
 };
 
 struct FLAPLayoutTask {
-    r2f32 Rect;
-    Str8  Key;
-    f32   PercentOfParent;
-    f32   ChildrenSize;
+    r2f32       Rect;
+    ConfigNode* Config;
+    Str8        Scope;
+    f32         PercentOfParent;
+    f32         ChildrenSize;
 };
 
 struct FLAPExplorerViewState {
@@ -123,10 +140,19 @@ struct FLAPExplorerRowArray {
     u64              Count;
 };
 
+struct FLAPColumnViewState {
+    Arena*            ColumnsMemPool;
+    FLAPGraphColumns* Columns;
+    FLAPGraphState    Graph;
+    u64               UnitHash;
+    FLIKey            Flight;
+};
+
 // @runtime____________________________________________________________________
 
 
 // @functions__________________________________________________________________
-
+void FLAPFlightActivate(ConfigNode* File);
+r1u64 FLAPTimeRangeCentre(r1u64 Range, u64 TimeUSecs);
 
 #endif // __FLAP_VIEWS_H__

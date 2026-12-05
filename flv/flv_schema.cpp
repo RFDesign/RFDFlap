@@ -212,6 +212,17 @@ SchemaBuildAddFlight(
             TypeIndex Elem = ElemFromScalarKind(Field->StoredKind);
             u32 Found = Message->FieldCount;
 
+            // NOTE(nc): a whole number with a multiplier is not a whole
+            //         : number when it is loaded, so its values are f64.
+            //         : the time of a message stays as it is stored.
+            if (
+                Elem.V == BUILTIN_i64 &&
+                Field->Multiplier != 1.0 &&
+                Field->ColumnIndex != MessageType->TimeColumn
+            ) {
+                Elem.V = BUILTIN_f64;
+            }
+
             for (
                 u32 Existing = 0; 
                 Existing < Message->FieldCount; 
@@ -304,6 +315,82 @@ VehicleFromFlight(FLIParsed* FLI)
         Result = FLVVehicleKindFromStr(
             FLIStr(FLI, Infos[Count - 1].VehicleStringIndex)
         );
+    }
+
+    return Result;
+}
+
+u64
+Hash(FLIParsed *FLI)
+{
+    u64 MessageTypesCount = 0;
+    FLIMessageType* MessageTypes = FLITableFromName(
+        FLI,
+        MessageTypes,
+        MESSAGE_TYPES,
+        &MessageTypesCount
+    );
+    u64 Result = (
+        (u64) VehicleFromFlight(FLI) + 1
+    ) * NAME_HASH_MUL;
+
+    for (
+        u64 Index = FLI_TABLE_FIRST_INDEX;
+        Index < MessageTypesCount;
+        ++Index
+    ) {
+        FLIMessageType* MessageType = &MessageTypes[Index];
+        Str8 MessageName = FLIStr(FLI, MessageType->NameStringIndex);
+        u64 FieldSum = 0;
+
+        for (
+            u32 FieldIndex = 0; 
+            FieldIndex < MessageType->FieldCount; 
+            ++FieldIndex
+        ) {
+            FLIField* Field = FLIElementFromNameIndex(
+                FLI,
+                Fields,
+                FIELDS,
+                MessageType->HeadField + FieldIndex
+            );
+            Str8 FieldName = FLIStr(FLI, Field->NameStringIndex);
+            u64 Code = 0;
+
+            switch (Field->StoredKind) {
+                default: {} break;
+
+                case FLI_SCALAR_KIND_F32:
+                case FLI_SCALAR_KIND_F64: {
+                    Code = 1;
+                } break;
+
+                case FLI_SCALAR_KIND_CHAR4:
+                case FLI_SCALAR_KIND_CHAR16:
+                case FLI_SCALAR_KIND_CHAR64: {
+                    Code = 2;
+                } break;
+            }
+
+            if (
+                !Code &&
+                Field->Multiplier != 1.0 &&
+                Field->ColumnIndex != MessageType->TimeColumn
+            ) {
+                Code = 1;
+            }
+
+            FieldSum += (
+                Hash(FieldName) +
+                Code
+            ) * NAME_HASH_MUL;
+        }
+
+        Result += (
+            Hash(MessageName) ^
+            FieldSum ^
+            ((u64) MaxInstanceFromMessageType(FLI, MessageType) << 56)
+        ) * NAME_HASH_MUL;
     }
 
     return Result;

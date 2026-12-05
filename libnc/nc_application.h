@@ -21,7 +21,8 @@ enum : u64 {
     APP_EVAL_SPACE_KIND_META_CFG,
     APP_EVAL_SPACE_KIND_META_CMD,
     APP_EVAL_SPACE_KIND_META_THEME,
-    APP_EVAL_SPACE_KIND_META_VIEW
+    APP_EVAL_SPACE_KIND_META_VIEW,
+    APP_EVAL_SPACE_KIND_FLIGHT
 };
 
 #define APP_VIEW_UI_FUNC_SIG(X) void X(EvalEval Eval, r2f32 Rect)
@@ -50,7 +51,8 @@ enum AppRegistersSlot {
     APP_REGISTERS_SLOT_FILE_PATH,
     APP_REGISTERS_SLOT_CURSOR,
     APP_REGISTERS_SLOT_MARK,
-    APP_REGISTERS_SLOT_FLIGHT_INDEX,
+    APP_REGISTERS_SLOT_FLIGHT,
+    APP_REGISTERS_SLOT_TIME_USECS,
     APP_REGISTERS_SLOT_TEXT_KEY,
     APP_REGISTERS_SLOT_EXPRESSION,
     APP_REGISTERS_SLOT_UI_KEY,
@@ -221,6 +223,13 @@ enum AppCommandKind {
     APP_COMMAND_KIND_COPY_GRAPH_IMAGE,
     APP_COMMAND_KIND_EXPORT_TABLE_CSV,
     APP_COMMAND_KIND_EXPORT_TABLE_TXT,
+    APP_COMMAND_KIND_EXPORT_TAB_PNG,
+    APP_COMMAND_KIND_COPY_TAB_IMAGE,
+    APP_COMMAND_KIND_TOGGLE_SOURCE,
+    APP_COMMAND_KIND_PIN_FLIGHT,
+    APP_COMMAND_KIND_FIND_COLUMN,
+    APP_COMMAND_KIND_FIND_MESSAGE,
+    APP_COMMAND_KIND_FIND_FLIGHT,
     APP_COMMAND_KIND_OPEN_EXPLORER,
     APP_COMMAND_KIND_OPEN_FLV,
     APP_COMMAND_KIND_COUNT,
@@ -243,7 +252,7 @@ enum : u32 {
     APP_COMMAND_KIND_FLAG_LIST_IN_TAB        = (1 << 1),
     APP_COMMAND_KIND_FLAG_LIST_IN_TEXT_POINT = (1 << 2),
     APP_COMMAND_KIND_FLAG_LIST_IN_TEXT_RANGE = (1 << 3),
-    APP_COMMAND_KIND_FLAG_LIST_IN_FILE = (1 << 4)
+    APP_COMMAND_KIND_FLAG_LIST_IN_FILE       = (1 << 4)
 };
 
 typedef u32 AppCommandBindingButtonFlag;
@@ -394,7 +403,8 @@ enum AppCodeColourSlotKind {
     X.FilePath = Registers()->FilePath,                               \
     X.Cursor = Registers()->Cursor,                                   \
     X.Mark = Registers()->Mark,                                       \
-    X.FlightIndex = Registers()->FlightIndex,                         \
+    X.Flight = Registers()->Flight,                                   \
+    X.TimeUSecs = Registers()->TimeUSecs,                             \
     X.TextKey = Registers()->TextKey,                                 \
     X.Expression = Registers()->Expression,                           \
     X.UI = Registers()->UI,                                           \
@@ -549,7 +559,8 @@ struct AppRegisters {
     Str8                 FilePath;
     TextPoint            Cursor;
     TextPoint            Mark;
-    u32                  FlightIndex;
+    u128                 Flight;
+    u64                  TimeUSecs;
     CKey                 TextKey;
     Str8                 Expression;
     UIKey                UI;
@@ -1049,18 +1060,18 @@ extern ConfigID APP_LAST_DRAG_DROP_PREV_TAB;
 
 EXTERN_C_LINK_BEGIN
 extern AppCommandKindInfo APP_COMMAND_KIND_INFO_TABLE[APP_COMMAND_KIND_COUNT];
-extern BindingTableEntry APP_DEFAULT_BINDING_TABLE[90];
+extern BindingTableEntry APP_DEFAULT_BINDING_TABLE[92];
 extern Str8 APP_ICON_KIND_TEXT_TABLE[APP_ICON_KIND_COUNT];
 extern Str8 APP_THEME_PRESET_DISPLAY_STR_TABLE[APP_THEME_PRESET_COUNT];
 extern Str8 APP_THEME_PRESET_CODE_STR_TABLE[APP_THEME_PRESET_COUNT];
 extern Str8 APP_THEME_PRESET_CONFIG_STR_TABLE[APP_THEME_PRESET_COUNT];
-extern AppNameSchemaInfo APP_NAME_SCHEMA_INFO_TABLE[12];
+extern AppNameSchemaInfo APP_NAME_SCHEMA_INFO_TABLE[17];
 extern Str8 APP_REGISTERS_SLOT_CODE_NAME_TABLE[APP_REGISTERS_SLOT_COUNT];
 extern r1u64 APP_REGISTERS_SLOT_RANGE_TABLE[APP_REGISTERS_SLOT_COUNT];
 extern Str8 APP_CODE_COLOUR_SLOT_NAME_TABLE[14];
 extern Str8 APP_TAB_FAST_PATH_VIEW_NAME_TABLE[APP_COMMAND_KIND_COUNT - APP_COMMAND_KIND_FIRST_TAB_FAST_PATH_CMD];
 extern Str8 APP_TAB_FAST_PATH_QUERY_NAME[APP_COMMAND_KIND_COUNT - APP_COMMAND_KIND_FIRST_TAB_FAST_PATH_CMD];
-extern AppVocabInfo APP_VOCAB_INFO_TABLE[182];
+extern AppVocabInfo APP_VOCAB_INFO_TABLE[189];
 extern const Str8 APP_ICON_FONT_BYTES;
 extern const Str8 APP_DEFAULT_CODE_FONT_BYTES;
 extern const Str8 APP_DEFAULT_MAIN_FONT_BYTES;
@@ -1171,7 +1182,7 @@ AppWatchPoint AppWatchPointFromTable(EVBlockRangeList* BlockRanges, v2i64 Table)
 u64 AppIDFromWatchCell(AppWatchCell* Cell);
 AppWatchViewTextEditState* AppWatchViewTextEditStateFromPoint(AppWatchViewState* WV, AppWatchPoint Point);
 EVView* AppViewEvalView(void);
-AppViewUIRule* AppViewUIRuleFomStr(Str8 String);
+AppViewUIRule* AppViewUIRuleFromStr(Str8 String);
 FancyStrList AppTitleFStrFromConfig(Arena* MemPool, ConfigNode* Config, b32 IncludeExtras);
 MDNode* AppThemeTreeFromName(Arena* MemPool, Access* Acc, Str8 Name);
 AppWatchCell* __WatchCellPushNew(Arena* MemPool, AppWatchCellList* List, AppWatchCell* Params);
@@ -1191,9 +1202,23 @@ UISignal AppDropDown(i64* SelectedIndex, Str8Array Options, i64* HoveredIndex, S
 
 APP_VIEW_UI_FUNC_DEF(Explorer);
 APP_VIEW_UI_FUNC_DEF(FLVView);
+APP_VIEW_UI_FUNC_DEF(FlightColumn);
+EV_EXPAND_RULE_INFO_FUNC_DEF(FlightColumn);
+
+APP_VIEW_UI_FUNC_DEF(FLVGraph);
+APP_VIEW_UI_FUNC_DEF(FLVTable);
+APP_VIEW_UI_FUNC_DEF(FLVMap);
+APP_VIEW_UI_FUNC_DEF(FLVFlags);
+APP_VIEW_UI_FUNC_DEF(FLVAnalysis);
 
 extern void AppViewUI(r2f32 Rect);
 extern void AppFileRecorded(Str8 Path);
+extern u128 AppActiveFlight(void);
+extern EvalTypeKey AppFlightsTypeKey(void);
+extern u64 AppFlightSpaceGen(void);
+extern b32 AppFlightSpaceRead(EvalSpace Space, OUT void* Data, r1u64 Range);
+extern EvalIRTreeAndType AppFlightIdent(Arena* MemPool, Str8 String);
+extern void AppFlightActivate(EvalEval Eval);
 
 #if defined(NC_LANG_CPP)
     b32 operator==(MDToken TokenA, MDToken TokenB);

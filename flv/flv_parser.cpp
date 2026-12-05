@@ -1035,6 +1035,15 @@ ParseDisplay(void)
     ExpectToken(TOKEN_KIND_OPEN_PAREN);
  
     do {
+        // NOTE(nc): a map with no selection has no argument
+        if (
+            !Count &&
+            Keyword.Kind == TOKEN_KIND_MAP &&
+            CurrentToken().Kind == TOKEN_KIND_ClOSE_PAREN
+        ) {
+            break;
+        }
+
         ASSERT(Count < DISPLAY_ARG_MAX);
  
         ASTDisplayArg* Arg = &Args[Count++];
@@ -1047,15 +1056,19 @@ ParseDisplay(void)
         Arg->IsLabel = (u8) ExprIsStrLit(Arg->Expr);
  
         if (
-            Arg->IsLabel && 
+            Arg->IsLabel &&
             !(
-                Keyword.Kind == TOKEN_KIND_FLAG && 
+                Keyword.Kind == TOKEN_KIND_FLAG &&
                 Count == 2
+            ) &&
+            !(
+                Keyword.Kind == TOKEN_KIND_WRITE &&
+                Count <= 2
             )
         ) {
             PARSE_ERROR(
-                ArgTok, 
-                "a string literal is only legal as the second argument of flag()"
+                ArgTok,
+                "a string literal is only legal as the second argument of flag() and as the format of write()"
             );
         }
  
@@ -1181,6 +1194,49 @@ ParseScopeBody(NameIndex Name, TokIndex Tok, b32 IsRoot)
  
     return Result;
 }
+
+StmtIndex
+ParseExprStmt(void)
+{
+    TokIndex HeadTok = CurrentTok();
+    ExprIndex Expr = ParseExpr();
+    TokIndex TailTok = {
+        CurrentTok().V - 1
+    };
+    StmtIndex Result = {};
+
+    if (CurrentToken().Kind != TOKEN_KIND_EOF)
+        ExpectToken(TOKEN_KIND_SEMICOLON);
+
+    if (ExprHeaderAt(Expr)->Type == AST_BINARY_ASSIGNMENT) {
+        ASTNodeExprStmt* Node = StmtAlloc(ASTNodeExprStmt);
+
+        Node->Header.Type = AST_EXPR_STATEMENT;
+        Node->Header.Tok = HeadTok;
+        Node->Expr = Expr;
+        Result = StmtIndexOf(Node);
+    } else {
+        ASTNodeDisplay* Node = StmtAlloc(ASTNodeDisplay);
+
+        Node->Header.Type = AST_DISPLAY;
+        Node->Header.Tok = HeadTok;
+        Node->Header.Variant = TOKEN_KIND_EOF;
+        Node->Header.Count = 1;
+        Node->Arg[0] = {};
+        Node->Arg[0].Expr = Expr;
+        Node->Arg[0].HeadTok = HeadTok;
+        Node->Arg[0].TailTok = TailTok;
+        Node->Arg[0].Axis = 1;
+        Node->Arg[0].IsLabel = (u8) ExprIsStrLit(Expr);
+
+        if (GetTLS()->PARSER_STATE->CurrentScopeNode)
+            GetTLS()->PARSER_STATE->CurrentScopeNode->Header.Variant |= SCOPE_FLAG_IS_ANALYSIS;
+
+        Result = StmtIndexOf(Node);
+    }
+
+    return Result;
+}
  
 StmtIndex 
 ParseStmt(void)
@@ -1190,13 +1246,7 @@ ParseStmt(void)
  
     switch (Tok.Kind) {
         default: {
-            ASTNodeExprStmt* Node = StmtAlloc(ASTNodeExprStmt);
- 
-            Node->Header.Type = AST_EXPR_STATEMENT;
-            Node->Header.Tok = CurrentTok();
-            Node->Expr = ParseExpr();
-            ExpectToken(TOKEN_KIND_SEMICOLON);
-            Result = StmtIndexOf(Node);
+            Result = ParseExprStmt();
         } break;
  
         case TOKEN_KIND_IF: {
@@ -1209,8 +1259,9 @@ ParseStmt(void)
  
         case TOKEN_KIND_GRAPH:
         case TOKEN_KIND_TABLE:
-        case TOKEN_KIND_TEXT:
-        case TOKEN_KIND_FLAG: {
+        case TOKEN_KIND_WRITE:
+        case TOKEN_KIND_FLAG:
+        case TOKEN_KIND_MAP: {
             Result = ParseDisplay();
         } break;
  
@@ -1240,13 +1291,7 @@ ParseStmt(void)
             if (PeekToken().Kind == TOKEN_KIND_OPEN_BRACK) {
                 Result = ParseScope();
             } else {
-                ASTNodeExprStmt* Node = StmtAlloc(ASTNodeExprStmt);
- 
-                Node->Header.Type = AST_EXPR_STATEMENT;
-                Node->Header.Tok = CurrentTok();
-                Node->Expr = ParseExpr();
-                ExpectToken(TOKEN_KIND_SEMICOLON);
-                Result = StmtIndexOf(Node);
+                Result = ParseExprStmt();
             }
         } break;
     }

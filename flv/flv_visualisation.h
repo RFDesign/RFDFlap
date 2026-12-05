@@ -20,6 +20,7 @@ enum : u8 {
     FLV_RENDER_KIND_TABLE,
     FLV_RENDER_KIND_TEXT,
     FLV_RENDER_KIND_FLAG,
+    FLV_RENDER_KIND_MAP,
     FLV_RENDER_KIND_COUNT
 };
 
@@ -32,6 +33,7 @@ struct FLVRenderCurve {
     f32*   Values;
     u64    SampleCount;
     u64    Count;
+    r1u64  TimeRangeUSecs;
     u32    TimeColumn;
     u32    ValueColumn;
     u32    LabelStringIndex;
@@ -45,6 +47,11 @@ struct FLVRenderFlag {
     u64    TotalDurationUSecs;
     u32    LabelStringIndex;
     u32    __Padding;
+};
+
+struct FLVRenderMap {
+    r1u64* Ranges;
+    u64    Count;
 };
 
 struct FLVRenderTableColumn {
@@ -81,6 +88,7 @@ struct FLVRenderItem {
     union {
         FLVRenderCurve Curve;
         FLVRenderFlag  Flag;
+        FLVRenderMap   Map;
         FLVRenderTable Table;
         Str8           Text;
     };

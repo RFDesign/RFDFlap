@@ -7,7 +7,7 @@
 // @defines____________________________________________________________________
 #define ARENA_HEADER_SIZE          128
 #define ARENA_DEFAULT_RESERVE_SIZE MB(64)
-#define ARENA_DEFAULT_COMMIT_SIZE  KB(64)
+#define ARENA_DEFAULT_COMMIT_SIZE  KB(32)
 #define ARENA_DEFAULT_FLAGS        0
 #define ARENA_SCRATCH_COUNT        2LLU
 
