@@ -199,7 +199,7 @@ EditMutateThreadEntryPoint(void* Params)
         Str8 Data = CDataFromHash(Acc, BufferHash);
 
         Op.Range.Min = MIN(Op.Range.Min, Data.Size);
-        Op.Range.Max = MAX(Op.Range.Max, Data.Size);
+        Op.Range.Max = MIN(Op.Range.Max, Data.Size);
 
         if (
             Op.Range.Max != Op.Range.Min ||
