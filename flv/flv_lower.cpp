@@ -2575,14 +2575,16 @@ LowerWrite(LowerState* State, ASTNodeDisplay* Display)
         !Head->IsLabel &&
         Display->Arg[1].IsLabel
     );
+    b32 IsValue = (Display->Header.Count == 1 && !Head->IsLabel);
     ASTDisplayArg* Format = &Display->Arg[IsEach ? 1 : 0];
     FLVOperand Selection = FLV_OPERAND_NONE;
+    Str8 Text = {};
 
     if (IsEach && !State->Missing)
         Selection = LowerSelection(State, Head->Expr);
 
     if (
-        !Format->IsLabel ||
+        (!Format->IsLabel && !IsValue) ||
         State->Missing ||
         (IsEach && Selection == FLV_OPERAND_NONE)
     ) {
@@ -2591,22 +2593,53 @@ LowerWrite(LowerState* State, ASTNodeDisplay* Display)
         return;
     }
 
-    ASTNodeLiteral* Lit = (ASTNodeLiteral*) ExprAt(State, Format->Expr);
+    if (IsValue) {
+        TypeIndex Type = TypeOf(State, Head->Expr);
+        Str8 Label = ArgLabel(State, Head);
+        Str8 Tail = " = %d"_s8;
+        u8* Buffer = ArenaPushArray(
+            State->Scratch,
+            u8,
+            2 * Label.Size + Tail.Size
+        );
+        u64 Size = 0;
+
+        if (IsF64Elem(Type)) {
+            Tail = " = %f"_s8;
+        } else if (
+            IsKind(Type, TYPE_KIND_TIME) ||
+            IsKind(Type, TYPE_KIND_DURATION)
+        ) {
+            Tail = " = %t"_s8;
+        }
+
+        for (u64 Index = 0; Index < Label.Size; ++Index) {
+            if (Label.Str[Index] == '%')
+                Buffer[Size++] = '%';
+
+            Buffer[Size++] = Label.Str[Index];
+        }
+
+        MemCpy(Buffer + Size, Tail.Str, Tail.Size);
+        Text = Str(Buffer, Size + Tail.Size);
+    } else {
+        ASTNodeLiteral* Lit = (ASTNodeLiteral*) ExprAt(State, Format->Expr);
+
+        Text = Str(Lit->Val.String.Str, Lit->Val.String.Count);
+    }
+
     FLVOperand Emit = (FLVOperand) EmitAdd(
         State,
         TOKEN_KIND_WRITE,
         1,
         FLV_ELEMENT_KIND_NONE,
-        Str(
-            Lit->Val.String.Str,
-            Lit->Val.String.Count
-        )
+        Text
     );
 
     if (IsEach) {
         LowerWriteEach(State, Display, Selection, Emit);
     } else {
-        LowerWriteValues(State, Display, 1, Emit);
+        LowerWriteValues(State, Display, IsValue ? 0 : 1, Emit);
         EmitOp(State, FLV_KERNEL_EMIT_WRITE, FLV_OPERAND_NONE, Emit);
     }
 }

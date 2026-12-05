@@ -183,6 +183,9 @@ FLVClosureUpdate(Str8 Path, FLVUnit const* Unit)
 {
     FLVClosure* Closure = FLVClosureFromPath(Path);
 
+    if (!Closure && !Unit->ImportCount)
+        return;
+
     if (!Closure) {
         u64 Key = Hash(Path);
         FLVClosureSlot* Slot = FLVClosureSlotFromKey(Key);
@@ -648,7 +651,10 @@ FLVUnitObjectCreate(
         );
     }
 
-    Str8 Source = CDataFromHash(Acc, RootHash);
+    b32 IsText = (RootHash == u128{});
+    Str8 Source = IsText
+        ? Path
+        : CDataFromHash(Acc, RootHash);
 
     if (!SchemaReady || !Source.Size) {
         *Retry = TRUE;
@@ -662,9 +668,13 @@ FLVUnitObjectCreate(
     FLVUnit* Unit = FLVUnitCompile(
         Compiler,
         Key,
-        Path,
+        IsText
+            ? "request"_s8
+            : Path,
         Source,
-        RootHash,
+        IsText
+            ? BigHash(Source)
+            : RootHash,
         SearchPaths,
         SearchPathsCount,
         Retry
@@ -927,37 +937,33 @@ FLVFlightSetKey(Arena* MemPool, FLIKey const* Keys, u64 Count)
 }
 
 FLVUnit*
-FLVUnitFromPath(
-    Access* Acc, 
-    Str8 Path, 
-    FLIKey const* Keys, 
+FLVUnitFromRoot(
+    Access* Acc,
+    Str8 Root,
+    u128 FileHash,
+    FLIKey const* Keys,
     u64 KeysCount,
     Str8 const* SearchPaths,
     u64 SearchPathsCount,
     u64 EndTimeUSecs
 ) {
-    u128 RootHash = FSHashFromPathRange(
-        Path, 
-        Rng((u64) 0, U64_MAX), 
-        EndTimeUSecs
-    );
-
-    if (RootHash == u128{})
-        return NULL;
-
     u64 ShapeSetKey = 0;
 
-    if (!FLVShapeSetKeyFromFlights(Acc, Keys, KeysCount, &ShapeSetKey))
+    if (
+        !Root.Size ||
+        !FLVShapeSetKeyFromFlights(Acc, Keys, KeysCount, &ShapeSetKey)
+    ) {
         return NULL;
+    }
 
     TempArena Scratch = GetScratch(NULL, 0);
-    FLVClosure* Closure = FLVClosureFromPath(Path);
+    FLVClosure* Closure = FLVClosureFromPath(Root);
     u64 ImportsHash = 0;
 
     if (Closure) {
         u128* Hashes = ArenaPushArray(
-            Scratch.MemPool, 
-            u128, 
+            Scratch.MemPool,
+            u128,
             Closure->ImportCount
         );
 
@@ -968,10 +974,10 @@ FLVUnitFromPath(
     }
 
     Str8 Key = FLVUnitKey(
-        Scratch.MemPool, 
-        Path, 
-        ShapeSetKey, 
-        RootHash, 
+        Scratch.MemPool,
+        Root,
+        ShapeSetKey,
+        FileHash,
         ImportsHash,
         SearchPaths,
         SearchPathsCount
@@ -979,9 +985,42 @@ FLVUnitFromPath(
     FLVUnit* Unit = FLVUnitFromKey(Acc, Key, EndTimeUSecs);
 
     if (Unit)
-        FLVClosureUpdate(Path, Unit);
+        FLVClosureUpdate(Root, Unit);
 
     ReleaseScratch(Scratch);
 
     return Unit;
+}
+
+FLVUnit*
+FLVUnitFromPath(
+    Access* Acc,
+    Str8 Path,
+    FLIKey const* Keys,
+    u64 KeysCount,
+    Str8 const* SearchPaths,
+    u64 SearchPathsCount,
+    u64 EndTimeUSecs
+) {
+    u128 FileHash = FSHashFromPathRange(
+        Path,
+        Rng((u64) 0, U64_MAX),
+        EndTimeUSecs
+    );
+    FLVUnit* Result = NULL;
+
+    if (FileHash != u128{}) {
+        Result = FLVUnitFromRoot(
+            Acc,
+            Path,
+            FileHash,
+            Keys,
+            KeysCount,
+            SearchPaths,
+            SearchPathsCount,
+            EndTimeUSecs
+        );
+    }
+
+    return Result;
 }

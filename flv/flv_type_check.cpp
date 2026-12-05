@@ -1611,6 +1611,21 @@ CheckDisplay(CheckState* State, ASTNodeDisplay* Display, u32* ScopeKinds)
         TYPE_INDEX_INVALID_TYPE
     };
 
+    if (Kind == TOKEN_KIND_EOF) {
+        TypeIndex Type = TypeOf(Tree, Display->Arg[0].Expr);
+
+        Kind = TOKEN_KIND_WRITE;
+
+        if (IsMessage(Type) || IsStringSeries(Type))
+            Kind = TOKEN_KIND_TABLE;
+        else if (IsBoolSeries(Type) || IsSelection(Type))
+            Kind = TOKEN_KIND_FLAG;
+        else if (IsSeries(Type))
+            Kind = TOKEN_KIND_GRAPH;
+
+        Display->Header.Variant = Kind;
+    }
+
     // NOTE(nc): a map is next to the graphs of its analysis, or it is
     //         : alone. it has a bit of its own, so it is not one of the
     //         : kinds that an analysis holds only one of.
@@ -1792,11 +1807,16 @@ CheckDisplay(CheckState* State, ASTNodeDisplay* Display, u32* ScopeKinds)
                 } else if (Index == FormatArg) {
                     if (Arg->IsLabel) {
                         CheckWriteFormat(State, Display, FormatArg);
-                    } else {
+                    } else if (
+                        ArgCount == 1 &&
+                        (IsUntyped(Type) || IsScalar(Type))
+                    ) {
+                        Adopt(Tree, Arg->Expr, Defaulted(Type));
+                    } else if (ArgCount != 1 || !IsTimeLike(Type)) {
                         CHECK_ERROR(
                             State,
                             ArgHeader,
-                            "write takes a format string, alone or after its ranges"
+                            "write takes a single value, or a format string, alone or after its ranges"
                         );
                     }
                 } else if (IsUntyped(Type) || IsScalar(Type)) {

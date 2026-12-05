@@ -227,13 +227,14 @@ FLAPTablePercentsStore(
 INTERNAL Str8
 FLAPExportPath(
     Arena* MemPool,
-    FLAPViewTabCtx* Ctx,
+    Str8 Path,
+    FLVUnit const* Unit,
     u32 NodeIndex,
     FLAPExportKind Kind
 ) {
-    Str8 Folder = StrChopLastSlash(Ctx->Path);
-    Str8 Name = StrSkipLastSlash(Ctx->Path);
-    Str8 Title = Ctx->Unit->LayoutNames[NodeIndex];
+    Str8 Folder = StrChopLastSlash(Path);
+    Str8 Name = StrSkipLastSlash(Path);
+    Str8 Title = Unit->LayoutNames[NodeIndex];
 
     for (u64 Index = Name.Size; Index--; ) {
         if (Name.Str[Index] == '.') {
@@ -246,7 +247,7 @@ FLAPExportPath(
         Title = ArenaPushStrFmt(
             MemPool,
             "%u",
-            Ctx->Unit->Lowered.Layout[NodeIndex].Ordinal
+            Unit->Lowered.Layout[NodeIndex].Ordinal
         );
     }
 
@@ -279,7 +280,7 @@ FLAPTabExportPath(Arena* MemPool, Str8 Path)
 }
 
 INTERNAL FLAPRasterOptions
-FLAPRasterOptionsFromCtx(FLAPViewTabCtx* Ctx)
+FLAPRasterOptionsFromSettings(r1u64 TimeRangeUSecs, u32 Settings)
 {
     FLAPRasterOptions Result = {};
 
@@ -297,12 +298,12 @@ FLAPRasterOptionsFromCtx(FLAPViewTabCtx* Ctx)
     }
 
     Result.Font = FLAP_VIEW_RASTER_FONT;
-    Result.TimeRangeUSecs = Ctx->State->Graph.TimeRangeUSecs;
+    Result.TimeRangeUSecs = TimeRangeUSecs;
     Result.HasFlags = !!(
-        Ctx->GraphSettings & (1 << FLAP_GRAPH_SETTING_KIND_SHOW_FLAGS)
+        Settings & (1 << FLAP_GRAPH_SETTING_KIND_SHOW_FLAGS)
     );
     Result.HasModes = !!(
-        Ctx->GraphSettings & (1 << FLAP_GRAPH_SETTING_KIND_SHOW_MODES)
+        Settings & (1 << FLAP_GRAPH_SETTING_KIND_SHOW_MODES)
     );
 
     return Result;
@@ -325,68 +326,6 @@ FLAPImageExport(
         Source.Size = Size;
         FLAPExport(FLAP_EXPORT_KIND_PNG, &Source, FilePath);
     }
-}
-
-INTERNAL void
-FLAPTabImageExport(FLAPViewTabCtx* Ctx, FLAPGraphCaptureKind Kind)
-{
-    TempArena Scratch = GetScratch(NULL, 0);
-    FLVUnit const* Unit = Ctx->Unit;
-    FLIKey Flight = Ctx->Flight;
-    FLAPRasterOptions Options = FLAPRasterOptionsFromCtx(Ctx);
-    v2i32 Size = Vec(
-        (i32) FLAP_RASTER_TAB_WIDTH,
-        (i32) FLAP_RASTER_TAB_HEIGHT
-    );
-    FLAPRasterImage Tab = FLAPRasterImageAlloc(
-        Scratch.MemPool,
-        (u32) Size.X,
-        (u32) Size.Y
-    );
-    r2i32* Rects = FLAPRasterTabRects(
-        Scratch.MemPool,
-        Unit,
-        Ctx->Root,
-        Size
-    );
-
-    FLAPRasterFill(
-        &Tab,
-        Rng(0, 0, Size.X, Size.Y),
-        FLAPRasterPixelFromColour(FLAP_RASTER_COLOUR_PLOT)
-    );
-
-    for (u32 Node = 0; Node < Unit->Lowered.LayoutCount; ++Node) {
-        u32 Program = Unit->Lowered.Layout[Node].AnalysisIndex;
-
-        if (Program == U32_MAX || Rects[Node].X1 <= Rects[Node].X0)
-            continue;
-
-        FLVRenderItem* Items = Ctx->NodeItems[Node];
-
-        if (!Items)
-            continue;
-
-        FLAPRasterTabAnalysis(
-            Scratch.MemPool,
-            &Options,
-            &Tab,
-            Ctx->Acc,
-            Flight,
-            Ctx->FLI,
-            Unit,
-            Node,
-            Items,
-            Rects[Node]
-        );
-    }
-
-    FLAPImageExport(
-        Kind,
-        &Tab,
-        FLAPTabExportPath(Scratch.MemPool, Ctx->Path)
-    );
-    ReleaseScratch(Scratch);
 }
 
 INTERNAL b32
@@ -565,718 +504,29 @@ FLAPScopeChildConfig(ConfigNode* Parent, Str8 Key)
 }
 
 INTERNAL void
-FLAPScopeOpenTab(FLAPViewTabCtx* Ctx, u32 NodeIndex)
-{
-    TempArena Scratch = GetScratch(NULL, 0);
-    FLVLayoutNode const* Layout = Ctx->Unit->Lowered.Layout;
-    ConfigNode* Tab = ConfigNodeCpy(APP_STATE->Config, Ctx->View);
-    Str8 Path = {};
-
-    for (u32 Index = NodeIndex; Index != 0; Index = Layout[Index].Parent) {
-        Str8 Key = FLAPScopeKey(Scratch.MemPool, Ctx->Unit, Index);
-
-        Path = Path.Size
-            ? ArenaPushStrFmt(
-                Scratch.MemPool,
-                "%S/%S",
-                PRINT_STR(Key),
-                PRINT_STR(Path)
-            )
-            : Key;
-    }
-
-    ConfigNodeNewReplace(
-        APP_STATE->Config,
-        ConfigNodeChildFromStrOrAlloc(APP_STATE->Config, Tab, "scope"_s8),
-        Path
-    );
-    ConfigNodeInsertChild(
-        APP_STATE->Config,
-        Ctx->View->Parent,
-        Ctx->View,
-        Tab
-    );
-    AppCmd(APP_COMMAND_KIND_FOCUS_TAB, __Registers.Tab = Tab->ID);
-    ReleaseScratch(Scratch);
-}
-
-FLAP_CHILD_FUNC_SIG(Graph)
-{
-    FLAPGraphViewState* State = GetAppViewState(FLAPGraphViewState);
-    ConfigNode* Config = ConfigNodeFromID(Registers()->View);
-    FLVLayoutNode const* Node = &Ctx->Unit->Lowered.Layout[Ctx->Node];
-    FLVProgram const* Program = &Ctx->Unit->Lowered.Program[
-        Node->AnalysisIndex
-    ];
-    FLAPGraphParams Params = {};
-    FLAPGraphHold Hold = FLAPGraphHoldFromConfig(Config);
-    FLAPGraphHold Stored = Hold;
-    FLAPGraphCaptureKind Export = FLAP_GRAPH_CAPTURE_KIND_NULL;
-
-    for (AppCommand* Cmd = NULL; AppNextViewCommand(&Cmd); ) {
-        AppCommandKind Kind = AppCommandKindFromStr(Cmd->Name);
-
-        switch (Kind) {
-            default: {} break;
-
-            case APP_COMMAND_KIND_EXPORT_GRAPH_PNG: {
-                Export = FLAP_GRAPH_CAPTURE_KIND_FILE;
-            } break;
-
-            case APP_COMMAND_KIND_COPY_GRAPH_IMAGE: {
-                Export = FLAP_GRAPH_CAPTURE_KIND_CLIPBOARD;
-            } break;
-        }
-    }
-
-    if (!State->ColumnsMemPool)
-        State->ColumnsMemPool = AppPushViewMemPool();
-
-    if (State->ColumnsCount != Program->EmitCount) {
-        ArenaClear(State->ColumnsMemPool);
-        State->Columns = ArenaPushArrayZero(
-            State->ColumnsMemPool,
-            FLAPGraphColumns,
-            Program->EmitCount
-        );
-        State->ColumnsCount = Program->EmitCount;
-    }
-
-    Params.Acc = Ctx->Acc;
-    Params.FLI = Ctx->FLI;
-    Params.Program = Program;
-    Params.Items = Ctx->Items;
-    Params.State = &Ctx->State->Graph;
-    Params.Columns = State->Columns;
-    Params.Hold = &Hold;
-    Params.Clock = &Ctx->State->GraphClock;
-    Params.TimeKind = Ctx->GraphTimeKind;
-    Params.MinimapSource = Ctx->MinimapSource;
-    Params.AnalysisIndex = Node->AnalysisIndex;
-    Params.MemPool = State->ColumnsMemPool;
-    Params.UnitHash = Ctx->Unit->Hash;
-    Params.Flight = Ctx->Flight;
-    Params.View = Config->ID;
-    Params.SettingsView = Ctx->View->ID;
-    Params.Key = Ctx->Node;
-    Params.Settings = Ctx->GraphSettings;
-    Params.Metrics = FLAPGraphMetricsFromFontSize(UIHeadFontSize());
-    FLAPGraph(&Params, Rect);
-    FLAPGraphHoldStore(Config, &Stored, &Hold);
-
-    if (Export) {
-        TempArena Scratch = GetScratch(NULL, 0);
-        FLAPRasterOptions Options = FLAPRasterOptionsFromCtx(Ctx);
-        FLAPRasterCanvas Canvas = FLAPRasterCanvasAlloc(
-            Scratch.MemPool,
-            FLAP_RASTER_GRAPH_WIDTH,
-            FLAP_RASTER_GRAPH_HEIGHT
-        );
-
-        Options.Hold = &Hold;
-        FLAPRasterGraphImage(
-            Scratch.MemPool,
-            &Options,
-            &Canvas,
-            Ctx->Acc,
-            Ctx->Flight,
-            Ctx->FLI,
-            Program,
-            Ctx->Items,
-            0,
-            Program->EmitCount
-        );
-        FLAPImageExport(
-            Export,
-            &Canvas.Image,
-            FLAPExportPath(
-                Scratch.MemPool,
-                Ctx,
-                Ctx->Node,
-                FLAP_EXPORT_KIND_PNG
-            )
-        );
-        ReleaseScratch(Scratch);
-    }
-}
-
-
-FLAP_CHILD_FUNC_SIG(Map)
-{
-    FLAPMapViewState* State = GetAppViewState(FLAPMapViewState);
-    ConfigNode* Config = ConfigNodeFromID(Registers()->View);
-    FLVLayoutNode const* Node = &Ctx->Unit->Lowered.Layout[Ctx->Node];
-    Str8 North = ConfigNodeChildFromStr(
-        Config,
-        "centre_north"_s8
-    )->Head->String;
-    Str8 East = ConfigNodeChildFromStr(
-        Config,
-        "centre_east"_s8
-    )->Head->String;
-    Str8 Scale = ConfigNodeChildFromStr(
-        Config,
-        "metres_per_px"_s8
-    )->Head->String;
-    FLAPMapState Map = {};
-    FLAPMapParams Params = {};
-    FLAPGraphCaptureKind Export = FLAP_GRAPH_CAPTURE_KIND_NULL;
-
-    for (AppCommand* Cmd = NULL; AppNextViewCommand(&Cmd); ) {
-        AppCommandKind Kind = AppCommandKindFromStr(Cmd->Name);
-
-        switch (Kind) {
-            default: {} break;
-
-            case APP_COMMAND_KIND_EXPORT_GRAPH_PNG: {
-                Export = FLAP_GRAPH_CAPTURE_KIND_FILE;
-            } break;
-
-            case APP_COMMAND_KIND_COPY_GRAPH_IMAGE: {
-                Export = FLAP_GRAPH_CAPTURE_KIND_CLIPBOARD;
-            } break;
-        }
-    }
-
-    if (North.Size && East.Size && Scale.Size) {
-        Map.CentreNorth = F64FromStr(North);
-        Map.CentreEast = F64FromStr(East);
-        Map.MetresPerPX = F64FromStr(Scale);
-        Map.IsFitted = (Map.MetresPerPX > 0.0);
-    }
-
-    Map.SettleEndUSecs = State->SettleEndUSecs;
-
-    FLAPMapState Stored = Map;
-
-    Params.Acc = Ctx->Acc;
-    Params.FLI = Ctx->FLI;
-    Params.Program = &Ctx->Unit->Lowered.Program[Node->AnalysisIndex];
-    Params.Items = Ctx->Items;
-    Params.Map = &Ctx->Items[Ctx->Emit].Map;
-    Params.TimeRangeUSecs = Ctx->State->Graph.IsFitted
-        ? Ctx->State->Graph.TimeRangeUSecs
-        : Rng((u64) 0, U64_MAX);
-    Params.State = &Map;
-    Params.Graph = &Ctx->State->Graph;
-    Params.Clock = (Ctx->GraphTimeKind == FLAP_GRAPH_TIME_KIND_LOCAL)
-        ? &Ctx->State->GraphClock
-        : NULL;
-    Params.UnitHash = Ctx->Unit->Hash;
-    Params.Flight = Ctx->Flight;
-    Params.SettingsView = Ctx->View->ID;
-    Params.Key = Ctx->Node;
-    Params.Settings = Ctx->GraphSettings;
-    Params.LineWidth = FLAPGraphMetricsFromFontSize(
-        UIHeadFontSize()
-    ).LineWidth;
-    Params.SnapRadius = FLAPGraphMetricsFromFontSize(
-        UIHeadFontSize()
-    ).SnapRadius;
-    FLAPMap(&Params, Rect);
-    State->SettleEndUSecs = Map.SettleEndUSecs;
-
-    if (Export && Params.Data && Params.Data->Width && Params.Data->Height) {
-        TempArena Scratch = GetScratch(NULL, 0);
-        FLAPRasterImage Image = FLAPRasterMapImage(
-            Scratch.MemPool,
-            FLAPRasterOptionsFromCtx(Ctx).Font,
-            Params.Data
-        );
-
-        FLAPImageExport(
-            Export,
-            &Image,
-            FLAPExportPath(
-                Scratch.MemPool,
-                Ctx,
-                Ctx->Node,
-                FLAP_EXPORT_KIND_PNG
-            )
-        );
-        ReleaseScratch(Scratch);
-    }
-
-    if (!Map.IsFitted) {
-        if (Stored.IsFitted)
-            ConfigNodeReleaseAllChildren(APP_STATE->Config, Config);
-    } else if (
-        !Stored.IsFitted ||
-        Map.CentreNorth != Stored.CentreNorth ||
-        Map.CentreEast != Stored.CentreEast ||
-        Map.MetresPerPX != Stored.MetresPerPX
-    ) {
-        FLAPConfigValueStore(Config, "centre_north"_s8, Map.CentreNorth);
-        FLAPConfigValueStore(Config, "centre_east"_s8, Map.CentreEast);
-        FLAPConfigValueStore(Config, "metres_per_px"_s8, Map.MetresPerPX);
-    }
-}
-
-FLAP_CHILD_FUNC_SIG(Table)
-{
-    FLAPTableViewState* State = GetAppViewState(FLAPTableViewState);
-    ConfigNode* Config = ConfigNodeFromID(Registers()->View);
-    FLVLayoutNode const* Node = &Ctx->Unit->Lowered.Layout[Ctx->Node];
-    UIScrollPoint2D ScrollPosition = AppViewScrollPosition();
-    FLAPTableParams Params = {};
-    ConfigNode* Columns = ConfigNodeChildFromStrOrAlloc(
-        APP_STATE->Config,
-        Config,
-        "columns"_s8
-    );
-    u32 ColumnsCount = Ctx->Items[Ctx->Emit].Table.ColumnCount + 1;
-    f32* Percents = FLAPTablePercentsFromConfig(Columns, ColumnsCount);
-    f32* Stored = ArenaPushArray(UIBuildMemPool(), f32, ColumnsCount);
-    f32** PercentPtrs = ArenaPushArray(
-        UIBuildMemPool(),
-        f32*,
-        ColumnsCount
-    );
-
-    for (AppCommand* Cmd = NULL; AppNextViewCommand(&Cmd); ) {
-        AppCommandKind Kind = AppCommandKindFromStr(Cmd->Name);
-
-        switch (Kind) {
-            default: {} break;
-
-            case APP_COMMAND_KIND_EXPORT_TABLE_CSV: {
-                State->ExportKind = FLAP_EXPORT_KIND_CSV;
-            } break;
-
-            case APP_COMMAND_KIND_EXPORT_TABLE_TXT: {
-                State->ExportKind = FLAP_EXPORT_KIND_TXT;
-            } break;
-        }
-    }
-
-    for (u32 Index = 0; Index < ColumnsCount; ++Index) {
-        Stored[Index] = Percents[Index];
-        PercentPtrs[Index] = &Percents[Index];
-    }
-
-    Params.Acc = Ctx->Acc;
-    Params.FLI = Ctx->FLI;
-    Params.Program = &Ctx->Unit->Lowered.Program[Node->AnalysisIndex];
-    Params.Items = Ctx->Items;
-    Params.Percents = PercentPtrs;
-    Params.Scroll = &ScrollPosition.Y;
-    Params.Cursor = &State->Cursor;
-    Params.Mark = &State->Mark;
-    Params.Flight = Ctx->Flight;
-    Params.HeadEmit = Ctx->Emit;
-    Params.Key = Ctx->Node;
-
-    if (State->ExportKind) {
-        TempArena Scratch = GetScratch(NULL, 0);
-        FLAPTableCtx TableCtx = {};
-
-        if (FLAPTableCtxFromParams(Scratch.MemPool, &Params, &TableCtx)) {
-            FLAPExportSource Source = {};
-
-            Source.Table = &Params;
-            FLAPExport(
-                State->ExportKind,
-                &Source,
-                FLAPExportPath(
-                    Scratch.MemPool,
-                    Ctx,
-                    Ctx->Node,
-                    State->ExportKind
-                )
-            );
-            State->ExportKind = FLAP_EXPORT_KIND_NULL;
-        } else {
-            AppRequestFrame();
-        }
-
-        ReleaseScratch(Scratch);
-    }
-
-    FLAPTable(&Params, Rect);
-    FLAPTablePercentsStore(Columns, Stored, Percents, ColumnsCount);
-    AppStoreViewScrollPosition(ScrollPosition);
-}
-
-FLAP_CHILD_FUNC_SIG(Flags)
-{
-    FLAPFlagsViewState* State = GetAppViewState(FLAPFlagsViewState);
-    FLVLayoutNode const* Node = &Ctx->Unit->Lowered.Layout[Ctx->Node];
-    UIScrollPoint2D ScrollPosition = AppViewScrollPosition();
-    FLAPFlagListParams Params = {};
-
-    Params.Program = &Ctx->Unit->Lowered.Program[Node->AnalysisIndex];
-    Params.Items = Ctx->Items;
-    Params.Scroll = &ScrollPosition.Y;
-    Params.Cursor = &State->Cursor;
-    Params.Mark = &State->Mark;
-    FLAPFlagList(&Params, Rect);
-    AppStoreViewScrollPosition(ScrollPosition);
-}
-
-INTERNAL void
 FLAPChildView(
-    FLAPViewTabCtx* Ctx,
-    ConfigNode* Scope,
+    EvalEval Eval,
+    ConfigNode* Parent,
     Str8 Name,
-    FLAPChildFuncType* Func,
-    u32 Emit,
+    Str8 Scope,
     r2f32 Rect
 ) {
     ConfigNode* Child = ConfigNodeChildFromStrOrAlloc(
         APP_STATE->Config,
-        Scope,
+        Parent,
         Name
     );
-
-    if (InRange(Rect, UIMouse()))
-        Ctx->State->FocusChild = Child->ID;
-
-    Ctx->Emit = Emit;
-
-    AppRegistersScope(__Registers.View = Child->ID) {
-        Func(Ctx, Rect);
-    }
-}
-
-INTERNAL ConfigID
-FLAPFocusChildFromName(FLAPViewTabState* State, Str8 Name)
-{
-    ConfigNode* Focus = ConfigNodeFromID(State->FocusChild);
-    ConfigID Result = StrMatch(Focus->String, Name, 0) ? Focus->ID : 0;
-
-    return Result;
-}
-
-INTERNAL void
-FLAPAnalysisUI(
-    FLAPViewTabCtx* Ctx,
-    u32 NodeIndex,
-    ConfigNode* Scope,
-    r2f32 Rect
-) {
-    FLVLayoutNode const* Node = &Ctx->Unit->Lowered.Layout[NodeIndex];
-    FLVProgram const* Program = &Ctx->Unit->Lowered.Program[
-        Node->AnalysisIndex
-    ];
-    FLAPViewTabState* State = Ctx->State;
-    Str8 Title = Ctx->Unit->LayoutNames[NodeIndex];
-    FLVRenderItem* Items = Ctx->NodeItems[NodeIndex];
-    u32 TableEmit = U32_MAX;
-    u32 MapEmit = U32_MAX;
-    u32 FlagCount = 0;
-    u32 CurveCount = 0;
-
-    Ctx->Node = NodeIndex;
-    Ctx->Items = Items;
-
-    if (!Title.Size)
-        Title = ArenaPushStrFmt(UIBuildMemPool(), "%u", Node->Ordinal);
-
-    if (Items) {
-        for (u32 Index = 0; Index < Program->EmitCount; ++Index) {
-            u8 Kind = Program->Emits[Index].DisplayKind;
-
-            if (
-                Kind == TOKEN_KIND_TABLE &&
-                TableEmit == U32_MAX &&
-                !Items[Index].IsMissing &&
-                Items[Index].Kind == FLV_RENDER_KIND_TABLE
-            ) {
-                TableEmit = Index;
-            }
-
-            if (Kind == TOKEN_KIND_FLAG)
-                ++FlagCount;
-
-            if (
-                Kind == TOKEN_KIND_MAP &&
-                MapEmit == U32_MAX &&
-                !Items[Index].IsMissing &&
-                Items[Index].Kind == FLV_RENDER_KIND_MAP
-            ) {
-                MapEmit = Index;
-            }
-
-            if (
-                Kind == TOKEN_KIND_GRAPH &&
-                !Items[Index].IsMissing &&
-                Items[Index].Kind == FLV_RENDER_KIND_CURVE
-            ) {
-                ++CurveCount;
-            }
-        }
-    }
-
-    b32 IsGraph = (CurveCount != 0);
-    b32 IsMap = (MapEmit != U32_MAX);
-    b32 IsTable = (!IsGraph && !IsMap && TableEmit != U32_MAX);
-    b32 IsFlags = (!IsGraph && !IsMap && !IsTable && FlagCount != 0);
-
-    UISetNextChildLayoutAxis(AXIS_2D_Y);
-
-    UIBox* Box = UIBuildBoxFromStrFmt(
-        UI_BOX_KIND_CLIP,
-        "###analysis_%u",
-        NodeIndex
+    ConfigNode* ChildScope = ConfigNodeChildFromStrOrAlloc(
+        APP_STATE->Config,
+        Child,
+        "scope"_s8
     );
 
-    UIParent(Box) {
-        f32 RowHeight = UIHeadPXHeight();
+    if (!StrMatch(ChildScope->Head->String, Scope, 0))
+        ConfigNodeNewReplace(APP_STATE->Config, ChildScope, Scope);
 
-        UITag("menu_bar"_s8) {
-            UIWidthFill() {
-                UISetNextPreferredHeight(UI_PX(RowHeight, 1.0f));
-                UISetNextFlags(UI_BOX_KIND_DRAW_BACKGROUND);
-
-                UINamedRow("###analysis_toolbar"_s8) {
-                    UILabel(Title);
-
-                    if (IsGraph) {
-                        ConfigNode* GraphView = ConfigNodeChildFromStrOrAlloc(
-                            APP_STATE->Config,
-                            Scope,
-                            "flv_graph"_s8
-                        );
-                        b32 FitClicked = FLAPToolButton(
-                            APP_ICON_KIND_REFRESH,
-                            "###fit"_s8,
-                            "Fit to data (Z)"_s8,
-                            ""_s8
-                        );
-                        b32 CopyClicked = FLAPToolButton(
-                            APP_ICON_KIND_CLIPBOARD,
-                            "###copy_image"_s8,
-                            "Copy graph as image"_s8,
-                            APP_COMMAND_KIND_INFO_TABLE[
-                                APP_COMMAND_KIND_COPY_GRAPH_IMAGE
-                            ].String
-                        );
-                        b32 PNGClicked = FLAPToolButton(
-                            APP_ICON_KIND_BITMAP,
-                            "###export_png"_s8,
-                            "Export graph as PNG"_s8,
-                            APP_COMMAND_KIND_INFO_TABLE[
-                                APP_COMMAND_KIND_EXPORT_GRAPH_PNG
-                            ].String
-                        );
-
-                        if (!Ctx->FirstGraph)
-                            Ctx->FirstGraph = GraphView->ID;
-
-                        if (FitClicked) {
-                            State->IsFitRequested = TRUE;
-                            AppRequestFrame();
-                        }
-
-                        if (CopyClicked) {
-                            AppCmd(
-                                APP_COMMAND_KIND_COPY_GRAPH_IMAGE,
-                                __Registers.View = GraphView->ID
-                            );
-                        } else if (PNGClicked) {
-                            AppCmd(
-                                APP_COMMAND_KIND_EXPORT_GRAPH_PNG,
-                                __Registers.View = GraphView->ID
-                            );
-                        }
-                    } else if (IsTable) {
-                        ConfigNode* TableView = ConfigNodeChildFromStrOrAlloc(
-                            APP_STATE->Config,
-                            Scope,
-                            "flv_table"_s8
-                        );
-                        b32 CSVClicked = FLAPToolButton(
-                            APP_ICON_KIND_GRID,
-                            "###export_csv"_s8,
-                            "Export table as CSV"_s8,
-                            APP_COMMAND_KIND_INFO_TABLE[
-                                APP_COMMAND_KIND_EXPORT_TABLE_CSV
-                            ].String
-                        );
-                        b32 TXTClicked = FLAPToolButton(
-                            APP_ICON_KIND_LIST,
-                            "###export_txt"_s8,
-                            "Export table as text"_s8,
-                            APP_COMMAND_KIND_INFO_TABLE[
-                                APP_COMMAND_KIND_EXPORT_TABLE_TXT
-                            ].String
-                        );
-
-                        if (!Ctx->FirstTable)
-                            Ctx->FirstTable = TableView->ID;
-
-                        if (CSVClicked) {
-                            AppCmd(
-                                APP_COMMAND_KIND_EXPORT_TABLE_CSV,
-                                __Registers.View = TableView->ID
-                            );
-                        } else if (TXTClicked) {
-                            AppCmd(
-                                APP_COMMAND_KIND_EXPORT_TABLE_TXT,
-                                __Registers.View = TableView->ID
-                            );
-                        }
-                    }
-
-                    if (IsMap) {
-                        ConfigNode* MapView = ConfigNodeChildFromStrOrAlloc(
-                            APP_STATE->Config,
-                            Scope,
-                            "flv_map"_s8
-                        );
-
-                        if (IsGraph)
-                            UISpacer(UI_EM(1.0f, 1.0f));
-
-                        b32 CopyClicked = FLAPToolButton(
-                            APP_ICON_KIND_CLIPBOARD,
-                            "###copy_map_image"_s8,
-                            "Copy map as image"_s8,
-                            APP_COMMAND_KIND_INFO_TABLE[
-                                APP_COMMAND_KIND_COPY_GRAPH_IMAGE
-                            ].String
-                        );
-                        b32 PNGClicked = FLAPToolButton(
-                            APP_ICON_KIND_BITMAP,
-                            "###export_map_png"_s8,
-                            "Export map as PNG"_s8,
-                            APP_COMMAND_KIND_INFO_TABLE[
-                                APP_COMMAND_KIND_EXPORT_GRAPH_PNG
-                            ].String
-                        );
-
-                        if (!Ctx->FirstMap)
-                            Ctx->FirstMap = MapView->ID;
-
-                        if (CopyClicked) {
-                            AppCmd(
-                                APP_COMMAND_KIND_COPY_GRAPH_IMAGE,
-                                __Registers.View = MapView->ID
-                            );
-                        } else if (PNGClicked) {
-                            AppCmd(
-                                APP_COMMAND_KIND_EXPORT_GRAPH_PNG,
-                                __Registers.View = MapView->ID
-                            );
-                        }
-                    }
-
-                    if (NodeIndex != Ctx->Root) {
-                        b32 PullOutClicked = FLAPToolButton(
-                            APP_ICON_KIND_WINDOW,
-                            "###pull_out"_s8,
-                            "Open in a new tab"_s8,
-                            ""_s8
-                        );
-
-                        if (PullOutClicked)
-                            FLAPScopeOpenTab(Ctx, NodeIndex);
-                    }
-
-                    UISpacer(UI_EM(0.5f, 1.0f));
-                }
-            }
-        }
-
-        Rect.Y0 += RowHeight;
-
-        for (
-            u32 Index = 0;
-            Items && Index < Program->EmitCount;
-            ++Index
-        ) {
-            if (
-                Program->Emits[Index].DisplayKind != TOKEN_KIND_WRITE ||
-                Items[Index].Kind != FLV_RENDER_KIND_TEXT
-            ) {
-                continue;
-            }
-
-            Str8 Text = Items[Index].Text;
-            u32 Line = 0;
-
-            for (u64 Start = 0; Start <= Text.Size; ++Line) {
-                u64 End = Start;
-
-                for ( ; End < Text.Size && Text.Str[End] != '\n'; ++End);
-
-                if (Length(Rect).Y < 2.0f * RowHeight)
-                    break;
-
-                UIWidthFill() {
-                    UILabel(
-                        "%S###write_%u_%u",
-                        PRINT_STR(StrSub(Text, Rng(Start, End))),
-                        Index,
-                        Line
-                    );
-                }
-
-                Rect.Y0 += RowHeight;
-                Start = End + 1;
-            }
-        }
-
-        r2f32 MapRect = Rect;
-
-        if (IsMap && IsGraph) {
-            MapRect.Y0 = FloorF32(0.5f * (Rect.Y0 + Rect.Y1));
-            Rect.Y1 = MapRect.Y0;
-        }
-
-        if (!Items) {
-            UITag("weak"_s8) {
-                UIWidthFill() {
-                    UILabel("running..."_s8);
-                }
-            }
-
-            AppRequestFrame();
-        } else {
-            if (IsGraph) {
-                FLAPChildView(
-                    Ctx,
-                    Scope,
-                    "flv_graph"_s8,
-                    FLAP_CHILD_FUNC_NAME(Graph),
-                    0,
-                    Rect
-                );
-            }
-
-            if (IsMap) {
-                FLAPChildView(
-                    Ctx,
-                    Scope,
-                    "flv_map"_s8,
-                    FLAP_CHILD_FUNC_NAME(Map),
-                    MapEmit,
-                    MapRect
-                );
-            }
-
-            if (IsTable) {
-                FLAPChildView(
-                    Ctx,
-                    Scope,
-                    "flv_table"_s8,
-                    FLAP_CHILD_FUNC_NAME(Table),
-                    TableEmit,
-                    Rect
-                );
-            }
-
-            if (IsFlags) {
-                FLAPChildView(
-                    Ctx,
-                    Scope,
-                    "flv_flags"_s8,
-                    FLAP_CHILD_FUNC_NAME(Flags),
-                    0,
-                    Rect
-                );
-            }
-        }
+    AppRegistersScope(__Registers.View = Child->ID) {
+        AppViewUIRuleFromStr(Name)->ViewUIFunc(Eval, Rect);
     }
 }
 
@@ -1325,32 +575,41 @@ FLAPLayoutRecDepthFirstPre(
 }
 
 internal void
-FLAPLayoutUI(FLAPViewTabCtx* Ctx, r2f32 Rect) {
+FLAPLayoutUI(
+    EvalEval Eval,
+    FLVUnit const* Unit,
+    u32 Root,
+    ConfigNode* RootConfig,
+    Str8 RootScope,
+    FLAPViewTabState* State,
+    r2f32 Rect
+) {
     TempArena Scratch = GetScratch(NULL, 0);
-    FLVLayoutNode const* Layout = Ctx->Unit->Lowered.Layout;
+    FLVLayoutNode const* Layout = Unit->Lowered.Layout;
     FLAPLayoutTask* Tasks = ArenaPushArrayZero(
         Scratch.MemPool,
         FLAPLayoutTask,
-        Ctx->Unit->Lowered.LayoutCount
+        Unit->Lowered.LayoutCount
     );
 
-    Tasks[Ctx->Root].Rect = Rect;
-    Tasks[Ctx->Root].PercentOfParent = 1.0f;
-    Tasks[Ctx->Root].Config = Ctx->RootConfig;
+    Tasks[Root].Rect = Rect;
+    Tasks[Root].PercentOfParent = 1.0f;
+    Tasks[Root].Config = RootConfig;
+    Tasks[Root].Scope = RootScope;
 
     f32 Boundary = UIHeadFontSize();
     f32 PaneMin = 3.0f * Boundary;
 
-    for (u32 Index = Ctx->Root; Index != U32_MAX; ) {
+    for (u32 Index = Root; Index != U32_MAX; ) {
         FLVLayoutNode const* Node = &Layout[Index];
         FLAPLayoutTask* Task = &Tasks[Index];
         FLAPLayoutRecord Rec = FLAPLayoutRecDepthFirstPre(
             Layout,
-            Ctx->Root,
+            Root,
             Index
         );
 
-        if (Index != Ctx->Root) {
+        if (Index != Root) {
             FLVLayoutNode const* Parent = &Layout[Node->Parent];
             FLAPLayoutTask* ParentTask = &Tasks[Node->Parent];
             Axis2D ParentAxis = (Parent->Depth & 1) 
@@ -1431,7 +690,21 @@ FLAPLayoutUI(FLAPViewTabCtx* Ctx, r2f32 Rect) {
         }
 
         if (Node->AnalysisIndex != U32_MAX) {
-            FLAPAnalysisUI(Ctx, Index, Task->Config, Task->Rect);
+            if (InRange(Task->Rect, UIMouse())) {
+                State->FocusChild = ConfigNodeChildFromStrOrAlloc(
+                    APP_STATE->Config,
+                    Task->Config,
+                    "flv_analysis"_s8
+                )->ID;
+            }
+
+            FLAPChildView(
+                Eval,
+                Task->Config,
+                "flv_analysis"_s8,
+                Task->Scope,
+                Task->Rect
+            );
         } else {
             Axis2D Axis = (Node->Depth & 1) ? AXIS_2D_X : AXIS_2D_Y;
             u32 Count = Node->ChildCount;
@@ -1447,11 +720,17 @@ FLAPLayoutUI(FLAPViewTabCtx* Ctx, r2f32 Rect) {
             for (u32 Child = 0; Child < Count; ++Child) {
                 u32 ChildIndex = Node->HeadChild + Child;
                 FLAPLayoutTask* ChildTask = &Tasks[ChildIndex];
+                Str8 Key = FLAPScopeKey(Scratch.MemPool, Unit, ChildIndex);
 
-                ChildTask->Config = FLAPScopeChildConfig(
-                    Task->Config,
-                    FLAPScopeKey(Scratch.MemPool, Ctx->Unit, ChildIndex)
-                );
+                ChildTask->Config = FLAPScopeChildConfig(Task->Config, Key);
+                ChildTask->Scope = Task->Scope.Size
+                    ? ArenaPushStrFmt(
+                        Scratch.MemPool,
+                        "%S/%S",
+                        PRINT_STR(Task->Scope),
+                        PRINT_STR(Key)
+                    )
+                    : Key;
 
                 Str8 Value = ConfigNodeChildFromStr(
                     ChildTask->Config,
@@ -1527,17 +806,14 @@ FLAPRawU64At(FLVColumn const* Column, u64 Index)
 }
 
 INTERNAL void
-FLAPGraphClockResolve(FLAPViewTabCtx* Ctx)
+FLAPGraphClockResolve(FLAPGraphClock* Clock, FLIKey Flight, FLIParsed* FLI)
 {
-    FLAPGraphClock* Clock = &Ctx->State->GraphClock;
-    FLIKey Flight = Ctx->Flight;
-
     if (Clock->IsResolved && Clock->Flight == Flight)
         return;
 
     u64 InfoCount = 0;
     FLIFileInfo* Infos = FLITableFromName(
-        Ctx->FLI,
+        FLI,
         FileInfo,
         FILE_INFO,
         &InfoCount
@@ -1565,7 +841,7 @@ FLAPGraphSettingsFromView(void)
 
     for (u32 Kind = 0; Kind < FLAP_GRAPH_SETTING_KIND_COUNT; ++Kind) {
         if (
-            AppViewSettingFromNameb32(
+            AppSettingFromNameB32(
                 FLAP_GRAPH_SETTING_INFO_TABLE[Kind].Name
             )
         ) {
@@ -1652,6 +928,1036 @@ FLAPTimeRangeStore(ConfigNode* Config, r1u64 Range)
     );
 }
 
+INTERNAL FLVUnit*
+FLAPUnitFromEval(Arena* MemPool, EvalEval Eval, OUT Str8* Path)
+{
+    TempArena Scratch = GetScratch(&MemPool, 1);
+    Access* Acc = APP_STATE->FrameAccess;
+    FLAPFlightSet Flights = FLAPFlightSetFromConfig(Scratch.MemPool);
+    ConfigNodePtrList SearchPathList = ConfigNodeTopLevelListFromStr(
+        Scratch.MemPool,
+        "flv_search_path"_s8
+    );
+    ConfigNodePtrArray SearchPathNodes = ConfigNodePtrArrayFromList(
+        Scratch.MemPool,
+        &SearchPathList
+    );
+    Str8* SearchPaths = ArenaPushArray(
+        Scratch.MemPool,
+        Str8,
+        SearchPathNodes.Count
+    );
+    FLVUnit* Result = NULL;
+
+    for (u64 Index = 0; Index < SearchPathNodes.Count; ++Index)
+        SearchPaths[Index] = SearchPathNodes.V[Index]->Head->String;
+
+    *Path = AppFilePathFromEval(MemPool, Eval);
+
+    if (Path->Size) {
+        Result = FLVUnitFromPath(
+            Acc,
+            *Path,
+            Flights.Keys.V,
+            Flights.Keys.Count,
+            SearchPaths,
+            SearchPathNodes.Count,
+            0
+        );
+    } else {
+        Result = FLVUnitFromRoot(
+            Acc,
+            AppSettingFromNameStr8("request"_s8),
+            u128{},
+            Flights.Keys.V,
+            Flights.Keys.Count,
+            SearchPaths,
+            SearchPathNodes.Count,
+            0
+        );
+    }
+
+    ReleaseScratch(Scratch);
+
+    return Result;
+}
+
+INTERNAL FLAPLeaf
+FLAPLeafFromEval(Arena* MemPool, EvalEval Eval)
+{
+    FLAPLeaf Result = {};
+    Access* Acc = APP_STATE->FrameAccess;
+    ConfigNode* View = ConfigNodeFromID(Registers()->View);
+    Str8 Scope = ConfigNodeChildFromStr(View, "scope"_s8)->Head->String;
+
+    Result.Unit = FLAPUnitFromEval(MemPool, Eval, &Result.Path);
+    Result.Flight = FLAPFlightExtFromSpace(Eval.Space, 0).Key;
+    Result.FLI = EMPTY_FLI_PARSED_VALUE;
+    Result.Tab = View;
+
+    if (Result.Flight == FLIKey{})
+        MemCpy(&Result.Flight, &Registers()->Flight, sizeof(Result.Flight));
+
+    if (Result.Flight != FLIKey{})
+        Result.FLI = FLIParsedFromKey(Acc, Result.Flight, FALSE, 0);
+
+    for (
+        ConfigNode* Parent = View->Parent;
+        Parent != EMPTY_CFG_NODE_VALUE;
+        Parent = Parent->Parent
+    ) {
+        if (StrMatch(Parent->String, "flv_view"_s8, 0)) {
+            Result.Tab = Parent;
+            break;
+        }
+    }
+
+    Result.Time = Result.Tab;
+
+    if (Result.Path.Size && !AppSettingFromNameB32("unlink_time"_s8))
+        Result.Time = FLAPTimeConfigFromPath(Result.Path);
+
+    if (!Result.Unit) {
+        Result.Message = "compiling..."_s8;
+        AppRequestFrame();
+    } else if (Result.Unit->HasError) {
+        Result.Message = Result.Unit->Errors.Count
+            ? Result.Unit->Errors.Head->String
+            : "The request has an error."_s8;
+    } else if (Result.Flight == FLIKey{}) {
+        Result.Message = "No flight is selected."_s8;
+    } else if (Result.FLI == EMPTY_FLI_PARSED_VALUE) {
+        Result.Message = "loading flight..."_s8;
+        AppRequestFrame();
+    } else if (!Result.Unit->Lowered.LayoutCount) {
+        Result.Message = "There is no analysis here."_s8;
+    } else {
+        FLVLayoutNode const* Layout = Result.Unit->Lowered.Layout;
+
+        for (u64 Start = 0; Start < Scope.Size; ) {
+            FLVLayoutNode const* Node = &Layout[Result.Node];
+            u64 End = Start;
+            u32 Next = U32_MAX;
+
+            for ( ; End < Scope.Size && Scope.Str[End] != '/'; ++End);
+
+            Str8 Key = StrSub(Scope, Rng(Start, End));
+
+            for (
+                u32 Child = 0;
+                Node->AnalysisIndex == U32_MAX && Child < Node->ChildCount;
+                ++Child
+            ) {
+                Str8 ChildKey = FLAPScopeKey(
+                    MemPool,
+                    Result.Unit,
+                    Node->HeadChild + Child
+                );
+
+                if (StrMatch(ChildKey, Key, 0)) {
+                    Next = Node->HeadChild + Child;
+                    break;
+                }
+            }
+
+            if (Next == U32_MAX)
+                break;
+
+            Result.Node = Next;
+            Start = End + 1;
+        }
+
+        u32 Analysis = Layout[Result.Node].AnalysisIndex;
+
+        if (Analysis == U32_MAX) {
+            Result.Message = "There is no analysis here."_s8;
+        } else {
+            Result.Program = &Result.Unit->Lowered.Program[Analysis];
+            Result.Items = FLVResultFromUnit(
+                Acc,
+                Result.Unit,
+                NULL,
+                0,
+                Result.Flight,
+                Analysis,
+                0
+            );
+
+            if (!Result.Items) {
+                Result.Message = "running..."_s8;
+                AppRequestFrame();
+            }
+        }
+    }
+
+    if (Result.Items) {
+        FLAPGraphState* Graph = &Result.Graph;
+        r1u64 Fit = FLAPTimeRangeFromConfig(
+            ConfigNodeChildFromStr(Result.Tab, "fit"_s8)
+        );
+
+        if (Result.Tab == View) {
+            Fit.Min = U64_MAX;
+            Fit.Max = 0;
+
+            for (u32 Index = 0; Index < Result.Program->EmitCount; ++Index) {
+                if (!FLAPGraphEmitIsCurve(Result.Program, Result.Items, Index))
+                    continue;
+
+                r1u64 Range = Result.Items[Index].Curve.TimeRangeUSecs;
+
+                if (Range.Min < Range.Max) {
+                    Fit.Min = MIN(Fit.Min, Range.Min);
+                    Fit.Max = MAX(Fit.Max, Range.Max);
+                }
+            }
+        }
+
+        Graph->TimeRangeUSecs = FLAPTimeRangeFromConfig(Result.Time);
+
+        if (Fit.Min < Fit.Max) {
+            Graph->FitRangeUSecs = Fit;
+            Graph->IsFitted = TRUE;
+        }
+
+        if (Graph->TimeRangeUSecs.Min >= Graph->TimeRangeUSecs.Max)
+            Graph->TimeRangeUSecs = Graph->FitRangeUSecs;
+
+        Graph->HasCursor = (
+            APP_STATE->HoverRegistersSlot == APP_REGISTERS_SLOT_TIME_USECS &&
+            AppGetHoverRegisters()->Config == Result.Time->ID
+        );
+
+        if (Graph->HasCursor)
+            Graph->CursorTimeUSecs = AppGetHoverRegisters()->TimeUSecs;
+
+        Result.Settings = FLAPGraphSettingsFromView();
+        Result.TimeKind = (FLAPGraphTimeKind) AppSettingFromNameU64(
+            "time_mode"_s8
+        );
+    }
+
+    return Result;
+}
+
+INTERNAL void
+FLAPLeafTimeStore(FLAPLeaf* Leaf, b32* IsCursorSource)
+{
+    FLAPGraphState* Graph = &Leaf->Graph;
+    r1u64 Stored = FLAPTimeRangeFromConfig(Leaf->Time);
+    r1u64 Range = Graph->TimeRangeUSecs;
+
+    if (
+        Range.Min < Range.Max &&
+        (Range.Min != Stored.Min || Range.Max != Stored.Max)
+    ) {
+        FLAPTimeRangeStore(Leaf->Time, Range);
+        AppRequestFrame();
+    }
+
+    if (Graph->HasNextCursor) {
+        if (
+            !Graph->HasCursor ||
+            Graph->CursorTimeUSecs != Graph->NextCursorTimeUSecs
+        ) {
+            AppRequestFrame();
+        }
+
+        AppRegistersScope(
+            __Registers.TimeUSecs = Graph->NextCursorTimeUSecs,
+            __Registers.FilePath = Leaf->Path,
+            __Registers.Config = Leaf->Time->ID,
+            __Registers.UI = {}
+        ) {
+            AppSetHoverRegisters(APP_REGISTERS_SLOT_TIME_USECS);
+        }
+    } else if (*IsCursorSource) {
+        AppRequestFrame();
+    }
+
+    *IsCursorSource = Graph->HasNextCursor;
+}
+
+APP_VIEW_UI_FUNC_DEF(FLVGraph)
+{
+    TempArena Scratch = GetScratch(NULL, 0);
+    FLAPGraphViewState* State = GetAppViewState(FLAPGraphViewState);
+    ConfigNode* Config = ConfigNodeFromID(Registers()->View);
+    FLAPLeaf Leaf = FLAPLeafFromEval(Scratch.MemPool, Eval);
+    FLAPGraphCaptureKind Export = FLAP_GRAPH_CAPTURE_KIND_NULL;
+
+    for (AppCommand* Cmd = NULL; AppNextViewCommand(&Cmd); ) {
+        AppCommandKind Kind = AppCommandKindFromStr(Cmd->Name);
+
+        switch (Kind) {
+            default: {} break;
+
+            case APP_COMMAND_KIND_EXPORT_GRAPH_PNG: {
+                Export = FLAP_GRAPH_CAPTURE_KIND_FILE;
+            } break;
+
+            case APP_COMMAND_KIND_COPY_GRAPH_IMAGE: {
+                Export = FLAP_GRAPH_CAPTURE_KIND_CLIPBOARD;
+            } break;
+        }
+    }
+
+    if (Leaf.Message.Size) {
+        UITag("weak"_s8) {
+            UIWidthFill() {
+                UILabel(Leaf.Message);
+            }
+        }
+    } else {
+        FLVProgram const* Program = Leaf.Program;
+        FLAPGraphParams Params = {};
+        FLAPGraphHold Hold = FLAPGraphHoldFromConfig(Config);
+        FLAPGraphHold Stored = Hold;
+
+        if (!State->ColumnsMemPool)
+            State->ColumnsMemPool = AppPushViewMemPool();
+
+        if (State->ColumnsCount != Program->EmitCount) {
+            ArenaClear(State->ColumnsMemPool);
+            State->Columns = ArenaPushArrayZero(
+                State->ColumnsMemPool,
+                FLAPGraphColumns,
+                Program->EmitCount
+            );
+            State->ColumnsCount = Program->EmitCount;
+        }
+
+        if (Leaf.TimeKind == FLAP_GRAPH_TIME_KIND_LOCAL)
+            FLAPGraphClockResolve(&State->Clock, Leaf.Flight, Leaf.FLI);
+
+        Params.Acc = APP_STATE->FrameAccess;
+        Params.FLI = Leaf.FLI;
+        Params.Program = Program;
+        Params.Items = Leaf.Items;
+        Params.State = &Leaf.Graph;
+        Params.Columns = State->Columns;
+        Params.Hold = &Hold;
+        Params.Clock = &State->Clock;
+        Params.TimeKind = Leaf.TimeKind;
+        Params.MinimapSource = Leaf.Unit->Key;
+        Params.AnalysisIndex = Program->AnalysisIndex;
+        Params.MemPool = State->ColumnsMemPool;
+        Params.UnitHash = Leaf.Unit->Hash;
+        Params.Flight = Leaf.Flight;
+        Params.View = Config->ID;
+        Params.SettingsView = Leaf.Tab->ID;
+        Params.Key = Leaf.Node;
+        Params.Settings = Leaf.Settings;
+        Params.Metrics = FLAPGraphMetricsFromFontSize(UIHeadFontSize());
+        FLAPGraph(&Params, Rect);
+        FLAPGraphHoldStore(Config, &Stored, &Hold);
+        FLAPLeafTimeStore(&Leaf, &State->IsCursorSource);
+
+        if (Export) {
+            FLAPRasterOptions Options = FLAPRasterOptionsFromSettings(
+                Leaf.Graph.TimeRangeUSecs,
+                Leaf.Settings
+            );
+            FLAPRasterCanvas Canvas = FLAPRasterCanvasAlloc(
+                Scratch.MemPool,
+                FLAP_RASTER_GRAPH_WIDTH,
+                FLAP_RASTER_GRAPH_HEIGHT
+            );
+
+            Options.Hold = &Hold;
+            FLAPRasterGraphImage(
+                Scratch.MemPool,
+                &Options,
+                &Canvas,
+                APP_STATE->FrameAccess,
+                Leaf.Flight,
+                Leaf.FLI,
+                Program,
+                Leaf.Items,
+                0,
+                Program->EmitCount
+            );
+            FLAPImageExport(
+                Export,
+                &Canvas.Image,
+                FLAPExportPath(
+                    Scratch.MemPool,
+                    Leaf.Path,
+                    Leaf.Unit,
+                    Leaf.Node,
+                    FLAP_EXPORT_KIND_PNG
+                )
+            );
+        }
+    }
+
+    ReleaseScratch(Scratch);
+}
+
+APP_VIEW_UI_FUNC_DEF(FLVMap)
+{
+    TempArena Scratch = GetScratch(NULL, 0);
+    FLAPMapViewState* State = GetAppViewState(FLAPMapViewState);
+    ConfigNode* Config = ConfigNodeFromID(Registers()->View);
+    FLAPLeaf Leaf = FLAPLeafFromEval(Scratch.MemPool, Eval);
+    FLAPGraphCaptureKind Export = FLAP_GRAPH_CAPTURE_KIND_NULL;
+    u32 Emit = U32_MAX;
+
+    for (AppCommand* Cmd = NULL; AppNextViewCommand(&Cmd); ) {
+        AppCommandKind Kind = AppCommandKindFromStr(Cmd->Name);
+
+        switch (Kind) {
+            default: {} break;
+
+            case APP_COMMAND_KIND_EXPORT_GRAPH_PNG: {
+                Export = FLAP_GRAPH_CAPTURE_KIND_FILE;
+            } break;
+
+            case APP_COMMAND_KIND_COPY_GRAPH_IMAGE: {
+                Export = FLAP_GRAPH_CAPTURE_KIND_CLIPBOARD;
+            } break;
+        }
+    }
+
+    for (
+        u32 Index = 0;
+        Leaf.Items && Emit == U32_MAX && Index < Leaf.Program->EmitCount;
+        ++Index
+    ) {
+        if (
+            Leaf.Program->Emits[Index].DisplayKind == TOKEN_KIND_MAP &&
+            !Leaf.Items[Index].IsMissing &&
+            Leaf.Items[Index].Kind == FLV_RENDER_KIND_MAP
+        ) {
+            Emit = Index;
+        }
+    }
+
+    if (!Leaf.Message.Size && Emit == U32_MAX)
+        Leaf.Message = "There is no map here."_s8;
+
+    if (Leaf.Message.Size) {
+        UITag("weak"_s8) {
+            UIWidthFill() {
+                UILabel(Leaf.Message);
+            }
+        }
+    } else {
+        Str8 North = ConfigNodeChildFromStr(
+            Config,
+            "centre_north"_s8
+        )->Head->String;
+        Str8 East = ConfigNodeChildFromStr(
+            Config,
+            "centre_east"_s8
+        )->Head->String;
+        Str8 Scale = ConfigNodeChildFromStr(
+            Config,
+            "metres_per_px"_s8
+        )->Head->String;
+        FLAPMapState Map = {};
+        FLAPMapParams Params = {};
+
+        if (North.Size && East.Size && Scale.Size) {
+            Map.CentreNorth = F64FromStr(North);
+            Map.CentreEast = F64FromStr(East);
+            Map.MetresPerPX = F64FromStr(Scale);
+            Map.IsFitted = (Map.MetresPerPX > 0.0);
+        }
+
+        Map.SettleEndUSecs = State->SettleEndUSecs;
+
+        FLAPMapState Stored = Map;
+
+        if (Leaf.TimeKind == FLAP_GRAPH_TIME_KIND_LOCAL)
+            FLAPGraphClockResolve(&State->Clock, Leaf.Flight, Leaf.FLI);
+
+        Params.Acc = APP_STATE->FrameAccess;
+        Params.FLI = Leaf.FLI;
+        Params.Program = Leaf.Program;
+        Params.Items = Leaf.Items;
+        Params.Map = &Leaf.Items[Emit].Map;
+        Params.TimeRangeUSecs = Leaf.Graph.IsFitted
+            ? Leaf.Graph.TimeRangeUSecs
+            : Rng((u64) 0, U64_MAX);
+        Params.State = &Map;
+        Params.Graph = &Leaf.Graph;
+        Params.Clock = (Leaf.TimeKind == FLAP_GRAPH_TIME_KIND_LOCAL)
+            ? &State->Clock
+            : NULL;
+        Params.UnitHash = Leaf.Unit->Hash;
+        Params.Flight = Leaf.Flight;
+        Params.SettingsView = Leaf.Tab->ID;
+        Params.Key = Leaf.Node;
+        Params.Settings = Leaf.Settings;
+        Params.LineWidth = FLAPGraphMetricsFromFontSize(
+            UIHeadFontSize()
+        ).LineWidth;
+        Params.SnapRadius = FLAPGraphMetricsFromFontSize(
+            UIHeadFontSize()
+        ).SnapRadius;
+        FLAPMap(&Params, Rect);
+        State->SettleEndUSecs = Map.SettleEndUSecs;
+        FLAPLeafTimeStore(&Leaf, &State->IsCursorSource);
+
+        if (Export && Params.Data && Params.Data->Width && Params.Data->Height) {
+            FLAPRasterImage Image = FLAPRasterMapImage(
+                Scratch.MemPool,
+                FLAPRasterOptionsFromSettings(
+                    Leaf.Graph.TimeRangeUSecs,
+                    Leaf.Settings
+                ).Font,
+                Params.Data
+            );
+
+            FLAPImageExport(
+                Export,
+                &Image,
+                FLAPExportPath(
+                    Scratch.MemPool,
+                    Leaf.Path,
+                    Leaf.Unit,
+                    Leaf.Node,
+                    FLAP_EXPORT_KIND_PNG
+                )
+            );
+        }
+
+        if (!Map.IsFitted) {
+            if (Stored.IsFitted) {
+                ConfigNodeRelease(
+                    APP_STATE->Config,
+                    ConfigNodeChildFromStr(Config, "centre_north"_s8)
+                );
+                ConfigNodeRelease(
+                    APP_STATE->Config,
+                    ConfigNodeChildFromStr(Config, "centre_east"_s8)
+                );
+                ConfigNodeRelease(
+                    APP_STATE->Config,
+                    ConfigNodeChildFromStr(Config, "metres_per_px"_s8)
+                );
+            }
+        } else if (
+            !Stored.IsFitted ||
+            Map.CentreNorth != Stored.CentreNorth ||
+            Map.CentreEast != Stored.CentreEast ||
+            Map.MetresPerPX != Stored.MetresPerPX
+        ) {
+            FLAPConfigValueStore(Config, "centre_north"_s8, Map.CentreNorth);
+            FLAPConfigValueStore(Config, "centre_east"_s8, Map.CentreEast);
+            FLAPConfigValueStore(Config, "metres_per_px"_s8, Map.MetresPerPX);
+        }
+    }
+
+    ReleaseScratch(Scratch);
+}
+
+APP_VIEW_UI_FUNC_DEF(FLVTable)
+{
+    TempArena Scratch = GetScratch(NULL, 0);
+    FLAPTableViewState* State = GetAppViewState(FLAPTableViewState);
+    ConfigNode* Config = ConfigNodeFromID(Registers()->View);
+    FLAPLeaf Leaf = FLAPLeafFromEval(Scratch.MemPool, Eval);
+    u32 Emit = U32_MAX;
+
+    for (AppCommand* Cmd = NULL; AppNextViewCommand(&Cmd); ) {
+        AppCommandKind Kind = AppCommandKindFromStr(Cmd->Name);
+
+        switch (Kind) {
+            default: {} break;
+
+            case APP_COMMAND_KIND_EXPORT_TABLE_CSV: {
+                State->ExportKind = FLAP_EXPORT_KIND_CSV;
+            } break;
+
+            case APP_COMMAND_KIND_EXPORT_TABLE_TXT: {
+                State->ExportKind = FLAP_EXPORT_KIND_TXT;
+            } break;
+        }
+    }
+
+    for (
+        u32 Index = 0;
+        Leaf.Items && Emit == U32_MAX && Index < Leaf.Program->EmitCount;
+        ++Index
+    ) {
+        if (
+            Leaf.Program->Emits[Index].DisplayKind == TOKEN_KIND_TABLE &&
+            !Leaf.Items[Index].IsMissing &&
+            Leaf.Items[Index].Kind == FLV_RENDER_KIND_TABLE
+        ) {
+            Emit = Index;
+        }
+    }
+
+    if (!Leaf.Message.Size && Emit == U32_MAX)
+        Leaf.Message = "There is no table here."_s8;
+
+    if (Leaf.Message.Size) {
+        UITag("weak"_s8) {
+            UIWidthFill() {
+                UILabel(Leaf.Message);
+            }
+        }
+    } else {
+        UIScrollPoint2D ScrollPosition = AppViewScrollPosition();
+        FLAPTableParams Params = {};
+        ConfigNode* Columns = ConfigNodeChildFromStrOrAlloc(
+            APP_STATE->Config,
+            Config,
+            "columns"_s8
+        );
+        u32 ColumnsCount = Leaf.Items[Emit].Table.ColumnCount + 1;
+        f32* Percents = FLAPTablePercentsFromConfig(Columns, ColumnsCount);
+        f32* Stored = ArenaPushArray(UIBuildMemPool(), f32, ColumnsCount);
+        f32** PercentPtrs = ArenaPushArray(
+            UIBuildMemPool(),
+            f32*,
+            ColumnsCount
+        );
+
+        for (u32 Index = 0; Index < ColumnsCount; ++Index) {
+            Stored[Index] = Percents[Index];
+            PercentPtrs[Index] = &Percents[Index];
+        }
+
+        Params.Acc = APP_STATE->FrameAccess;
+        Params.FLI = Leaf.FLI;
+        Params.Program = Leaf.Program;
+        Params.Items = Leaf.Items;
+        Params.Percents = PercentPtrs;
+        Params.Scroll = &ScrollPosition.Y;
+        Params.Cursor = &State->Cursor;
+        Params.Mark = &State->Mark;
+        Params.Flight = Leaf.Flight;
+        Params.HeadEmit = Emit;
+        Params.Key = Leaf.Node;
+
+        if (State->ExportKind) {
+            FLAPTableCtx TableCtx = {};
+
+            if (FLAPTableCtxFromParams(Scratch.MemPool, &Params, &TableCtx)) {
+                FLAPExportSource Source = {};
+
+                Source.Table = &Params;
+                FLAPExport(
+                    State->ExportKind,
+                    &Source,
+                    FLAPExportPath(
+                        Scratch.MemPool,
+                        Leaf.Path,
+                        Leaf.Unit,
+                        Leaf.Node,
+                        State->ExportKind
+                    )
+                );
+                State->ExportKind = FLAP_EXPORT_KIND_NULL;
+            } else {
+                AppRequestFrame();
+            }
+        }
+
+        FLAPTable(&Params, Rect);
+        FLAPTablePercentsStore(Columns, Stored, Percents, ColumnsCount);
+        AppStoreViewScrollPosition(ScrollPosition);
+    }
+
+    ReleaseScratch(Scratch);
+}
+
+APP_VIEW_UI_FUNC_DEF(FLVFlags)
+{
+    TempArena Scratch = GetScratch(NULL, 0);
+    FLAPFlagsViewState* State = GetAppViewState(FLAPFlagsViewState);
+    FLAPLeaf Leaf = FLAPLeafFromEval(Scratch.MemPool, Eval);
+
+    if (Leaf.Message.Size) {
+        UITag("weak"_s8) {
+            UIWidthFill() {
+                UILabel(Leaf.Message);
+            }
+        }
+    } else {
+        UIScrollPoint2D ScrollPosition = AppViewScrollPosition();
+        FLAPFlagListParams Params = {};
+
+        Params.Program = Leaf.Program;
+        Params.Items = Leaf.Items;
+        Params.Scroll = &ScrollPosition.Y;
+        Params.Cursor = &State->Cursor;
+        Params.Mark = &State->Mark;
+        FLAPFlagList(&Params, Rect);
+        AppStoreViewScrollPosition(ScrollPosition);
+    }
+
+    ReleaseScratch(Scratch);
+}
+
+APP_VIEW_UI_FUNC_DEF(FLVAnalysis)
+{
+    TempArena Scratch = GetScratch(NULL, 0);
+    ConfigNode* Config = ConfigNodeFromID(Registers()->View);
+    FLAPLeaf Leaf = FLAPLeafFromEval(Scratch.MemPool, Eval);
+
+    if (!Leaf.Program) {
+        UITag("weak"_s8) {
+            UIWidthFill() {
+                UILabel(Leaf.Message);
+            }
+        }
+    } else {
+        FLVProgram const* Program = Leaf.Program;
+        FLVRenderItem* Items = Leaf.Items;
+        Str8 Scope = ArenaPushStrCpy(
+            Scratch.MemPool,
+            ConfigNodeChildFromStr(Config, "scope"_s8)->Head->String
+        );
+        Str8 Title = Leaf.Unit->LayoutNames[Leaf.Node];
+        u32 TableEmit = U32_MAX;
+        u32 MapEmit = U32_MAX;
+        u32 FlagCount = 0;
+        u32 CurveCount = 0;
+
+        if (!Title.Size) {
+            Title = ArenaPushStrFmt(
+                UIBuildMemPool(),
+                "%u",
+                Leaf.Unit->Lowered.Layout[Leaf.Node].Ordinal
+            );
+        }
+
+        for (u32 Index = 0; Items && Index < Program->EmitCount; ++Index) {
+            u8 Kind = Program->Emits[Index].DisplayKind;
+
+            if (
+                Kind == TOKEN_KIND_TABLE &&
+                TableEmit == U32_MAX &&
+                !Items[Index].IsMissing &&
+                Items[Index].Kind == FLV_RENDER_KIND_TABLE
+            ) {
+                TableEmit = Index;
+            }
+
+            if (Kind == TOKEN_KIND_FLAG)
+                ++FlagCount;
+
+            if (
+                Kind == TOKEN_KIND_MAP &&
+                MapEmit == U32_MAX &&
+                !Items[Index].IsMissing &&
+                Items[Index].Kind == FLV_RENDER_KIND_MAP
+            ) {
+                MapEmit = Index;
+            }
+
+            if (
+                Kind == TOKEN_KIND_GRAPH &&
+                !Items[Index].IsMissing &&
+                Items[Index].Kind == FLV_RENDER_KIND_CURVE
+            ) {
+                ++CurveCount;
+            }
+        }
+
+        b32 IsGraph = (CurveCount != 0);
+        b32 IsMap = (MapEmit != U32_MAX);
+        b32 IsTable = (!IsGraph && !IsMap && TableEmit != U32_MAX);
+        b32 IsFlags = (!IsGraph && !IsMap && !IsTable && FlagCount != 0);
+        Str8 Names[4] = {
+            "flv_graph"_s8,
+            "flv_map"_s8,
+            "flv_table"_s8,
+            "flv_flags"_s8
+        };
+        b32 IsHosted[4] = {
+            IsGraph,
+            IsMap,
+            IsTable,
+            IsFlags
+        };
+
+        for (u32 Index = 0; Items && Index < ARRAY_COUNT(Names); ++Index) {
+            ConfigNode* Stale = ConfigNodeChildFromStr(Config, Names[Index]);
+
+            if (!IsHosted[Index] && Stale != EMPTY_CFG_NODE_VALUE)
+                ConfigNodeRelease(APP_STATE->Config, Stale);
+        }
+
+        UISetNextChildLayoutAxis(AXIS_2D_Y);
+
+        UIBox* Box = UIBuildBoxFromStrFmt(
+            UI_BOX_KIND_CLIP,
+            "###analysis_%u",
+            Leaf.Node
+        );
+
+        UIParent(Box) {
+            f32 RowHeight = UIHeadPXHeight();
+
+            UITag("menu_bar"_s8) {
+                UIWidthFill() {
+                    UISetNextPreferredHeight(UI_PX(RowHeight, 1.0f));
+                    UISetNextFlags(UI_BOX_KIND_DRAW_BACKGROUND);
+
+                    UINamedRow("###analysis_toolbar"_s8) {
+                        UILabel(Title);
+
+                        if (IsGraph) {
+                            ConfigNode* GraphView = ConfigNodeChildFromStrOrAlloc(
+                                APP_STATE->Config,
+                                Config,
+                                "flv_graph"_s8
+                            );
+                            b32 FitClicked = FLAPToolButton(
+                                APP_ICON_KIND_REFRESH,
+                                "###fit"_s8,
+                                "Fit to data (Z)"_s8,
+                                ""_s8
+                            );
+                            b32 CopyClicked = FLAPToolButton(
+                                APP_ICON_KIND_CLIPBOARD,
+                                "###copy_image"_s8,
+                                "Copy graph as image"_s8,
+                                APP_COMMAND_KIND_INFO_TABLE[
+                                    APP_COMMAND_KIND_COPY_GRAPH_IMAGE
+                                ].String
+                            );
+                            b32 PNGClicked = FLAPToolButton(
+                                APP_ICON_KIND_BITMAP,
+                                "###export_png"_s8,
+                                "Export graph as PNG"_s8,
+                                APP_COMMAND_KIND_INFO_TABLE[
+                                    APP_COMMAND_KIND_EXPORT_GRAPH_PNG
+                                ].String
+                            );
+
+                            if (FitClicked && Leaf.Graph.IsFitted) {
+                                FLAPTimeRangeStore(
+                                    Leaf.Time,
+                                    Leaf.Graph.FitRangeUSecs
+                                );
+                                FLAPScopeConfigsRelease(
+                                    Leaf.Tab,
+                                    "flv_graph"_s8
+                                );
+                                AppRequestFrame();
+                            }
+
+                            if (CopyClicked) {
+                                AppCmd(
+                                    APP_COMMAND_KIND_COPY_GRAPH_IMAGE,
+                                    __Registers.View = GraphView->ID
+                                );
+                            } else if (PNGClicked) {
+                                AppCmd(
+                                    APP_COMMAND_KIND_EXPORT_GRAPH_PNG,
+                                    __Registers.View = GraphView->ID
+                                );
+                            }
+                        } else if (IsTable) {
+                            ConfigNode* TableView = ConfigNodeChildFromStrOrAlloc(
+                                APP_STATE->Config,
+                                Config,
+                                "flv_table"_s8
+                            );
+                            b32 CSVClicked = FLAPToolButton(
+                                APP_ICON_KIND_GRID,
+                                "###export_csv"_s8,
+                                "Export table as CSV"_s8,
+                                APP_COMMAND_KIND_INFO_TABLE[
+                                    APP_COMMAND_KIND_EXPORT_TABLE_CSV
+                                ].String
+                            );
+                            b32 TXTClicked = FLAPToolButton(
+                                APP_ICON_KIND_LIST,
+                                "###export_txt"_s8,
+                                "Export table as text"_s8,
+                                APP_COMMAND_KIND_INFO_TABLE[
+                                    APP_COMMAND_KIND_EXPORT_TABLE_TXT
+                                ].String
+                            );
+
+                            if (CSVClicked) {
+                                AppCmd(
+                                    APP_COMMAND_KIND_EXPORT_TABLE_CSV,
+                                    __Registers.View = TableView->ID
+                                );
+                            } else if (TXTClicked) {
+                                AppCmd(
+                                    APP_COMMAND_KIND_EXPORT_TABLE_TXT,
+                                    __Registers.View = TableView->ID
+                                );
+                            }
+                        }
+
+                        if (IsMap) {
+                            ConfigNode* MapView = ConfigNodeChildFromStrOrAlloc(
+                                APP_STATE->Config,
+                                Config,
+                                "flv_map"_s8
+                            );
+
+                            if (IsGraph)
+                                UISpacer(UI_EM(1.0f, 1.0f));
+
+                            b32 CopyClicked = FLAPToolButton(
+                                APP_ICON_KIND_CLIPBOARD,
+                                "###copy_map_image"_s8,
+                                "Copy map as image"_s8,
+                                APP_COMMAND_KIND_INFO_TABLE[
+                                    APP_COMMAND_KIND_COPY_GRAPH_IMAGE
+                                ].String
+                            );
+                            b32 PNGClicked = FLAPToolButton(
+                                APP_ICON_KIND_BITMAP,
+                                "###export_map_png"_s8,
+                                "Export map as PNG"_s8,
+                                APP_COMMAND_KIND_INFO_TABLE[
+                                    APP_COMMAND_KIND_EXPORT_GRAPH_PNG
+                                ].String
+                            );
+
+                            if (CopyClicked) {
+                                AppCmd(
+                                    APP_COMMAND_KIND_COPY_GRAPH_IMAGE,
+                                    __Registers.View = MapView->ID
+                                );
+                            } else if (PNGClicked) {
+                                AppCmd(
+                                    APP_COMMAND_KIND_EXPORT_GRAPH_PNG,
+                                    __Registers.View = MapView->ID
+                                );
+                            }
+                        }
+
+                        if (
+                            Leaf.Tab != Config &&
+                            !StrMatch(
+                                Scope,
+                                ConfigNodeChildFromStr(
+                                    Leaf.Tab,
+                                    "scope"_s8
+                                )->Head->String,
+                                0
+                            )
+                        ) {
+                            b32 PullOutClicked = FLAPToolButton(
+                                APP_ICON_KIND_WINDOW,
+                                "###pull_out"_s8,
+                                "Open in a new tab"_s8,
+                                ""_s8
+                            );
+
+                            if (PullOutClicked) {
+                                ConfigNode* Tab = ConfigNodeCpy(
+                                    APP_STATE->Config,
+                                    Leaf.Tab
+                                );
+
+                                ConfigNodeNewReplace(
+                                    APP_STATE->Config,
+                                    ConfigNodeChildFromStrOrAlloc(
+                                        APP_STATE->Config,
+                                        Tab,
+                                        "scope"_s8
+                                    ),
+                                    Scope
+                                );
+                                ConfigNodeInsertChild(
+                                    APP_STATE->Config,
+                                    Leaf.Tab->Parent,
+                                    Leaf.Tab,
+                                    Tab
+                                );
+                                AppCmd(
+                                    APP_COMMAND_KIND_FOCUS_TAB,
+                                    __Registers.Tab = Tab->ID
+                                );
+                            }
+                        }
+
+                        UISpacer(UI_EM(0.5f, 1.0f));
+                    }
+                }
+            }
+
+            Rect.Y0 += RowHeight;
+
+            for (
+                u32 Index = 0;
+                Items && Index < Program->EmitCount;
+                ++Index
+            ) {
+                if (
+                    Program->Emits[Index].DisplayKind != TOKEN_KIND_WRITE ||
+                    Items[Index].Kind != FLV_RENDER_KIND_TEXT
+                ) {
+                    continue;
+                }
+
+                Str8 Text = Items[Index].Text;
+                u32 Line = 0;
+
+                for (u64 Start = 0; Start <= Text.Size; ++Line) {
+                    u64 End = Start;
+
+                    for ( ; End < Text.Size && Text.Str[End] != '\n'; ++End);
+
+                    if (Length(Rect).Y < 2.0f * RowHeight)
+                        break;
+
+                    UIWidthFill() {
+                        UILabel(
+                            "%S###write_%u_%u",
+                            PRINT_STR(StrSub(Text, Rng(Start, End))),
+                            Index,
+                            Line
+                        );
+                    }
+
+                    Rect.Y0 += RowHeight;
+                    Start = End + 1;
+                }
+            }
+
+            r2f32 Rects[4] = {
+                Rect,
+                Rect,
+                Rect,
+                Rect
+            };
+
+            if (IsMap && IsGraph) {
+                Rects[1].Y0 = FloorF32(0.5f * (Rect.Y0 + Rect.Y1));
+                Rects[0].Y1 = Rects[1].Y0;
+            }
+
+            if (!Items) {
+                UITag("weak"_s8) {
+                    UIWidthFill() {
+                        UILabel(Leaf.Message);
+                    }
+                }
+            }
+
+            for (u32 Index = 0; Items && Index < ARRAY_COUNT(Names); ++Index) {
+                if (IsHosted[Index]) {
+                    FLAPChildView(
+                        Eval,
+                        Config,
+                        Names[Index],
+                        Scope,
+                        Rects[Index]
+                    );
+                }
+            }
+        }
+    }
+
+    ReleaseScratch(Scratch);
+}
+
 APP_VIEW_UI_FUNC_DEF(FlightColumn)
 {
     FLAPColumnViewState* State = GetAppViewState(FLAPColumnViewState);
@@ -1689,14 +1995,7 @@ APP_VIEW_UI_FUNC_DEF(FlightColumn)
             MESSAGE_TYPES,
             Column->MessageTypeIndex
         );
-        FLVRenderCurve* Curve = &State->Item.Curve;
-        FLVColumn Time = {};
-        FLVProgram Program = {};
-        FLVEmit Emit = {};
-        FLAPGraphParams Params = {};
-        FLAPGraphHold Hold = FLAPGraphHoldFromConfig(Config);
-        FLAPGraphHold Stored = Hold;
-        Str8 Label = FLAPFlightRowName(
+        Str8 Request = FLAPFlightRowName(
             FLI,
             FLI_SECTION_KIND_MESSAGE_TYPES,
             OFFSETOF(FLIMessageType, NameStringIndex),
@@ -1717,10 +2016,10 @@ APP_VIEW_UI_FUNC_DEF(FlightColumn)
                 continue;
             }
 
-            Label = ArenaPushStrFmt(
+            Request = ArenaPushStrFmt(
                 UIBuildMemPool(),
                 "%S.%S",
-                PRINT_STR(Label),
+                PRINT_STR(Request),
                 PRINT_STR(
                     FLAPFlightRowName(
                         FLI,
@@ -1734,76 +2033,96 @@ APP_VIEW_UI_FUNC_DEF(FlightColumn)
             break;
         }
 
-        if (!State->ColumnsMemPool)
-            State->ColumnsMemPool = AppPushViewMemPool();
+        FLVUnit* Unit = FLVUnitFromRoot(
+            Acc,
+            Request,
+            u128{},
+            &Flight,
+            1,
+            NULL,
+            0,
+            0
+        );
+        FLVRenderItem* Items = NULL;
 
-        if (State->Flight != Flight || State->Column != ColumnIndex) {
-            ArenaClear(State->ColumnsMemPool);
-            MemZero(&State->Columns, sizeof(State->Columns));
-            MemZero(&State->Graph, sizeof(State->Graph));
-            MemZero(&State->Item, sizeof(State->Item));
-            State->Flight = Flight;
-            State->Column = ColumnIndex;
+        if (Unit && !Unit->HasError && Unit->Lowered.ProgramCount) {
+            Items = FLVResultFromUnit(
+                Acc,
+                Unit,
+                &Flight,
+                1,
+                Flight,
+                0,
+                0
+            );
         }
 
-        b32 IsReady = (
-            Type->TimeColumn &&
-            FLVColumnInit(Acc, Flight, FLI, Type->TimeColumn, 0, &Time)
-        );
-        u64 Count = MIN(Column->Count, Time.Count);
+        if (!Unit) {
+            Message = "compiling..."_s8;
+            AppRequestFrame();
+        } else if (Unit->HasError || !Unit->Lowered.ProgramCount) {
+            Message = Unit->Errors.Count
+                ? Unit->Errors.Head->String
+                : "This column cannot be plotted."_s8;
+        } else if (!Items) {
+            Message = "running..."_s8;
+            AppRequestFrame();
+        } else {
+            FLVProgram const* Program = &Unit->Lowered.Program[0];
+            FLAPGraphParams Params = {};
+            FLAPGraphHold Hold = FLAPGraphHoldFromConfig(Config);
+            FLAPGraphHold Stored = Hold;
 
-        State->Range = Rng((u64) 0, Count);
-        State->Item.Kind = FLV_RENDER_KIND_CURVE;
-        State->Item.Flight = Flight;
-        Curve->Ranges = &State->Range;
-        Curve->RangesCount = 1;
-        Curve->SampleCount = Count;
-        Curve->Count = Count;
-        Curve->TimeColumn = Type->TimeColumn;
-        Curve->ValueColumn = ColumnIndex;
-        Curve->Axis = 1;
+            if (!State->ColumnsMemPool)
+                State->ColumnsMemPool = AppPushViewMemPool();
 
-        if (IsReady && !Time.IsMissing && Count) {
-            Curve->TimeRangeUSecs = Rng(
-                FLVTimeAt(&Time, 0),
-                FLVTimeAt(&Time, Count - 1) + 1
-            );
-            State->Graph.FitRangeUSecs = Curve->TimeRangeUSecs;
-            State->Graph.IsFitted = TRUE;
+            if (State->UnitHash != Unit->Hash || State->Flight != Flight) {
+                ArenaClear(State->ColumnsMemPool);
+                State->Columns = ArenaPushArrayZero(
+                    State->ColumnsMemPool,
+                    FLAPGraphColumns,
+                    Program->EmitCount
+                );
+                MemZero(&State->Graph, sizeof(State->Graph));
+                State->UnitHash = Unit->Hash;
+                State->Flight = Flight;
+            }
 
             if (
-                State->Graph.TimeRangeUSecs.Min >=
-                State->Graph.TimeRangeUSecs.Max
+                Program->EmitCount &&
+                FLAPGraphEmitIsCurve(Program, Items, 0) &&
+                Items[0].Curve.TimeRangeUSecs.Min < Items[0].Curve.TimeRangeUSecs.Max
             ) {
-                State->Graph.TimeRangeUSecs = Curve->TimeRangeUSecs;
-            }
-        } else if (!IsReady) {
-            AppRequestFrame();
-        }
+                State->Graph.FitRangeUSecs = Items[0].Curve.TimeRangeUSecs;
+                State->Graph.IsFitted = TRUE;
 
-        Emit.DisplayKind = TOKEN_KIND_GRAPH;
-        Emit.Axis = 1;
-        Program.Emits = &Emit;
-        Program.Strings = &Label;
-        Program.EmitCount = 1;
-        Program.StringCount = 1;
-        Params.MemPool = State->ColumnsMemPool;
-        Params.Acc = Acc;
-        Params.FLI = FLI;
-        Params.Program = &Program;
-        Params.Items = &State->Item;
-        Params.State = &State->Graph;
-        Params.Columns = &State->Columns;
-        Params.Hold = &Hold;
-        Params.Flight = Flight;
-        Params.View = Config->ID;
-        Params.SettingsView = Config->ID;
-        Params.Metrics = FLAPGraphMetricsFromFontSize(UIHeadFontSize());
-        FLAPGraph(&Params, Rect);
-        FLAPGraphHoldStore(Config, &Stored, &Hold);
-        State->Graph.HasCursor = State->Graph.HasNextCursor;
-        State->Graph.CursorTimeUSecs = State->Graph.NextCursorTimeUSecs;
-        State->Graph.HasNextCursor = FALSE;
+                if (
+                    State->Graph.TimeRangeUSecs.Min >=
+                    State->Graph.TimeRangeUSecs.Max
+                ) {
+                    State->Graph.TimeRangeUSecs = State->Graph.FitRangeUSecs;
+                }
+            }
+
+            Params.MemPool = State->ColumnsMemPool;
+            Params.Acc = Acc;
+            Params.FLI = FLI;
+            Params.Program = Program;
+            Params.Items = Items;
+            Params.State = &State->Graph;
+            Params.Columns = State->Columns;
+            Params.Hold = &Hold;
+            Params.UnitHash = Unit->Hash;
+            Params.Flight = Flight;
+            Params.View = Config->ID;
+            Params.SettingsView = Config->ID;
+            Params.Metrics = FLAPGraphMetricsFromFontSize(UIHeadFontSize());
+            FLAPGraph(&Params, Rect);
+            FLAPGraphHoldStore(Config, &Stored, &Hold);
+            State->Graph.HasCursor = State->Graph.HasNextCursor;
+            State->Graph.CursorTimeUSecs = State->Graph.NextCursorTimeUSecs;
+            State->Graph.HasNextCursor = FALSE;
+        }
     }
 
     if (Message.Size) {
@@ -1820,38 +2139,13 @@ APP_VIEW_UI_FUNC_DEF(FLVView)
     TempArena Scratch = GetScratch(NULL, 0);
     FLAPViewTabState* State = GetAppViewState(FLAPViewTabState);
     Access* Acc = APP_STATE->FrameAccess;
-    Str8 Path = AppFilePathFromEval(Scratch.MemPool, Eval);
+    Str8 Path = ""_s8;
+    FLVUnit* Unit = FLAPUnitFromEval(Scratch.MemPool, Eval, &Path);
     FLAPFlightSet Flights = FLAPFlightSetFromConfig(Scratch.MemPool);
-    ConfigNodePtrList SearchPathList = ConfigNodeTopLevelListFromStr(
-        Scratch.MemPool,
-        "flv_search_path"_s8
-    );
-    ConfigNodePtrArray SearchPathNodes = ConfigNodePtrArrayFromList(
-        Scratch.MemPool,
-        &SearchPathList
-    );
-    Str8* SearchPaths = ArenaPushArray(
-        Scratch.MemPool,
-        Str8,
-        SearchPathNodes.Count
-    );
-
-    for (u64 Index = 0; Index < SearchPathNodes.Count; ++Index)
-        SearchPaths[Index] = SearchPathNodes.V[Index]->Head->String;
-
-    FLVUnit* Unit = FLVUnitFromPath(
-        Acc,
-        Path,
-        Flights.Keys.V,
-        Flights.Keys.Count,
-        SearchPaths,
-        SearchPathNodes.Count,
-        0
-    );
     Str8 Message = ""_s8;
     ConfigNode* View = ConfigNodeFromID(Registers()->View);
     Str8 PinnedPath = ConfigNodeChildFromStr(View, "flight"_s8)->Head->String;
-    Str8 FlightPath = {};
+    Str8 FlightPath = ""_s8;
     FLIKey Active = {};
     FLIKey Flight = {};
 
@@ -1893,7 +2187,7 @@ APP_VIEW_UI_FUNC_DEF(FLVView)
             LogError("there is no active flight to pin");
         }
     }
- 
+
     if (!Unit) {
         Message = "compiling..."_s8;
         AppRequestFrame();
@@ -1919,12 +2213,33 @@ APP_VIEW_UI_FUNC_DEF(FLVView)
         Message = "No flight is selected."_s8;
     } else {
         FLIParsed* FLI = FLIParsedFromKey(Acc, Flight, FALSE, 0);
- 
+
         if (FLI == EMPTY_FLI_PARSED_VALUE) {
             Message = "loading flight..."_s8;
             AppRequestFrame();
         } else {
-            FLAPViewTabCtx Ctx = {};
+            ConfigNode* RootConfig = ConfigNodeChildFromStrOrAlloc(
+                APP_STATE->Config,
+                View,
+                "flv_scope"_s8
+            );
+            FLVRenderItem** NodeItems = ArenaPushArrayZero(
+                Scratch.MemPool,
+                FLVRenderItem*,
+                Unit->Lowered.LayoutCount
+            );
+            u32 Root = 0;
+            u64 RootScopeSize = 0;
+            b32 IsLinked = !AppViewSettingFromNameb32("unlink_time"_s8);
+            ConfigNode* LinkConfig = FLAPTimeConfigFromPath(Path);
+            ConfigNode* TimeConfig = IsLinked ? LinkConfig : View;
+            ConfigNode* FitConfig = ConfigNodeChildFromStrOrAlloc(
+                APP_STATE->Config,
+                View,
+                "fit"_s8
+            );
+            u32 GraphSettings = FLAPGraphSettingsFromView();
+            u32 CursorBit = (1 << FLAP_GRAPH_SETTING_KIND_TIME_FROM_CURSOR);
 
             if (
                 (State->UnitHash && State->UnitHash != Unit->Hash) ||
@@ -1942,18 +2257,6 @@ APP_VIEW_UI_FUNC_DEF(FLVView)
             State->Flight = Flight;
             State->HasFlight = TRUE;
             State->UnitHash = Unit->Hash;
-            Ctx.Acc = Acc;
-            Ctx.Unit = Unit;
-            Ctx.Flight = Flight;
-            Ctx.FLI = FLI;
-            Ctx.State = State;
-            Ctx.View = View;
-            Ctx.Path = Path;
-            Ctx.RootConfig = ConfigNodeChildFromStrOrAlloc(
-                APP_STATE->Config,
-                View,
-                "flv_scope"_s8
-            );
 
             Str8 ScopePath = ArenaPushStrCpy(
                 Scratch.MemPool,
@@ -1961,7 +2264,7 @@ APP_VIEW_UI_FUNC_DEF(FLVView)
             );
 
             for (u64 Start = 0; Start < ScopePath.Size; ) {
-                FLVLayoutNode const* Node = &Unit->Lowered.Layout[Ctx.Root];
+                FLVLayoutNode const* Node = &Unit->Lowered.Layout[Root];
                 u64 End = Start;
                 u32 Next = U32_MAX;
 
@@ -1993,8 +2296,9 @@ APP_VIEW_UI_FUNC_DEF(FLVView)
                 if (Next == U32_MAX)
                     break;
 
-                Ctx.Root = Next;
-                Ctx.RootConfig = FLAPScopeChildConfig(Ctx.RootConfig, Key);
+                Root = Next;
+                RootConfig = FLAPScopeChildConfig(RootConfig, Key);
+                RootScopeSize = End;
                 Start = End + 1;
             }
 
@@ -2002,18 +2306,13 @@ APP_VIEW_UI_FUNC_DEF(FLVView)
             b32 IsFitWhole = TRUE;
 
             Fit.Min = U64_MAX;
-            Ctx.NodeItems = ArenaPushArrayZero(
-                Scratch.MemPool,
-                FLVRenderItem*,
-                Unit->Lowered.LayoutCount
-            );
 
             for (
-                u32 Index = Ctx.Root;
+                u32 Index = Root;
                 Index != U32_MAX;
                 Index = FLAPLayoutRecDepthFirstPre(
                     Unit->Lowered.Layout,
-                    Ctx.Root,
+                    Root,
                     Index
                 ).Next
             ) {
@@ -2026,14 +2325,14 @@ APP_VIEW_UI_FUNC_DEF(FLVView)
                 FLVRenderItem* Items = FLVResultFromUnit(
                     Acc,
                     Unit,
-                    Flights.Keys.V,
-                    Flights.Keys.Count,
+                    NULL,
+                    0,
                     Flight,
                     Analysis,
                     0
                 );
 
-                Ctx.NodeItems[Index] = Items;
+                NodeItems[Index] = Items;
 
                 if (!Items) {
                     IsFitWhole = FALSE;
@@ -2053,50 +2352,36 @@ APP_VIEW_UI_FUNC_DEF(FLVView)
                 }
             }
 
-            State->Graph.IsFitted = (IsFitWhole && Fit.Min < Fit.Max);
-            State->Graph.FitRangeUSecs = {};
+            b32 IsFitted = (IsFitWhole && Fit.Min < Fit.Max);
+            r1u64 StoredFit = FLAPTimeRangeFromConfig(FitConfig);
 
-            if (State->Graph.IsFitted)
-                State->Graph.FitRangeUSecs = Fit;
+            if (!IsFitted)
+                Fit = {};
 
-            b32 IsLinked = !AppViewSettingFromNameb32("unlink_time"_s8);
-            ConfigNode* LinkConfig = FLAPTimeConfigFromPath(Path);
-            ConfigNode* TimeConfig = IsLinked ? LinkConfig : View;
+            if (Fit.Min != StoredFit.Min || Fit.Max != StoredFit.Max) {
+                if (IsFitted)
+                    FLAPTimeRangeStore(FitConfig, Fit);
+                else
+                    ConfigNodeReleaseAllChildren(APP_STATE->Config, FitConfig);
+            }
+
             r1u64 StoredTimeRange = FLAPTimeRangeFromConfig(TimeConfig);
             r1u64 TimeRange = StoredTimeRange;
 
             if (TimeRange.Min >= TimeRange.Max) {
                 TimeRange = FLAPTimeRangeFromConfig(
-                    IsLinked 
-                        ? View 
+                    IsLinked
+                        ? View
                         : LinkConfig
                 );
             }
 
             if (TimeRange.Min >= TimeRange.Max)
-                TimeRange = State->Graph.FitRangeUSecs;
-
-            State->Graph.TimeRangeUSecs = TimeRange;
-
-            if (IsLinked) {
-                AppRegisters* Hover = AppGetHoverRegisters();
-
-                State->Graph.HasCursor = (
-                    APP_STATE->HoverRegistersSlot == APP_REGISTERS_SLOT_TIME_USECS &&
-                    PathMatchNormalised(Hover->FilePath, Path)
-                );
-
-                if (State->Graph.HasCursor)
-                    State->Graph.CursorTimeUSecs = Hover->TimeUSecs;
-            }
-
-            Ctx.GraphSettings = FLAPGraphSettingsFromView();
-
-            u32 CursorBit = (1 << FLAP_GRAPH_SETTING_KIND_TIME_FROM_CURSOR);
+                TimeRange = Fit;
 
             if (
                 State->HasPrevGraphSettings &&
-                (Ctx.GraphSettings & CursorBit) &&
+                (GraphSettings & CursorBit) &&
                 !(State->PrevGraphSettings & CursorBit)
             ) {
                 ConfigNode* TimeMode = ConfigNodeChildFromStrOrAlloc(
@@ -2113,16 +2398,8 @@ APP_VIEW_UI_FUNC_DEF(FLVView)
                 );
             }
 
-            State->PrevGraphSettings = Ctx.GraphSettings;
+            State->PrevGraphSettings = GraphSettings;
             State->HasPrevGraphSettings = TRUE;
-            Ctx.GraphTimeKind = (FLAPGraphTimeKind) AppViewSettingFromNameU64(
-                "time_mode"_s8
-            );
-
-            if (Ctx.GraphTimeKind == FLAP_GRAPH_TIME_KIND_LOCAL)
-                FLAPGraphClockResolve(&Ctx);
-
-            Ctx.MinimapSource = Unit->Key;
 
             for (AppCommand* Cmd = NULL; AppNextViewCommand(&Cmd); ) {
                 AppCommandKind Kind = AppCommandKindFromStr(Cmd->Name);
@@ -2136,14 +2413,13 @@ APP_VIEW_UI_FUNC_DEF(FLVView)
 
                         if (
                             Input.Size &&
-                            Length(State->Graph.TimeRangeUSecs) &&
+                            Length(TimeRange) &&
                             Seconds >= 0.0
                         ) {
-                            State->Graph.TimeRangeUSecs = FLAPTimeRangeCentre(
-                                State->Graph.TimeRangeUSecs,
+                            TimeRange = FLAPTimeRangeCentre(
+                                TimeRange,
                                 (u64) (Seconds * 1000000.0 + 0.5)
                             );
-                            AppRequestFrame();
                         }
                     } break;
 
@@ -2158,10 +2434,10 @@ APP_VIEW_UI_FUNC_DEF(FLVView)
                             Place.Section == FLI_SECTION_KIND_MESSAGES &&
                             Place.Row &&
                             FLAPFlightRowFromExt(&Place) &&
-                            Length(State->Graph.TimeRangeUSecs)
+                            Length(TimeRange)
                         ) {
-                            State->Graph.TimeRangeUSecs = FLAPTimeRangeCentre(
-                                State->Graph.TimeRangeUSecs,
+                            TimeRange = FLAPTimeRangeCentre(
+                                TimeRange,
                                 FLIElementFromNameIndex(
                                     Place.FLI,
                                     Messages,
@@ -2169,7 +2445,6 @@ APP_VIEW_UI_FUNC_DEF(FLVView)
                                     Place.Row
                                 )->TimeUSecs
                             );
-                            AppRequestFrame();
                         }
                     } break;
                 }
@@ -2180,15 +2455,26 @@ APP_VIEW_UI_FUNC_DEF(FLVView)
                     State->IsFitRequested = TRUE;
             }
 
-            if (State->IsFitRequested && State->Graph.IsFitted) {
-                State->Graph.TimeRangeUSecs = State->Graph.FitRangeUSecs;
+            if (State->IsFitRequested && IsFitted) {
+                TimeRange = Fit;
                 State->IsFitRequested = FALSE;
                 FLAPScopeConfigsRelease(
                     ConfigNodeChildFromStr(View, "flv_scope"_s8),
                     "flv_graph"_s8
                 );
             }
- 
+
+            if (
+                TimeRange.Min < TimeRange.Max &&
+                (
+                    TimeRange.Min != StoredTimeRange.Min ||
+                    TimeRange.Max != StoredTimeRange.Max
+                )
+            ) {
+                FLAPTimeRangeStore(TimeConfig, TimeRange);
+                AppRequestFrame();
+            }
+
             UISetNextPreferredSize(AXIS_2D_X, UI_PERCENT(1.0f, 0.0f));
             UISetNextPreferredSize(AXIS_2D_Y, UI_PERCENT(1.0f, 0.0f));
 
@@ -2197,11 +2483,24 @@ APP_VIEW_UI_FUNC_DEF(FLVView)
             MemCpy(&FlightRegister, &Flight, sizeof(Flight));
 
             AppRegistersScope(__Registers.Flight = FlightRegister) {
-                FLAPLayoutUI(&Ctx, Rect);
+                FLAPLayoutUI(
+                    Eval,
+                    Unit,
+                    Root,
+                    RootConfig,
+                    StrPrefix(ScopePath, RootScopeSize),
+                    State,
+                    Rect
+                );
             }
 
             for (AppCommand* Cmd = NULL; AppNextViewCommand(&Cmd); ) {
                 AppCommandKind Kind = AppCommandKindFromStr(Cmd->Name);
+                ConfigNode* Focus = ConfigNodeFromID(State->FocusChild);
+                Str8 Names[2] = {
+                    ""_s8,
+                    ""_s8
+                };
                 ConfigID Target = 0;
 
                 switch (Kind) {
@@ -2209,102 +2508,111 @@ APP_VIEW_UI_FUNC_DEF(FLVView)
 
                     case APP_COMMAND_KIND_EXPORT_TABLE_CSV:
                     case APP_COMMAND_KIND_EXPORT_TABLE_TXT: {
-                        Target = FLAPFocusChildFromName(
-                            State,
-                            "flv_table"_s8
-                        );
-
-                        if (!Target)
-                            Target = Ctx.FirstTable;
+                        Names[0] = "flv_table"_s8;
                     } break;
 
                     case APP_COMMAND_KIND_EXPORT_GRAPH_PNG:
                     case APP_COMMAND_KIND_COPY_GRAPH_IMAGE: {
-                        Target = FLAPFocusChildFromName(
-                            State,
-                            "flv_graph"_s8
+                        Names[0] = "flv_graph"_s8;
+                        Names[1] = "flv_map"_s8;
+                    } break;
+
+                    case APP_COMMAND_KIND_EXPORT_TAB_PNG:
+                    case APP_COMMAND_KIND_COPY_TAB_IMAGE: {
+                        FLAPRasterOptions Options = FLAPRasterOptionsFromSettings(
+                            FLAPTimeRangeFromConfig(TimeConfig),
+                            GraphSettings
+                        );
+                        v2i32 Size = Vec(
+                            (i32) FLAP_RASTER_TAB_WIDTH,
+                            (i32) FLAP_RASTER_TAB_HEIGHT
+                        );
+                        FLAPRasterImage Tab = FLAPRasterImageAlloc(
+                            Scratch.MemPool,
+                            (u32) Size.X,
+                            (u32) Size.Y
+                        );
+                        r2i32* Rects = FLAPRasterTabRects(
+                            Scratch.MemPool,
+                            Unit,
+                            Root,
+                            Size
                         );
 
-                        if (!Target) {
-                            Target = FLAPFocusChildFromName(
-                                State,
-                                "flv_map"_s8
+                        FLAPRasterFill(
+                            &Tab,
+                            Rng(0, 0, Size.X, Size.Y),
+                            FLAPRasterPixelFromColour(FLAP_RASTER_COLOUR_PLOT)
+                        );
+
+                        for (
+                            u32 Node = 0;
+                            Node < Unit->Lowered.LayoutCount;
+                            ++Node
+                        ) {
+                            if (
+                                Unit->Lowered.Layout[Node].AnalysisIndex == U32_MAX ||
+                                Rects[Node].X1 <= Rects[Node].X0 ||
+                                !NodeItems[Node]
+                            ) {
+                                continue;
+                            }
+
+                            FLAPRasterTabAnalysis(
+                                Scratch.MemPool,
+                                &Options,
+                                &Tab,
+                                Acc,
+                                Flight,
+                                FLI,
+                                Unit,
+                                Node,
+                                NodeItems[Node],
+                                Rects[Node]
                             );
                         }
 
-                        if (!Target) {
-                            Target = Ctx.FirstGraph
-                                ? Ctx.FirstGraph
-                                : Ctx.FirstMap;
-                        }
-                    } break;
-
-                    case APP_COMMAND_KIND_EXPORT_TAB_PNG: {
-                        FLAPTabImageExport(
-                            &Ctx,
-                            FLAP_GRAPH_CAPTURE_KIND_FILE
+                        FLAPImageExport(
+                            (Kind == APP_COMMAND_KIND_EXPORT_TAB_PNG)
+                                ? FLAP_GRAPH_CAPTURE_KIND_FILE
+                                : FLAP_GRAPH_CAPTURE_KIND_CLIPBOARD,
+                            &Tab,
+                            FLAPTabExportPath(Scratch.MemPool, Path)
                         );
                     } break;
+                }
 
-                    case APP_COMMAND_KIND_COPY_TAB_IMAGE: {
-                        FLAPTabImageExport(
-                            &Ctx,
-                            FLAP_GRAPH_CAPTURE_KIND_CLIPBOARD
-                        );
-                    } break;
+                for (u32 Index = 0; !Target && Index < 2; ++Index) {
+                    ConfigNode* Child = ConfigNodeChildFromStr(
+                        Focus,
+                        Names[Index]
+                    );
+
+                    if (Names[Index].Size && Child != EMPTY_CFG_NODE_VALUE)
+                        Target = Child->ID;
+                }
+
+                for (u32 Index = 0; !Target && Index < 2; ++Index) {
+                    for (
+                        ConfigNode* Node = RootConfig;
+                        Names[Index].Size &&
+                        !Target &&
+                        Node != EMPTY_CFG_NODE_VALUE;
+                        Node = ConfigNodeRecDepthFirst(RootConfig, Node).Next
+                    ) {
+                        if (StrMatch(Node->String, Names[Index], 0))
+                            Target = Node->ID;
+                    }
                 }
 
                 if (Target)
                     AppCmd(Kind, __Registers.View = Target);
             }
-
-            b32 IsCursorMoved = State->Graph.HasNextCursor
-                ? (
-                    !State->Graph.HasCursor ||
-                    State->Graph.CursorTimeUSecs != State->Graph.NextCursorTimeUSecs
-                )
-                : State->IsCursorSource;
-
-            if (IsCursorMoved)
-                AppRequestFrame();
-
-            if (IsLinked && State->Graph.HasNextCursor) {
-                AppRegistersScope(
-                    __Registers.TimeUSecs = State->Graph.NextCursorTimeUSecs,
-                    __Registers.FilePath = Path,
-                    __Registers.UI = {}
-                ) {
-                    AppSetHoverRegisters(APP_REGISTERS_SLOT_TIME_USECS);
-                }
-            }
-
-            if (!IsLinked) {
-                State->Graph.HasCursor = State->Graph.HasNextCursor;
-                State->Graph.CursorTimeUSecs = State->Graph.NextCursorTimeUSecs;
-            }
-
-            State->IsCursorSource = State->Graph.HasNextCursor;
-            State->Graph.HasNextCursor = FALSE;
-
-            r1u64 NewTimeRange = State->Graph.TimeRangeUSecs;
-
-            if (
-                NewTimeRange.Min < NewTimeRange.Max &&
-                (
-                    NewTimeRange.Min != StoredTimeRange.Min ||
-                    NewTimeRange.Max != StoredTimeRange.Max
-                )
-            ) {
-                FLAPTimeRangeStore(TimeConfig, NewTimeRange);
-
-                if (IsLinked)
-                    AppRequestFrame();
-            }
         }
     }
- 
+
     AppStoreViewLoadingInfo(!Unit, 0, 0);
- 
+
     if (Message.Size) {
         UIPadding(UI_PERCENT(1.0f, 0.0f)) {
             UIWidthFill() {
@@ -2316,7 +2624,7 @@ APP_VIEW_UI_FUNC_DEF(FLVView)
             }
         }
     }
- 
+
     ReleaseScratch(Scratch);
 }
 

@@ -112,6 +112,7 @@ StmtIndex ParseDisplay(void);
 StmtIndex ParseScope(void);
 StmtIndex ParseScopeBody(NameIndex Name, TokIndex Tok, b32 IsRoot);
 StmtIndex ParseStmt(void);
+StmtIndex ParseExprStmt(void);
 StmtIndex ParseStmtList(void);
 StmtIndex ParseBlock(void);
 InitIndex ParseInit(void);

@@ -1986,7 +1986,7 @@ Str8 APP_THEME_PRESET_CONFIG_STR_TABLE[APP_THEME_PRESET_COUNT] = {
     Str8Lit("theme:\n{\n  theme_colour:{tags: background, value: 0x272822ff}\n  theme_colour:{tags: \"alt background\", value: 0x2d2e27ff}\n  theme_colour:{tags: \"pop background\", value: 0x3e3d32ff}\n  theme_colour:{tags: \"fresh background\", value: 0x3e3d32ff}\n  theme_colour:{tags: \"match background\", value: 0x49483eff}\n  theme_colour:{tags: border, value: 0x49483eff}\n  theme_colour:{tags: text, value: 0xf8f8f2ff}\n  theme_colour:{tags: \"weak text\", value: 0xcfcfc2ff}\n  theme_colour:{tags: \"good text\", value: 0xa6e22eff}\n  theme_colour:{tags: \"neutral text\", value: 0x66d9efff}\n  theme_colour:{tags: \"bad text\", value: 0xf92672ff}\n  theme_colour:{tags: hover, value: 0xffffffff}\n  theme_colour:{tags: \"focus overlay\", value: 0xfd971f1c}\n  theme_colour:{tags: \"focus border\", value: 0xfd971fff}\n  theme_colour:{tags: cursor, value: 0xf8f8f0ff}\n  theme_colour:{tags: selection, value: 0x49483eff}\n  theme_colour:{tags: \"inactive background\", value: 0x0000002f}\n  theme_colour:{tags: drop_shadow, value: 0x0000007f}\n  theme_colour:{tags: \"good_pop background\", value: 0x3a4a23ff}\n  theme_colour:{tags: \"good_pop border\", value: 0xa6e22e80}\n  theme_colour:{tags: \"good_pop hover\", value: 0xe3f5d3ff}\n  theme_colour:{tags: \"good_pop weak text\", value: 0xe3f5d3ff}\n  theme_colour:{tags: \"bad_pop background\", value: 0x5a1d2cff}\n  theme_colour:{tags: \"bad_pop hover\", value: 0xf92672ff}\n  theme_colour:{tags: code_default, value: 0xf8f8f2ff}\n  theme_colour:{tags: code_symbol, value: 0xa6e22eff}\n  theme_colour:{tags: code_type, value: 0x66d9efff}\n  theme_colour:{tags: code_local, value: 0xf8f8f2ff}\n  theme_colour:{tags: code_register, value: 0xae81ffff}\n  theme_colour:{tags: code_keyword, value: 0xf92672ff}\n  theme_colour:{tags: code_delimiter_or_operator, value: 0xf92672ff}\n  theme_colour:{tags: code_numeric, value: 0xae81ffff}\n  theme_colour:{tags: code_numeric_alt_digit_group, value: 0x7e5fc1ff}\n  theme_colour:{tags: code_string, value: 0xe6db74ff}\n  theme_colour:{tags: code_meta, value: 0xfd971fff}\n  theme_colour:{tags: code_comment, value: 0x75715eff}\n  theme_colour:{tags: line_info_0, value: 0x3e3022ff}\n  theme_colour:{tags: line_info_1, value: 0x3e3a15ff}\n  theme_colour:{tags: line_info_2, value: 0x334a2aff}\n  theme_colour:{tags: line_info_3, value: 0x2e221fff}\n  theme_colour:{tags: line_info_4, value: 0x3e3022ff}\n  theme_colour:{tags: line_info_5, value: 0x3e3a15ff}\n  theme_colour:{tags: line_info_6, value: 0x334a2aff}\n  theme_colour:{tags: line_info_7, value: 0x2e221fff}\n  theme_colour:{tags: thread_0, value: 0xfd971fff}\n  theme_colour:{tags: thread_1, value: 0xa6e22eff}\n  theme_colour:{tags: thread_2, value: 0xf92672ff}\n  theme_colour:{tags: thread_3, value: 0x66d9efff}\n  theme_colour:{tags: thread_4, value: 0xae81ffff}\n  theme_colour:{tags: thread_5, value: 0xe6db74ff}\n  theme_colour:{tags: thread_6, value: 0xfd5ff8ff}\n  theme_colour:{tags: thread_7, value: 0xa6e22eff}\n  theme_colour:{tags: thread_unwound, value: 0x75715eff}\n  theme_colour:{tags: thread_error, value: 0xf92672ff}\n  theme_colour:{tags: breakpoint, value: 0xf92672ff}\n  theme_colour:{tags: \"floating background\", value: 0x272822c8}\n  theme_colour:{tags: \"floating background alt\", value: 0x1c1d188c}\n  theme_colour:{tags: \"floating background fresh\", value: 0x3e3d325f}\n  theme_colour:{tags: \"floating border\", value: 0xfd971f2f}\n  theme_colour:{tags: \"floating scroll_bar background\", value: 0x3b3b3b5f}\n  theme_colour:{tags: \"floating scroll_bar border\", value: 0x5f5f5f5f}\n  theme_colour:{tags: \"menu_bar background\", value: 0x2d2e27ff}\n  theme_colour:{tags: \"menu_bar border\", value: 0x49483eff}\n  theme_colour:{tags: \"scroll_bar background\", value: 0x2d2e27ff}\n  theme_colour:{tags: \"scroll_bar border\", value: 0x49483eff}\n  theme_colour:{tags: \"implicit background\", value: 0x00000000}\n  theme_colour:{tags: \"implicit border\", value: 0x00000000}\n  theme_colour:{tags: \"hollow background\", value: 0x00000000}\n  theme_colour:{tags: \"hollow border\", value: 0xffffff1f}\n  theme_colour:{tags: \"tab background\", value: 0xfd971fff}\n  theme_colour:{tags: \"tab border\", value: 0xcd771fff}\n  theme_colour:{tags: \"tab inactive background\", value: 0x2d2e27ff}\n  theme_colour:{tags: \"tab inactive border\", value: 0x49483eff}\n  theme_colour:{tags: \"tab auto background\", value: 0x4a2c44ff}\n  theme_colour:{tags: \"tab auto border\", value: 0xf92672ff}\n  theme_colour:{tags: \"tab auto inactive background\", value: 0x2a1d27ff}\n  theme_colour:{tags: \"tab auto inactive border\", value: 0x8b3f5cff}\n  theme_colour:{tags: \"drop_site background\", value: 0xffffff05}\n  theme_colour:{tags: \"drop_site border\", value: 0xffffff0f}\n}\n")
 };
 
-AppNameSchemaInfo APP_NAME_SCHEMA_INFO_TABLE[12] = {
+AppNameSchemaInfo APP_NAME_SCHEMA_INFO_TABLE[17] = {
     {
         Str8Lit("session"),
         FALSE,
@@ -2046,6 +2046,31 @@ AppNameSchemaInfo APP_NAME_SCHEMA_INFO_TABLE[12] = {
         Str8Lit("flv_view"),
         FALSE,
         Str8Lit("@inherit(tab) x:\n{\n  @display_name('View File') @description(\"The FLV file that the tab shows.\")\n  'file': @no_relativise path,\n  @display_name('Flight') @description(\"The flight that the tab shows. When empty, the tab shows the active flight.\")\n  'flight': @no_relativise path,\n  @default(0) @display_name('Auto Fit Y') @description(\"Fits the value axis of a graph to the data in view as the view moves. When off, the value axis is held from the last fit.\")\n  @default(0) @display_name('Lock Y Axis') @description(\"Keeps the value axis of a graph where it is. A drag moves the view in time only.\")\n  'lock_y': bool,\n  @default(0) @display_name('Show Minimap') @description(\"Shows a small picture of the whole flight under each graph, with a box for the view.\")\n  'show_minimap': bool,\n   @default(0) @display_name('Show Flags') @description(\"Shows the flags of an analysis as colours on the time scale of its graph, and under the track of its map.\")\n  'show_flags': bool,\n  @default(0) @display_name('Show Modes') @description(\"Shows the flight mode as a tint of the plot and of the minimap of a graph, and as the colour of the track of a map.\") 'show_modes': bool,\n  @default(1) @display_name('Show Map Tiles') @description(\"Shows satellite imagery under a map. When off, no tile is downloaded, loaded or drawn.\")\n  'show_map_tiles': bool,\n  @default(0) @display_name('Time') @description(\"Relative Time is the seconds from the start of the file. Local Time is the local time of day, from the GPS time of the flight. A flight with no GPS time shows Relative Time.\")\n  'time_mode': @options('Relative Time', 'Local Time') u64,\n  @default(0) @display_name('Relative To Cursor') @description(\"Shows the time axis of a graph as the time before and after the cursor, with the time of the cursor at its line. With no cursor on a graph, the time axis has no labels. Turning this on sets Time to Local Time.\")\n  'time_from_cursor': bool,\n  @default(0) @display_name('Time Min') @description(\"The start of the time that the graphs show, in microseconds from the start of the file.\")\n  'time_min': u64,\n  @default(0) @display_name('Time Max') @description(\"The end of the time that the graphs show, in microseconds from the start of the file.\")\n  'time_max': u64,\n  @default(0) @display_name('Unlink Time') @description(\"Keeps the time range of the tab its own. When off, the tabs of the same FLV file that are not unlinked show the same time range.\")\n  'unlink_time': bool,\n}\n")
+    },
+    {
+        Str8Lit("flv_graph"),
+        FALSE,
+        Str8Lit("@inherit(tab) x:\n{\n  @display_name('Analysis') @description(\"The analysis that the view shows, as the names of its scopes with a / between them.\")\n  'scope': string,\n  @display_name('Request') @description(\"The FLV text that the view shows when it has no file.\")\n  'request': string,\n  @display_name('Y Min') @description(\"The low end of the held value axis.\")\n  'y_min': f32,\n  @display_name('Y Max') @description(\"The high end of the held value axis.\")\n  'y_max': f32,\n  @display_name('Y2 Min') @description(\"The low end of the held second value axis.\")\n  'y2_min': f32,\n  @display_name('Y2 Max') @description(\"The high end of the held second value axis.\")\n  'y2_max': f32,\n}\n")
+    },
+    {
+        Str8Lit("flv_map"),
+        FALSE,
+        Str8Lit("@inherit(tab) x:\n{\n  @display_name('Analysis') @description(\"The analysis that the view shows, as the names of its scopes with a / between them.\")\n  'scope': string,\n  @display_name('Request') @description(\"The FLV text that the view shows when it has no file.\")\n  'request': string,\n  @display_name('Centre North') @description(\"The north of the centre of the map, in metres from the origin of the flight.\")\n  'centre_north': f32,\n  @display_name('Centre East') @description(\"The east of the centre of the map, in metres from the origin of the flight.\")\n  'centre_east': f32,\n  @display_name('Metres Per Pixel') @description(\"The scale of the map.\")\n  'metres_per_px': f32,\n}\n")
+    },
+    {
+        Str8Lit("flv_table"),
+        FALSE,
+        Str8Lit("@inherit(tab) x:\n{\n  @display_name('Analysis') @description(\"The analysis that the view shows, as the names of its scopes with a / between them.\")\n  'scope': string,\n  @display_name('Request') @description(\"The FLV text that the view shows when it has no file.\")\n  'request': string,\n}\n")
+    },
+    {
+        Str8Lit("flv_flags"),
+        FALSE,
+        Str8Lit("@inherit(tab) x:\n{\n  @display_name('Analysis') @description(\"The analysis that the view shows, as the names of its scopes with a / between them.\")\n  'scope': string,\n  @display_name('Request') @description(\"The FLV text that the view shows when it has no file.\")\n  'request': string,\n}\n")
+    },
+    {
+        Str8Lit("flv_analysis"),
+        FALSE,
+        Str8Lit("@inherit(tab) x:\n{\n  @display_name('Analysis') @description(\"The analysis that the view shows, as the names of its scopes with a / between them.\")\n  'scope': string,\n  @display_name('Request') @description(\"The FLV text that the view shows when it has no file.\")\n  'request': string,\n}\n")
     }
 };
 
@@ -10200,22 +10225,26 @@ AppFrame(void)
                     "explorer"_s8,
                     APP_VIEW_UI_FUNC_NAME(Explorer)
                 },
-                // {
-                //     "flv_graph"_s8,
-                //     APP_VIEW_UI_FUNC_NAME(FLVGraph)
-                // },
-                // {
-                //     "flv_table"_s8,
-                //     APP_VIEW_UI_FUNC_NAME(FLVTable)
-                // },
-                // {
-                //     "flv_map"_s8,
-                //     APP_VIEW_UI_FUNC_NAME(FLVMap)
-                // },
-                // {
-                //     "flv_flags"_s8,
-                //     APP_VIEW_UI_FUNC_NAME(FLVFlags)
-                // }
+                {
+                    "flv_graph"_s8,
+                    APP_VIEW_UI_FUNC_NAME(FLVGraph)
+                },
+                {
+                    "flv_table"_s8,
+                    APP_VIEW_UI_FUNC_NAME(FLVTable)
+                },
+                {
+                    "flv_map"_s8,
+                    APP_VIEW_UI_FUNC_NAME(FLVMap)
+                },
+                {
+                    "flv_flags"_s8,
+                    APP_VIEW_UI_FUNC_NAME(FLVFlags)
+                },
+                {
+                    "flv_analysis"_s8,
+                    APP_VIEW_UI_FUNC_NAME(FLVAnalysis)
+                }
             };
 
             for (u64 Index = 0; Index < ARRAY_COUNT(TabViewTable); ++Index) {
