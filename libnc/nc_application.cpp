@@ -832,6 +832,18 @@ AppCommandKindInfo APP_COMMAND_KIND_INFO_TABLE[APP_COMMAND_KIND_COUNT] = {
         APP_COMMAND_KIND_FLAG_LIST_IN_UI
     },
     {
+        Str8Lit("goto_line"),
+        Str8Lit("Jumps to a line number in the current text file."),
+        Str8Lit("jump,seek"),
+        Str8Lit(""),
+        APP_COMMAND_KIND_FLAG_LIST_IN_UI | APP_COMMAND_KIND_FLAG_LIST_IN_FILE,
+        {
+            APP_QUERY_KIND_REQUIRED,
+            APP_REGISTERS_SLOT_LINE_NUMBER,
+            Str8Lit("")
+        }
+    },
+    {
         Str8Lit("goto_time"),
         Str8Lit("Goes to the first row at or after a time. The time is in seconds from the start of the flight."),
         Str8Lit("jump,seek,timestamp"),
@@ -1131,7 +1143,14 @@ AppCommandKindInfo APP_COMMAND_KIND_INFO_TABLE[APP_COMMAND_KIND_COUNT] = {
         Str8Lit("Flips the tab between the analysis of its FLV file and the text of the file."),
         Str8Lit("source,text,code,flv,analysis,view"),
         Str8Lit("$tab,"),
-        APP_COMMAND_KIND_FLAG_LIST_IN_UI | APP_COMMAND_KIND_FLAG_LIST_IN_TAB
+        0
+    },
+    {
+        Str8Lit("toggle_view"),
+        Str8Lit("Flips the tab from the text of its FLV file back to the analysis of the file."),
+        Str8Lit("source,text,code,flv,analysis,view"),
+        Str8Lit("$tab,"),
+        0
     },
     {
         Str8Lit("pin_flight"),
@@ -2008,9 +2027,9 @@ AppNameSchemaInfo APP_NAME_SCHEMA_INFO_TABLE[17] = {
         Str8Lit("@row_commands(@file copy_tab_full_path, @file show_file_in_explorer, duplicate_tab, close_tab)\nx:\n{\n  @override @display_name('Tab Font Size') @description(\"Controls the tab's font size.\") @no_callee_helper\n  'font_size': @range[6.0f, 72.0f] f32,\n}\n")
     },
         {
-        Str8Lit("flv"),
+        Str8Lit("text"),
         TRUE,
-        Str8Lit("@inherit(tab) x:\n{\n  @description(\"An expression to describe data which should be viewed as FLV script.\")\n  'expression': expr_string,\n  @default(1) @description(\"Controls whether or not line numbers are shown.\")\n  'show_line_numbers':bool,\n  @no_callee_helper @default(1) @display_name('Line Wrapping') @description(\"Splits textual lines into multiple visual lines, so that all text is within the visible area.\")\n  'line_wrapping': bool,\n  @no_callee_helper @default(1) @display_name('Show Cursor Trail') @description(\"Shows cursor trail when cursor position is changed.\")\n  'cursor_trail': bool,\n}\n")
+        Str8Lit("@inherit(tab) @expand_commands(toggle_view) x:\n{\n  @no_expand @description(\"An expression to describe data which should be viewed as FLV script.\")\n  'expression': expr_string,\n  @default(1) @display_name('Show Line Numbers') @description(\"Controls whether or not line numbers are shown.\")\n  'show_line_numbers':bool,\n  @no_callee_helper @no_expand @default(1) @display_name('Line Wrapping') @description(\"Splits textual lines into multiple visual lines, so that all text is within the visible area.\")\n  'line_wrapping': bool,\n  @no_callee_helper @default(1) @display_name('Show Cursor Trail') @description(\"Shows cursor trail when cursor position is changed.\")\n  'cursor_trail': bool,\n  @default(1) @display_name('Cursor Scope Lines') @description(\"Shows the scopes that hold the cursor.\")\n  'cursor_scope_lines': bool,\n  @default(1) @display_name('Cursor Scope End Annotations') @description(\"Shows the opening line of a scope after its closing token.\")\n  'cursor_scope_end_annotations': bool,\n}\n")
     },
     {
         Str8Lit("colour"),
@@ -2045,32 +2064,32 @@ AppNameSchemaInfo APP_NAME_SCHEMA_INFO_TABLE[17] = {
     {
         Str8Lit("flv_view"),
         FALSE,
-        Str8Lit("@inherit(tab) x:\n{\n  @display_name('View File') @description(\"The FLV file that the tab shows.\")\n  'file': @no_relativise path,\n  @display_name('Flight') @description(\"The flight that the tab shows. When empty, the tab shows the active flight.\")\n  'flight': @no_relativise path,\n  @default(0) @display_name('Auto Fit Y') @description(\"Fits the value axis of a graph to the data in view as the view moves. When off, the value axis is held from the last fit.\")\n  @default(0) @display_name('Lock Y Axis') @description(\"Keeps the value axis of a graph where it is. A drag moves the view in time only.\")\n  'lock_y': bool,\n  @default(0) @display_name('Show Minimap') @description(\"Shows a small picture of the whole flight under each graph, with a box for the view.\")\n  'show_minimap': bool,\n   @default(0) @display_name('Show Flags') @description(\"Shows the flags of an analysis as colours on the time scale of its graph, and under the track of its map.\")\n  'show_flags': bool,\n  @default(0) @display_name('Show Modes') @description(\"Shows the flight mode as a tint of the plot and of the minimap of a graph, and as the colour of the track of a map.\") 'show_modes': bool,\n  @default(1) @display_name('Show Map Tiles') @description(\"Shows satellite imagery under a map. When off, no tile is downloaded, loaded or drawn.\")\n  'show_map_tiles': bool,\n  @default(0) @display_name('Time') @description(\"Relative Time is the seconds from the start of the file. Local Time is the local time of day, from the GPS time of the flight. A flight with no GPS time shows Relative Time.\")\n  'time_mode': @options('Relative Time', 'Local Time') u64,\n  @default(0) @display_name('Relative To Cursor') @description(\"Shows the time axis of a graph as the time before and after the cursor, with the time of the cursor at its line. With no cursor on a graph, the time axis has no labels. Turning this on sets Time to Local Time.\")\n  'time_from_cursor': bool,\n  @default(0) @display_name('Time Min') @description(\"The start of the time that the graphs show, in microseconds from the start of the file.\")\n  'time_min': u64,\n  @default(0) @display_name('Time Max') @description(\"The end of the time that the graphs show, in microseconds from the start of the file.\")\n  'time_max': u64,\n  @default(0) @display_name('Unlink Time') @description(\"Keeps the time range of the tab its own. When off, the tabs of the same FLV file that are not unlinked show the same time range.\")\n  'unlink_time': bool,\n}\n")
+        Str8Lit("@inherit(tab) @expand_commands(toggle_source) x:\n{\n  @display_name('View File') @description(\"The FLV file that the tab shows.\")\n  'file': @no_relativise path,\n  @display_name('Flight') @description(\"The flight that the tab shows. When empty, the tab shows the active flight.\")\n  'flight': @no_relativise path,\n  @default(0) @display_name('Auto Fit Y') @description(\"Fits the value axis of a graph to the data in view as the view moves. When off, the value axis is held from the last fit.\")\n  @default(0) @display_name('Lock Y Axis') @description(\"Keeps the value axis of a graph where it is. A drag moves the view in time only.\")\n  'lock_y': bool,\n  @default(0) @display_name('Show Minimap') @description(\"Shows a small picture of the whole flight under each graph, with a box for the view.\")\n  'show_minimap': bool,\n   @default(0) @display_name('Show Flags') @description(\"Shows the flags of an analysis as colours on the time scale of its graph, and under the track of its map.\")\n  'show_flags': bool,\n  @default(0) @display_name('Show Modes') @description(\"Shows the flight mode as a tint of the plot and of the minimap of a graph, and as the colour of the track of a map.\") 'show_modes': bool,\n  @default(1) @display_name('Show Map Tiles') @description(\"Shows satellite imagery under a map. When off, no tile is downloaded, loaded or drawn.\")\n  'show_map_tiles': bool,\n  @default(0) @display_name('Time') @description(\"Relative Time is the seconds from the start of the file. Local Time is the local time of day, from the GPS time of the flight. A flight with no GPS time shows Relative Time.\")\n  'time_mode': @options('Relative Time', 'Local Time') u64,\n  @default(0) @display_name('Relative To Cursor') @description(\"Shows the time axis of a graph as the time before and after the cursor, with the time of the cursor at its line. With no cursor on a graph, the time axis has no labels. Turning this on sets Time to Local Time.\")\n  'time_from_cursor': bool,\n  @default(0) @display_name('Time Min') @description(\"The start of the time that the graphs show, in microseconds from the start of the file.\")\n  'time_min': u64,\n  @default(0) @display_name('Time Max') @description(\"The end of the time that the graphs show, in microseconds from the start of the file.\")\n  'time_max': u64,\n  @default(0) @display_name('Unlink Time') @description(\"Keeps the time range of the tab its own. When off, the tabs of the same FLV file that are not unlinked show the same time range.\")\n  'unlink_time': bool,\n}\n")
     },
     {
         Str8Lit("flv_graph"),
         FALSE,
-        Str8Lit("@inherit(tab) x:\n{\n  @display_name('Analysis') @description(\"The analysis that the view shows, as the names of its scopes with a / between them.\")\n  'scope': string,\n  @display_name('Request') @description(\"The FLV text that the view shows when it has no file.\")\n  'request': string,\n  @display_name('Y Min') @description(\"The low end of the held value axis.\")\n  'y_min': f32,\n  @display_name('Y Max') @description(\"The high end of the held value axis.\")\n  'y_max': f32,\n  @display_name('Y2 Min') @description(\"The low end of the held second value axis.\")\n  'y2_min': f32,\n  @display_name('Y2 Max') @description(\"The high end of the held second value axis.\")\n  'y2_max': f32,\n}\n")
+        Str8Lit("@inherit(tab) @expand_commands(toggle_source) x:\n{\n  @display_name('Analysis') @description(\"The analysis that the view shows, as the names of its scopes with a / between them.\")\n  'scope': string,\n  @display_name('Request') @description(\"The FLV text that the view shows when it has no file.\")\n  'request': string,\n  @display_name('Y Min') @description(\"The low end of the held value axis.\")\n  'y_min': f32,\n  @display_name('Y Max') @description(\"The high end of the held value axis.\")\n  'y_max': f32,\n  @display_name('Y2 Min') @description(\"The low end of the held second value axis.\")\n  'y2_min': f32,\n  @display_name('Y2 Max') @description(\"The high end of the held second value axis.\")\n  'y2_max': f32,\n}\n")
     },
     {
         Str8Lit("flv_map"),
         FALSE,
-        Str8Lit("@inherit(tab) x:\n{\n  @display_name('Analysis') @description(\"The analysis that the view shows, as the names of its scopes with a / between them.\")\n  'scope': string,\n  @display_name('Request') @description(\"The FLV text that the view shows when it has no file.\")\n  'request': string,\n  @display_name('Centre North') @description(\"The north of the centre of the map, in metres from the origin of the flight.\")\n  'centre_north': f32,\n  @display_name('Centre East') @description(\"The east of the centre of the map, in metres from the origin of the flight.\")\n  'centre_east': f32,\n  @display_name('Metres Per Pixel') @description(\"The scale of the map.\")\n  'metres_per_px': f32,\n}\n")
+        Str8Lit("@inherit(tab) @expand_commands(toggle_source) x:\n{\n  @display_name('Analysis') @description(\"The analysis that the view shows, as the names of its scopes with a / between them.\")\n  'scope': string,\n  @display_name('Request') @description(\"The FLV text that the view shows when it has no file.\")\n  'request': string,\n  @display_name('Centre North') @description(\"The north of the centre of the map, in metres from the origin of the flight.\")\n  'centre_north': f32,\n  @display_name('Centre East') @description(\"The east of the centre of the map, in metres from the origin of the flight.\")\n  'centre_east': f32,\n  @display_name('Metres Per Pixel') @description(\"The scale of the map.\")\n  'metres_per_px': f32,\n}\n")
     },
     {
         Str8Lit("flv_table"),
         FALSE,
-        Str8Lit("@inherit(tab) x:\n{\n  @display_name('Analysis') @description(\"The analysis that the view shows, as the names of its scopes with a / between them.\")\n  'scope': string,\n  @display_name('Request') @description(\"The FLV text that the view shows when it has no file.\")\n  'request': string,\n}\n")
+        Str8Lit("@inherit(tab) @expand_commands(toggle_source) x:\n{\n  @display_name('Analysis') @description(\"The analysis that the view shows, as the names of its scopes with a / between them.\")\n  'scope': string,\n  @display_name('Request') @description(\"The FLV text that the view shows when it has no file.\")\n  'request': string,\n}\n")
     },
     {
         Str8Lit("flv_flags"),
         FALSE,
-        Str8Lit("@inherit(tab) x:\n{\n  @display_name('Analysis') @description(\"The analysis that the view shows, as the names of its scopes with a / between them.\")\n  'scope': string,\n  @display_name('Request') @description(\"The FLV text that the view shows when it has no file.\")\n  'request': string,\n}\n")
+        Str8Lit("@inherit(tab) @expand_commands(toggle_source) x:\n{\n  @display_name('Analysis') @description(\"The analysis that the view shows, as the names of its scopes with a / between them.\")\n  'scope': string,\n  @display_name('Request') @description(\"The FLV text that the view shows when it has no file.\")\n  'request': string,\n}\n")
     },
     {
         Str8Lit("flv_analysis"),
         FALSE,
-        Str8Lit("@inherit(tab) x:\n{\n  @display_name('Analysis') @description(\"The analysis that the view shows, as the names of its scopes with a / between them.\")\n  'scope': string,\n  @display_name('Request') @description(\"The FLV text that the view shows when it has no file.\")\n  'request': string,\n}\n")
+        Str8Lit("@inherit(tab) @expand_commands(toggle_source) x:\n{\n  @display_name('Analysis') @description(\"The analysis that the view shows, as the names of its scopes with a / between them.\")\n  'scope': string,\n  @display_name('Request') @description(\"The FLV text that the view shows when it has no file.\")\n  'request': string,\n}\n")
     }
 };
 
@@ -2088,6 +2107,8 @@ Str8 APP_REGISTERS_SLOT_CODE_NAME_TABLE[APP_REGISTERS_SLOT_COUNT] = {
     Str8Lit("FilePath"),
     Str8Lit("Cursor"),
     Str8Lit("Mark"),
+    Str8Lit("LineNumber"),
+    Str8Lit("ColumnNumber"),
     Str8Lit("Flight"),
     Str8Lit("TimeUSecs"),
     Str8Lit("TextKey"),
@@ -2154,11 +2175,19 @@ r1u64 APP_REGISTERS_SLOT_RANGE_TABLE[APP_REGISTERS_SLOT_COUNT] = {
     },
     {
         OFFSETOF(AppRegisters, Cursor),
-        OFFSETOF(AppRegisters, Cursor) + sizeof(TextPoint)
+        OFFSETOF(AppRegisters, Cursor) + sizeof(u64)
     },
     {
         OFFSETOF(AppRegisters, Mark),
-        OFFSETOF(AppRegisters, Mark) + sizeof(TextPoint)
+        OFFSETOF(AppRegisters, Mark) + sizeof(u64)
+    },
+    {
+        OFFSETOF(AppRegisters, LineNumber),
+        OFFSETOF(AppRegisters, LineNumber) + sizeof(u64)
+    },
+    {
+        OFFSETOF(AppRegisters, ColumnNumber),
+        OFFSETOF(AppRegisters, ColumnNumber) + sizeof(u64)
     },
     {
         OFFSETOF(AppRegisters, Flight),
@@ -2245,7 +2274,7 @@ r1u64 APP_REGISTERS_SLOT_RANGE_TABLE[APP_REGISTERS_SLOT_COUNT] = {
 
 Str8 APP_TAB_FAST_PATH_VIEW_NAME_TABLE[APP_COMMAND_KIND_COUNT - APP_COMMAND_KIND_FIRST_TAB_FAST_PATH_CMD] = {
     Str8Lit("explorer"),
-    Str8Lit("flv")
+    Str8Lit("text")
 };
 
 Str8 APP_TAB_FAST_PATH_QUERY_NAME[APP_COMMAND_KIND_COUNT - APP_COMMAND_KIND_FIRST_TAB_FAST_PATH_CMD] = {
@@ -2253,7 +2282,7 @@ Str8 APP_TAB_FAST_PATH_QUERY_NAME[APP_COMMAND_KIND_COUNT - APP_COMMAND_KIND_FIRS
     Str8Lit("")
 };
 
-AppVocabInfo APP_VOCAB_INFO_TABLE[189] = {
+AppVocabInfo APP_VOCAB_INFO_TABLE[191] = {
     { 
         Str8Lit("view"),
         Str8Lit("views"),
@@ -2362,9 +2391,16 @@ AppVocabInfo APP_VOCAB_INFO_TABLE[189] = {
     { 
         Str8Lit("toggle_source"),
         Str8Lit(""),
-        Str8Lit("Toggle Source"),
+        Str8Lit("Swap to Source"),
         Str8Lit(""),
-        APP_ICON_KIND_FILE_OUTLINE
+        APP_ICON_KIND_PENCIL
+    },
+    {
+        Str8Lit("toggle_view"),
+        Str8Lit(""),
+        Str8Lit("Swap to View"),
+        Str8Lit(""),
+        APP_ICON_KIND_WINDOW
     },
     { 
         Str8Lit("enabled"),
@@ -3357,6 +3393,13 @@ AppVocabInfo APP_VOCAB_INFO_TABLE[189] = {
         Str8Lit("goto_time"),
         Str8Lit(""),
         Str8Lit("Go To Time"),
+        Str8Lit(""),
+        APP_ICON_KIND_FIND
+    },
+    {
+        Str8Lit("goto_line"),
+        Str8Lit(""),
+        Str8Lit("Go To Line"),
         Str8Lit(""),
         APP_ICON_KIND_FIND
     },
@@ -7890,7 +7933,8 @@ AppRegistersFillSlotFromStr(AppRegistersSlot Slot, Str8 QueryExpr, Str8 String)
 
             if (Pair.Point.Line != 0) {
                 Registers()->FilePath = ArenaPushStrCpy(AppFrameMemPool(), Pair.String);
-                Registers()->Cursor = Pair.Point;
+                Registers()->LineNumber = (u64) Pair.Point.Line;
+                Registers()->ColumnNumber = (u64) Pair.Point.Column;
             }
         } break;
 
@@ -7916,23 +7960,8 @@ AppRegistersFillSlotFromStr(AppRegistersSlot Slot, Str8 QueryExpr, Str8 String)
             }
         } break;
 
-        case APP_REGISTERS_SLOT_CURSOR: {
-            u64 Line = 0;
-            u64 Column = 0;
-            u64 ColonIndex = 0;
-
-            if (StrFindSubStr(String, ":"_s8, 0, 0) != String.Size) {
-                Line = U64FromStr(StrPrefix(String, ColonIndex));
-                Column = U64FromStr(StrSkip(String, ColonIndex + 1));
-            } else {
-                Line = U64FromStr(String);
-                Column = 1;
-            }
-
-            if (Line) {
-                Registers()->Cursor = TxtPt(Line, MAX(1, Column));
-                Registers()->Mark = Registers()->Cursor;
-            }
+        case APP_REGISTERS_SLOT_LINE_NUMBER: {
+            Registers()->LineNumber = U64FromStr(String);
         } break;
     }
 }
@@ -12532,7 +12561,8 @@ AppFrame(void)
                         }
                     } break;
 
-                    case APP_COMMAND_KIND_TOGGLE_SOURCE: {
+                    case APP_COMMAND_KIND_TOGGLE_SOURCE: 
+                    case APP_COMMAND_KIND_TOGGLE_VIEW: {
                         ConfigNode* Tab = ConfigNodeFromID(Registers()->Tab);
                         Str8 Path = ConfigNodeChildFromStr(
                             Tab, 
@@ -14746,7 +14776,7 @@ __AppSetAutoCompleteRegisters(EvalEval DstEval, AppRegisters* Regs)
             u64 CursorArgIndex = 0;
 
             if (ExprBasedReplace) {
-                u64 CursorOffset = (u64) (Regs->Cursor.Column - 1);
+                u64 CursorOffset = Regs->Cursor;
                 EvalParse Parse = EvalParseFromStr(Regs->String);
                 EvalExpr* CursorExpr = EMPTY_EVAL_EXPR_VALUE;
                 EvalExpr* CursorExprParent = EMPTY_EVAL_EXPR_VALUE;

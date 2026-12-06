@@ -220,14 +220,19 @@ SymbolLength(u8 Kind)
 }
 
 TokenArray 
-LexString(Arena* MemPool, Str8 String, NamePool* Names)
-{
+LexString(
+    Arena* MemPool, 
+    Str8 String, 
+    NamePool* Names, 
+    TokenKind OpenKind, 
+    u32 BaseOffset
+) {
     LexerState State = {};
     TokenArray Result = {};
-    u64 BufferSize = String.Size + 4;
+    u64 BufferSize = String.Size + NC_SIMD_ALIGN256 + 1;
     TempArena Scratch = GetScratch(&MemPool, 1);
 
-    ASSERT(KEYWORD_NAME_BASE != NAME_INDEX_INVALID_VALUE);
+    ASSERT(!Names || KEYWORD_NAME_BASE != NAME_INDEX_INVALID_VALUE);
 
     if (String.Size) {
         State.Kinds = ArenaPushArrayEx(
@@ -249,12 +254,21 @@ LexString(Arena* MemPool, Str8 String, NamePool* Names)
             NC_SIMD_ALIGN256
         );
 
+        if (
+            OpenKind == TOKEN_KIND_STR_LIT || 
+            OpenKind == TOKEN_KIND_CHAR_LIT
+        ) {
+            State.Kinds[0] = OpenKind;
+            State.Offsets[0] = 0;
+            State.Count = 1;
+        }
+
         u8 LastChar = 0;
         u32 PendingEnd = U32_MAX;
-        b32 ChContinue = FALSE;
+        b32 ChContinue = (OpenKind == TOKEN_KIND_CHAR_LIT);
         b32 EscContinue = FALSE;
-        b32 StrContinue = FALSE;
-        b32 LnCommContinue = FALSE;
+        b32 StrContinue = (OpenKind == TOKEN_KIND_STR_LIT);
+        b32 LnCommContinue = (OpenKind == TOKEN_KIND_LINE_COMMENT);
         b32 BlockCommContinue = FALSE;
         v256 CurrentVec = _mm256_loadu_si256((v256*) String.Str);
         v256 CurrentSourceVec = CurrentVec;
@@ -317,11 +331,14 @@ LexString(Arena* MemPool, Str8 String, NamePool* Names)
         Token,
         Result.TokensCapacity
     );
-    Result.Names = ArenaPushArray(
-        MemPool,
-        NameIndex,
-        Result.TokensCapacity
-    );
+
+    if (Names) {
+        Result.Names = ArenaPushArray(
+            MemPool,
+            NameIndex,
+            Result.TokensCapacity
+        );
+    }
 
     for (u64 Index = 0; Index < State.Count; ++Index) {
         Token* Tok = &Result.Tokens[Index];
@@ -347,28 +364,112 @@ LexString(Arena* MemPool, Str8 String, NamePool* Names)
         }
 
         if (Kind == TOKEN_KIND_IDENT) {
-            Name = InternName(
-                Names, 
-                Str(String.Str + Offset, Tok->Count)
-            );
+            Str8 Text = Str(String.Str + Offset, Tok->Count);
 
-            if (Name.V - KEYWORD_NAME_BASE < KEYWORDS_COUNT - 1)
-                Kind = KEYWORD_KINDS[Name.V - KEYWORD_NAME_BASE + 1];
+            if (Names) {
+                Name = InternName(Names, Text);
+
+                if (Name.V - KEYWORD_NAME_BASE < KEYWORDS_COUNT - 1)
+                    Kind = KEYWORD_KINDS[Name.V - KEYWORD_NAME_BASE + 1];
+            } else {
+                for (
+                    u64 KeywordIndex = 1; 
+                    KeywordIndex < KEYWORDS_COUNT; 
+                    ++KeywordIndex
+                ) {
+                    if (StrMatch(KEYWORDS[KeywordIndex], Text, 0)) {
+                        Kind = KEYWORD_KINDS[KeywordIndex];
+                        break;
+                    }
+                }
+            }
         }
 
         Tok->Kind = Kind;
-        Tok->Offset = Offset;
-        Result.Names[Index] = Name;
+        Tok->Offset = Offset + BaseOffset;
+
+        if (Names)
+            Result.Names[Index] = Name;
     }
 
     Token* Tok = &Result.Tokens[State.Count];
 
     Tok->Kind = TOKEN_KIND_EOF;
-    Tok->Offset = SafeTruncateU64(String.Size);
+    Tok->Offset = SafeTruncateU64(String.Size) + BaseOffset;
     Tok->Count = 0;
-    Result.Names[State.Count].V = NAME_INDEX_INVALID_VALUE;
+
+    if (Names)
+        Result.Names[State.Count].V = NAME_INDEX_INVALID_VALUE;
+
     Result.TokensCount = SafeTruncateU64(State.Count + 1);
     ReleaseScratch(Scratch);
+
+    return Result;
+}
+
+u64
+LexTokenPoints(
+    Str8 Data, 
+    TokenKind OpenKind, 
+    u64 BaseOffset, 
+    OUT TokenPoint* ResultPoint
+) {
+    u64 Result = 0;
+    TokenKind ActiveKind = OpenKind;
+    b32 IsEscaped = FALSE;
+
+    for (u64 Offset = 0; Offset < Data.Size; ++Offset) {
+        u8 Byte = Data.Str[Offset];
+        u8 NextByte = (Offset + 1 < Data.Size)
+            ? Data.Str[Offset + 1]
+            : 0;
+        TokenKind HeadKind = ActiveKind;
+        u64 PointOffset = BaseOffset + Offset;
+        u64 ExtraAdvance = 0;
+
+        if (ActiveKind == TOKEN_KIND_EOF) {
+            if (Byte == '"') {
+                ActiveKind = TOKEN_KIND_STR_LIT;
+            } else if (Byte == '\'') {
+                ActiveKind = TOKEN_KIND_CHAR_LIT;
+            } else if (Byte == '/' && NextByte == '/') {
+                ActiveKind = TOKEN_KIND_LINE_COMMENT;
+                ExtraAdvance = 1;
+            }
+        } else if (ActiveKind == TOKEN_KIND_LINE_COMMENT) {
+            if (Byte == '\n')
+                ActiveKind = TOKEN_KIND_EOF;
+        } else if (
+            !IsEscaped &&
+            (
+                (ActiveKind == TOKEN_KIND_STR_LIT && Byte == '"') ||
+                (ActiveKind == TOKEN_KIND_CHAR_LIT && Byte == '\'')
+            )
+        ) {
+            ActiveKind = TOKEN_KIND_EOF;
+            ++PointOffset;
+        }
+
+        IsEscaped = (
+            (
+                HeadKind == TOKEN_KIND_STR_LIT ||
+                HeadKind == TOKEN_KIND_CHAR_LIT
+            ) &&
+            Byte == '\\' &&
+            !IsEscaped
+        );
+
+        if (ActiveKind != HeadKind) {
+            if (ResultPoint) {
+                ResultPoint[Result].Kind = ActiveKind;
+                ResultPoint[Result].Offset = PointOffset;
+            }
+
+            ++Result;
+        }
+
+        Offset += ExtraAdvance;
+    }
 
     return Result;
 }

@@ -5,8 +5,8 @@
 #include "nc_simd.h"
 #include "nc_string.h"
 
-// #include "flv_token.h"
-// #include "flv_intern.h"
+#include "flv_token.h"
+#include "flv_symbol_table.h"
 
 struct LexerState {
     TokenKind* Kinds;
@@ -22,7 +22,8 @@ v256 _mm256_cmpistrm_any(v128 Match, v256 Vec);
 v256 _mm256_cmpistrm_rng(v128 Ranges, u64 RangesCount, v256 Vec);
 
 void UpdateState(LexerState* State, v256 Kinds, v256 Locations, u64 Count, u32 StartIndex);
-TokenArray LexString(Arena* MemPool, Str8 String, NamePool* Names);
+TokenArray LexString(Arena* MemPool, Str8 String, NamePool* Names, TokenKind OpenKind, u32 BaseOffset);
+u64 LexTokenPoints(Str8 Data, TokenKind OpenKind, u64 BaseOffset, OUT TokenPoint* ResultPoint);
 // u8 Hash(u64 Value);
 // void BuildKeywordLUT(u16* Table);
 v256 ClassifySingleCharacter(v256 Input);
