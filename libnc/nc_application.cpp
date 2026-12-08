@@ -284,6 +284,13 @@ AppCommandKindInfo APP_COMMAND_KIND_INFO_TABLE[APP_COMMAND_KIND_COUNT] = {
         Str8Lit("Redoes the first previously undone action.")
     },
     {
+        Str8Lit("save"),
+        Str8Lit("Saves the file that the tab is showing."),
+        Str8Lit("write,file"),
+        Str8Lit(""),
+        APP_COMMAND_KIND_FLAG_LIST_IN_UI
+    },
+    {
         Str8Lit("go_back"),
         Str8Lit("Returns to the previously selected panel and tab in recorded history.")
     },
@@ -1211,7 +1218,7 @@ AppCommandKindInfo APP_COMMAND_KIND_INFO_TABLE[APP_COMMAND_KIND_COUNT] = {
     }
 };
 
-BindingTableEntry APP_DEFAULT_BINDING_TABLE[92] = {
+BindingTableEntry APP_DEFAULT_BINDING_TABLE[93] = {
     {
         Str8Lit("inc_window_font_size"),
         {
@@ -1855,6 +1862,13 @@ BindingTableEntry APP_DEFAULT_BINDING_TABLE[92] = {
             INPUT_KIND_C,
             INPUT_MOD_KIND_CTRL | INPUT_MOD_KIND_ALT
         }
+    },
+    {
+        Str8Lit("save"),
+        {
+            INPUT_KIND_S,
+            INPUT_MOD_KIND_CTRL
+        }
     }
 };
 
@@ -2282,7 +2296,7 @@ Str8 APP_TAB_FAST_PATH_QUERY_NAME[APP_COMMAND_KIND_COUNT - APP_COMMAND_KIND_FIRS
     Str8Lit("")
 };
 
-AppVocabInfo APP_VOCAB_INFO_TABLE[191] = {
+AppVocabInfo APP_VOCAB_INFO_TABLE[192] = {
     { 
         Str8Lit("view"),
         Str8Lit("views"),
@@ -3619,6 +3633,13 @@ AppVocabInfo APP_VOCAB_INFO_TABLE[191] = {
         Str8Lit("Find Column"),
         Str8Lit(""),
         APP_ICON_KIND_FIND
+    },
+    {
+        Str8Lit("save"),
+        Str8Lit(""),
+        Str8Lit("Save"),
+        Str8Lit(""),
+        APP_ICON_KIND_SAVE
     }
 };
 EXTERN_C_LINK_END
@@ -11853,6 +11874,7 @@ AppFrame(void)
 
                     case APP_COMMAND_KIND_UNDO: {} break;
                     case APP_COMMAND_KIND_REDO: {} break;
+                    case APP_COMMAND_KIND_SAVE: {} break;
 
                     case APP_COMMAND_KIND_GO_BACK: {} break;
                     case APP_COMMAND_KIND_GO_FORWARD: {} break;

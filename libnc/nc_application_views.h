@@ -26,6 +26,14 @@ struct AppCodeViewState {
     b32           IsInitialised;
     i64           PreferredColumn;
     TEXTPatchList Patches;
+    Arena*        PatchesMemPool;
+    u128          PatchesBaseHash;
+    CKey          TextKey;
+    u128          SavedHash;
+    u64           UndoDepth;
+    u64           UndoSubmitCount;
+    i64           RollbackPending;
+    b32           SavePending;
     i64           GotoLineNumber;
     b32           InitialCentre;
     b32           CentreCursor;

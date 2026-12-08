@@ -33,7 +33,7 @@
 #include "nc_content.h"
 #include "nc_file_stream.h"
 #include "nc_text.h"
-// #include "nc_edit.h"
+#include "nc_edit.h"
 #include "nc_base64.h"
 #include "nc_hash.h"
 #include "nc_sock.h"
@@ -71,7 +71,7 @@
 #include "nc_object_cache.cpp"
 #include "nc_content.cpp"
 #include "nc_file_stream.cpp"
-// #include "nc_edit.cpp"
+#include "nc_edit.cpp"
 #include "nc_text.cpp"
 #include "nc_base64.cpp"
 #include "nc_hash.cpp"
@@ -287,7 +287,7 @@ MainThreadBaseEntryPoint(int ArgC, char** ArgV)
     OCInit();
     CInit();
     FSInit();
-    // EditInit();
+    EditInit();
 
 #if !defined(NC_CLI)
     GraphicsInit();

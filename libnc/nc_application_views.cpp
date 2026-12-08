@@ -9,6 +9,7 @@
 #include "nc_log.h"
 #include "nc_memory_map.h"
 #include "nc_text.h"
+#include "nc_edit.h"
 
 #include "flv_lexer.h"
 
@@ -1093,7 +1094,13 @@ AppCodeViewBuild(
             APP_STATE->TextEditMode = TRUE;
 
             for (UIEvent* Evt = NULL; UINextEvent(&Evt); ) {
+                b32 IsNewline = (
+                    Evt->Kind == UI_EVENT_KIND_PRESS &&
+                    Evt->Slot == UI_EVENT_ACTION_SLOT_ACCEPT
+                );
+
                 if (
+                    !IsNewline &&
                     Evt->Kind != UI_EVENT_KIND_NAVIGATE &&
                     Evt->Kind != UI_EVENT_KIND_EDIT &&
                     Evt->Kind != UI_EVENT_KIND_TEXT
@@ -1140,10 +1147,193 @@ AppCodeViewBuild(
                     )
                 );
 
+                b32 IsTab = (
+                    Evt->Kind == UI_EVENT_KIND_NAVIGATE &&
+                    Evt->Flags & UI_EVENT_FLAG_SECONDARY &&
+                    !(
+                        Evt->Flags & (
+                            UI_EVENT_FLAG_EXPLICIT_DIRECTIONAL |
+                            UI_EVENT_FLAG_KEEP_MARK
+                        )
+                    ) &&
+                    Delta.Y
+                );
+
                 if (
+                    IsNewline ||
+                    IsTab ||
                     Op.Replace.Size ||
                     Evt->Flags & (UI_EVENT_FLAG_DELETE | UI_EVENT_FLAG_PASTE)
                 ) {
+                    r1u64 Range = Rng(
+                        MIN(*Cursor, *Mark),
+                        MAX(*Cursor, *Mark)
+                    );
+                    Str8 Replace = Op.Replace;
+                    u64 TabWidth = MAX(
+                        (u64) 1,
+                        AppSettingFromNameU64("tab_width"_s8)
+                    );
+
+                    if (IsNewline) {
+                        Replace = (
+                            TextInfo->LineEndKind == TEXT_LINE_END_KIND_CRLF
+                        )
+                            ? "\r\n"_s8
+                            : "\n"_s8;
+                    }
+
+                    if (IsTab && Delta.Y > 0) {
+                        u64 Column = Range.Min - TEXTRangeFromLineNumber(
+                            &Patched.LineMap,
+                            TEXTLineNumberFromOffset(
+                                &Patched.LineMap,
+                                Range.Min
+                            )
+                        ).Min;
+
+                        Replace.Size = TabWidth - Column % TabWidth;
+                        Replace.Str = ArenaPushArray(
+                            Scratch.MemPool,
+                            u8,
+                            Replace.Size
+                        );
+                        MemSet(Replace.Str, ' ', Replace.Size);
+                    }
+
+                    if (
+                        *Cursor == *Mark &&
+                        Evt->Flags & UI_EVENT_FLAG_DELETE
+                    ) {
+                        Range = Rng(
+                            LineRange.Min + (u64) (
+                                CLAMP(
+                                    (i64) 1,
+                                    Op.Range.Min.Column,
+                                    (i64) Line.Size + 1
+                                ) - 1
+                            ),
+                            LineRange.Min + (u64) (
+                                CLAMP(
+                                    (i64) 1,
+                                    Op.Range.Max.Column,
+                                    (i64) Line.Size + 1
+                                ) - 1
+                            )
+                        );
+
+                        if (
+                            Delta.X < 0 &&
+                            *Cursor == LineRange.Min &&
+                            LineNumber > 1
+                        ) {
+                            Range.Min = TEXTRangeFromLineNumber(
+                                &Patched.LineMap,
+                                LineNumber - 1
+                            ).Max;
+                        }
+
+                        if (
+                            Delta.X > 0 &&
+                            *Cursor == LineRange.Max &&
+                            LineNumber + 1 <= TotalLineCount
+                        ) {
+                            Range.Max = TEXTRangeFromLineNumber(
+                                &Patched.LineMap,
+                                LineNumber + 1
+                            ).Min;
+                        }
+                    }
+
+                    u64 NextCursor = Range.Min + Replace.Size;
+
+                    if (IsTab && Delta.Y < 0) {
+                        u64 Count = 0;
+
+                        for (
+                            ;
+                            Count < TabWidth &&
+                            Count < Line.Size &&
+                            Line.Str[Count] == ' ';
+                            ++Count
+                        );
+
+                        Range = Rng(LineRange.Min, LineRange.Min + Count);
+                        NextCursor = *Cursor - MIN(
+                            Count,
+                            *Cursor - LineRange.Min
+                        );
+                    }
+
+                    if (
+                        Evt->Flags & UI_EVENT_FLAG_COPY &&
+                        Range.Max > Range.Min
+                    ) {
+                        SetClipboardText(
+                            MemMapStrFromRng(
+                                Scratch.MemPool,
+                                &Patched.MemoryMap,
+                                Range
+                            )
+                        );
+                    }
+
+                    if (
+                        TextIsReady &&
+                        (Range.Max > Range.Min || Replace.Size)
+                    ) {
+                        EditOp Edit = {};
+
+                        Edit.Range = Range;
+                        Edit.Replace = ArenaPushStrCpy(
+                            CV->PatchesMemPool,
+                            Replace
+                        );
+                        EditPushOp(Registers()->TextKey, Edit);
+                        ListPush(
+                            CV->PatchesMemPool,
+                            &CV->Patches,
+                            Edit.Range,
+                            Edit.Replace
+                        );
+                        Patched = TEXTPatchedFromInfoDataPatches(
+                            Scratch.MemPool,
+                            TextInfo,
+                            TextData,
+                            &CV->Patches
+                        );
+                        TotalLineCount = Patched.LineMap.TotalLineCount;
+
+                        TempArena Temp = ArenaBeginTemp(Scratch.MemPool);
+
+                        CV->Patches.Tail->V.Hash = BigHash(
+                            MemMapStrFromRng(
+                                Temp.MemPool,
+                                &Patched.MemoryMap,
+                                Rng((u64) 0ULL, Patched.Size)
+                            )
+                        );
+                        ArenaEndTemp(Temp);
+
+                        CV->UndoDepth = 0;
+                        CV->UndoSubmitCount = 0;
+                        *Cursor = NextCursor;
+                        *Mark = *Cursor;
+                        CV->PreferredColumn = (i64) (
+                            *Cursor - TEXTRangeFromLineNumber(
+                                &Patched.LineMap,
+                                TEXTLineNumberFromOffset(
+                                    &Patched.LineMap,
+                                    *Cursor
+                                )
+                            ).Min
+                        );
+                        Snap[AXIS_2D_X] = TRUE;
+                        Snap[AXIS_2D_Y] = TRUE;
+                    }
+
+                    UIEatEvent(Evt);
+
                     continue;
                 }
 
@@ -1971,37 +2161,179 @@ APP_VIEW_UI_FUNC_DEF(Text)
     if (!CV->IsInitialised) {
         CV->IsInitialised = TRUE;
         CV->FindTextMemPool = AppPushViewMemPool();
+        CV->PatchesMemPool = AppPushViewMemPool();
         CV->InitialCentre = TRUE;
         CV->CentreCursor = TRUE;
     }
 
     for (AppCommand* Cmd = NULL; AppNextViewCommand(&Cmd); ) {
+        AppCommandKind Kind = AppCommandKindFromStr(Cmd->Name);
         Str8 Src = Registers()->FilePath;
         Str8 Dst = Cmd->Regs->FilePath;
 
-        if (
-            AppCommandKindFromStr(Cmd->Name) == APP_COMMAND_KIND_PICK_FILE &&
-            Src.Size &&
-            Dst.Size
-        ) {
+        if (Kind == APP_COMMAND_KIND_PICK_FILE && Src.Size && Dst.Size)
             AppStoreViewExprStr(AppEvalStrFromFilePath(Scratch.MemPool, Dst));
-        }
+
+        if (Kind == APP_COMMAND_KIND_UNDO)
+            ++CV->RollbackPending;
+
+        if (Kind == APP_COMMAND_KIND_REDO)
+            --CV->RollbackPending;
+
+        if (Kind == APP_COMMAND_KIND_SAVE)
+            CV->SavePending = TRUE;
     }
 
     Registers()->FilePath = AppFilePathFromEval(AppFrameMemPool(), Eval);
     Registers()->Cursor = AppViewSettingValueFromName("cursor"_s8).U64;
     Registers()->Mark = AppViewSettingValueFromName("mark"_s8).U64;
+
+    r1u64 TextRange = AppSpaceRangeFromEval(Eval);
+
+    if (
+        Eval.Space.Kind == EVAL_SPACE_KIND_FILE &&
+        !TextRange.Min &&
+        !AppViewSettingValueFromName("size"_s8).U64
+    ) {
+        TextRange.Max = U64_MAX;
+    }
+
     Registers()->TextKey = AppKeyFromEvalSpaceRange(
         Eval.Space,
-        AppSpaceRangeFromEval(Eval),
+        TextRange,
         TRUE
     );
+
+    if (Registers()->TextKey != CV->TextKey) {
+        CV->TextKey = Registers()->TextKey;
+        CV->SavedHash = {};
+        CV->UndoDepth = 0;
+        CV->UndoSubmitCount = 0;
+    }
 
     u64 StoredCursor = Registers()->Cursor;
     u64 StoredMark = Registers()->Mark;
     u128 Hash = {};
     TEXTTextInfo Info = TEXTTextInfoFromKey(Acc, Registers()->TextKey, &Hash);
     Str8 Data = CDataFromHash(Acc, Hash);
+
+    if (CV->SavedHash == u128{})
+        CV->SavedHash = Hash;
+
+    if (
+        CV->Patches.Count &&
+        (
+            Hash != CV->PatchesBaseHash ||
+            Hash == CV->Patches.Tail->V.Hash
+        )
+    ) {
+        TEXTPatchNode* Landed = CV->Patches.Tail;
+
+        if (Landed->V.Hash != Hash) {
+            for (
+                Landed = CV->Patches.Head;
+                Landed && Landed->V.Hash != Hash;
+                Landed = Landed->Next
+            );
+        }
+
+        for (b32 Done = FALSE; CV->Patches.Head && !Done; ) {
+            TEXTPatchNode* Node = CV->Patches.Head;
+
+            Done = (Node == Landed);
+            DLL_REMOVE(CV->Patches.Head, CV->Patches.Tail, Node);
+            --CV->Patches.Count;
+        }
+
+        CV->PatchesBaseHash = Hash;
+    }
+
+    if (!CV->Patches.Count) {
+        CV->PatchesBaseHash = Hash;
+        ArenaClear(CV->PatchesMemPool);
+    }
+
+    if (!CV->Patches.Count && CV->RollbackPending) {
+        i64 Depth = (i64) CV->UndoDepth + CV->RollbackPending;
+        u64 Rewind = CV->UndoSubmitCount + (u64) MAX((i64) 0, Depth);
+        u128 TargetHash = {};
+
+        if (Depth >= 0 && Rewind < C_KEY_HASH_HISTORY_COUNT)
+            TargetHash = CHashFromKey(Registers()->TextKey, Rewind);
+
+        Str8 Target = CDataFromHash(Acc, TargetHash);
+        Str8 Current = CDataFromHash(
+            Acc,
+            CHashFromKey(Registers()->TextKey, 0)
+        );
+
+        if (Target.Size) {
+            u64 Prefix = 0;
+
+            for (
+                ;
+                Prefix < Current.Size &&
+                Prefix < Target.Size &&
+                Current.Str[Prefix] == Target.Str[Prefix];
+                ++Prefix
+            );
+
+            Registers()->Cursor = Prefix;
+
+            if (Target.Size > Current.Size)
+                Registers()->Cursor += Target.Size - Current.Size;
+
+            Registers()->Mark = Registers()->Cursor;
+
+            Arena* MemPool = ArenaAlloc(
+                __Params.CommitSize = Target.Size + ARENA_HEADER_SIZE,
+                __Params.ReserveSize = Target.Size + ARENA_HEADER_SIZE
+            );
+            u8* Base = ArenaPushArray(MemPool, u8, Target.Size);
+
+            MemCpy(Base, Target.Str, Target.Size);
+            CSubmitData(
+                Registers()->TextKey,
+                &MemPool,
+                Str(Base, Target.Size)
+            );
+            CV->UndoDepth = (u64) Depth;
+            ++CV->UndoSubmitCount;
+            CV->ContainCursor = TRUE;
+            Info = TEXTTextInfoFromKey(Acc, Registers()->TextKey, &Hash);
+            Data = CDataFromHash(Acc, Hash);
+            CV->PatchesBaseHash = Hash;
+            AppRequestFrame();
+        }
+
+        CV->RollbackPending = 0;
+    }
+
+    if (!CV->Patches.Count && CV->SavePending) {
+        u128 NewestHash = CHashFromKey(Registers()->TextKey, 0);
+
+        if (Registers()->FilePath.Size) {
+            if (
+                FSWriteFile(
+                    Registers()->FilePath,
+                    CDataFromHash(Acc, NewestHash)
+                )
+            ) {
+                CV->SavedHash = NewestHash;
+            } else {
+                LogError(
+                    "Could not save `%S`",
+                    PRINT_STR(Registers()->FilePath)
+                );
+            }
+        }
+
+        CV->SavePending = FALSE;
+    }
+
+    if (CV->Patches.Count && (CV->SavePending || CV->RollbackPending))
+        AppRequestFrame();
+
     b32 FileIsMissing = (
         Registers()->FilePath.Size &&
         !SystemGetFileProperties(Registers()->FilePath).Modified
@@ -2122,7 +2454,17 @@ APP_VIEW_UI_FUNC_DEF(Text)
                                     Registers()->Cursor
                                 );
                                 UISpacer(UI_PERCENT(1.0f, 0.0f));
-                                UILabel("(read only)"_s8);
+                                UILabel(
+                                    (
+                                        CV->Patches.Count ||
+                                        CHashFromKey(
+                                            Registers()->TextKey,
+                                            0
+                                        ) != CV->SavedHash
+                                    )
+                                        ? "(modified)"_s8
+                                        : "(saved)"_s8
+                                );
                                 UILabel(
                                     (Info.LineEndKind == TEXT_LINE_END_KIND_LF)
                                         ? "lf"_s8
@@ -2146,263 +2488,3 @@ APP_VIEW_UI_FUNC_DEF(Text)
 
     ReleaseScratch(Scratch);
 }
-
-// APP_VIEW_UI_FUNC_DEF(Text)
-// {
-//     AppTextViewState* State = GetAppViewState(AppTextViewState);
-//     Access* Acc = APP_STATE->FrameAccess;
-//     Str8 Path = AppFilePathFromEval(AppFrameMemPool(), Eval);
-//     u128 TextHash = FSHashFromPathRange(Path, Rng((u64) 0, U64_MAX), 0);
-//     Str8 Data = CDataFromHash(Acc, TextHash);
-//     b32 FileIsMissing = (
-//         !Path.Size ||
-//         !SystemGetFileProperties(Path).Modified
-//     );
-//     b32 IsLoading = (!FileIsMissing && TextHash == u128{});
-//     Str8 Message = ""_s8;
-
-//     Registers()->FilePath = Path;
-
-//     if (State->Hash != TextHash) {
-//         u64 Count = Data.Size ? 1 : 0;
-
-//         for (u64 Index = 0; Index < Data.Size; ++Index)
-//             Count += (Data.Str[Index] == '\n');
-
-//         State->Hash = TextHash;
-//         State->LinesCount = Count;
-//     }
-
-//     if (FileIsMissing) {
-//         Message = ArenaPushStrFmt(
-//             AppFrameMemPool(),
-//             "Could not find \"%S\".",
-//             PRINT_STR(Path)
-//         );
-//     } else if (IsLoading) {
-//         Message = "loading..."_s8;
-//         AppRequestFrame();
-//     } else {
-//         UIScrollListParameters ListParams = {};
-//         UIScrollListSignal ListSig = {};
-//         UIScrollPoint2D ScrollPosition = AppViewScrollPosition();
-//         r1i64 Visible = {};
-
-//         ListParams.Kind = UI_SCROLL_LIST_KIND_ALL;
-//         ListParams.DimensionsPX = Length(Rect);
-//         ListParams.RowHeightPX = UIHeadPXHeight();
-//         ListParams.CursorRange.Max.Y = (i64) State->LinesCount;
-//         ListParams.ItemRange = Rng((i64) 0, (i64) State->LinesCount);
-//         ListParams.CursorMinIsEmptySelection[AXIS_2D_Y] = TRUE;
-
-//         AppFont(APP_FONT_SLOT_CODE) {
-//             UIScrollList(
-//                 &ListParams,
-//                 &ScrollPosition.Y,
-//                 &State->Cursor,
-//                 &State->Mark,
-//                 &Visible,
-//                 &ListSig
-//             ) {
-//                 u64 Start = 0;
-
-//                 for (
-//                     i64 Row = 0;
-//                     Row < Visible.Min && Start < Data.Size;
-//                     ++Start
-//                 ) {
-//                     Row += (Data.Str[Start] == '\n');
-//                 }
-
-//                 for (
-//                     i64 Row = Visible.Min;
-//                     Row <= Visible.Max && Row < (i64) State->LinesCount;
-//                     ++Row
-//                 ) {
-//                     u64 End = Start;
-
-//                     for ( ; End < Data.Size && Data.Str[End] != '\n'; ++End);
-
-//                     u64 LineEnd = End;
-
-//                     if (LineEnd > Start && Data.Str[LineEnd - 1] == '\r')
-//                         --LineEnd;
-
-//                     UIWidthFill() {
-//                         UILabel(
-//                             "%5lld  %S###line_%lld",
-//                             Row + 1,
-//                             PRINT_STR(StrSub(Data, Rng(Start, LineEnd))),
-//                             Row
-//                         );
-//                     }
-
-//                     Start = End + 1;
-//                 }
-//             }
-//         }
-
-//         AppStoreViewScrollPosition(ScrollPosition);
-//     }
-
-//     AppStoreViewLoadingInfo(IsLoading, 0, 0);
-
-//     if (Message.Size) {
-//         UIPadding(UI_PERCENT(1.0f, 0.0f)) {
-//             UIWidthFill() {
-//                 UITextAlignment(UI_TEXT_ALIGN_CENTRE) {
-//                     UITag("weak"_s8) {
-//                         UILabel(Message);
-//                     }
-//                 }
-//             }
-//         }
-//     }
-// }
-
-// APP_VIEW_UI_FUNC_DEF(Text)
-// {
-//     TempArena Scratch = GetScratch(NULL, 0);
-//     Access* Acc = AccessOpen();
-//     f32 MainFontSize = UITailFontSize();
-//     r2f32 TextAreaRect = Rect;
-// 
-//     PROFILE(ProcessTextFileCommandsTimer) {
-//         for (AppCommand* Cmd = NULL; AppNextViewCommand(&Cmd); ) {
-//             AppCommandKind Kind = AppCommandKindFromStr(Cmd->Name);
-// 
-//             switch (Kind) {
-//                 default: {} break;
-// 
-//                 case APP_COMMAND_KIND_PICK_FILE: {
-//                     Str8 Src = Registers()->FilePath;
-//                     Str8 Dst = Cmd->Regs->FilePath;
-// 
-//                     if (Src.Size && Dst.Size) {
-//                         AppStoreViewExprStr(
-//                             AppEvalStrFromFilePath(Scratch.MemPool, Dst)
-//                         );
-//                     }
-//                 } break;
-//             }
-//         }
-// 
-//         Registers()->FilePath = AppFilePathFromEval(
-//             AppFrameMemPool(), 
-//             Eval
-//         );
-//         Registers()->Cursor.Line = AppViewSettingValueFromName("cursor_line"_s8).I64;
-//         Registers()->Cursor.Column = AppViewSettingValueFromName("cursor_column"_s8).I64;
-//         Registers()->Mark.Line = AppViewSettingValueFromName("mark_line"_s8).I64;
-//         Registers()->Mark.Column = AppViewSettingValueFromName("mark_column"_s8).I64;
-// 
-//         if (!Registers()->Cursor.Line)
-//             Registers()->Cursor.Line = 1;
-// 
-//         if (!Registers()->Cursor.Column)
-//             Registers()->Cursor.Column = 1;
-// 
-//         if (!Registers()->Mark.Line)
-//             Registers()->Mark.Line = 1;
-// 
-//         if (!Registers()->Mark.Column)
-//             Registers()->Mark.Column = 1;
-// 
-//         Str8List Overrides = AppPossibleOverridesFromFilePath(
-//             Scratch.MemPool,
-//             Registers()->FilePath
-//         );
-//         r1u64 Range = AppSpaceRangeFromEval(Eval);
-// 
-//         Registers()->TextKey = AppKeyFromEvalSpaceRange(
-//             Eval.Space, 
-//             Range, 
-//             TRUE
-//         );
-// 
-//         u128 TextHash = BigHash(Str8Struct(&Registers()->TextKey));
-//         Str8 Data = CDataFromHash(Acc, TextHash);
-//         b32 FileIsMissing = (
-//             Registers()->FilePath.Size &&
-//             !SystemGetFileProperties(Registers()->FilePath).Modified
-//         );
-//         b32 TextHashHasData = TextHash != u128{};
-// 
-//         if (FileIsMissing) {
-//             UIWidthFill() {
-//                 UIHeightFill() {
-//                     UIColumn() {
-//                         UIPadding(UI_PERCENT(1, 0)) {
-//                             TempArena Scratch = GetScratch(NULL, 0);
-// 
-//                             UIPreferredWidth(UI_SUM_OF_CHILDREN(1)) {
-//                                 UIPreferredHeight(UI_EM(3, 1)) {
-//                                     UIRow() {
-//                                         UIPadding(UI_PERCENT(1, 0)) {
-//                                             UIPreferredWidth(UI_TEXT_DIM(1, 1)) {
-//                                                 UITag("weak"_s8) {
-//                                                     AppFont(APP_FONT_SLOT_ICONS) {
-//                                                         UILabel(APP_ICON_KIND_TEXT_TABLE[APP_ICON_KIND_WARNING_BIG]);
-//                                                         UILabel(
-//                                                             "Could not find \"%S\".",
-//                                                             PRINT_STR(Registers()->FilePath)
-//                                                         );
-//                                                     }
-//                                                 }
-//                                             }
-//                                         }
-//                                     }
-//                                 }
-//                             }
-// 
-//                             UIPreferredHeight(UI_EM(3, 1)) {
-//                                 UIRow() {
-//                                     UIPadding(UI_PERCENT(1, 0)) {
-//                                         UIPreferredWidth(UI_TEXT_DIM(10, 1)) {
-//                                             UICornerRadius(UIHeadFontSize() / 3) {
-//                                                 UIPreferredWidth(UI_TEXT_DIM(10, 1)) {
-//                                                     UIFocus(UI_FOCUS_KIND_ON) {
-//                                                         UITextAlignment(UI_TEXT_ALIGN_CENTRE) {
-//                                                             UITag("pop"_s8) {
-//                                                                 if (UI_CLICKED(UIButton("Find alternative..."_s8))) {
-//                                                                     AppCmd(
-//                                                                         APP_COMMAND_KIND_RUN_COMMAND,
-//                                                                         __Registers.CommandName = APP_COMMAND_KIND_INFO_TABLE[APP_COMMAND_KIND_PICK_FILE].String
-//                                                                     );
-//                                                                 }
-//                                                             }
-//                                                         }
-//                                                     }
-//                                                 }
-//                                             }
-//                                         }
-//                                     }
-//                                 }
-//                             }
-// 
-//                             ReleaseScratch(Scratch);
-//                         }
-//                     }
-// 
-//                     if (
-//                         !FileIsMissing && 
-//                         Eval.Msgs.MaxKind == EVAL_MSG_KIND_NULL
-//                     ) {
-//                         AppStoreViewLoadingInfo(
-//                             1,
-//                             0,
-//                             Data.Size
-//                         );
-//                     }
-//                 }
-//             }
-//         }
-//     }
-// 
-//     AppStoreViewParameterI64("cursor_line"_s8, Registers()->Cursor.Line);
-//     AppStoreViewParameterI64("cursor_column"_s8, Registers()->Cursor.Column);
-//     AppStoreViewParameterI64("mark_line"_s8, Registers()->Mark.Line);
-//     AppStoreViewParameterI64("mark_column"_s8, Registers()->Mark.Column);
-//     AccessClose(Acc);
-//     ReleaseScratch(Scratch);
-// }

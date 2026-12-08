@@ -58,6 +58,7 @@ struct TEXTTextInfo {
 struct TEXTPatch {
     r1u64 Range;
     Str8  Replacement;
+    u128  Hash;
 };
 
 struct TEXTPatchNode {
