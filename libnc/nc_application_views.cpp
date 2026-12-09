@@ -652,6 +652,7 @@ AppCodeSlice(
                 (
                     TextContainerBox->Rect.X0 +
                     Params->LineNumberWidthPX +
+                    LineNumberPaddingPX +
                     FontDimensionsFromTagSizeString(
                         Params->Font,
                         Params->FontSize,
@@ -2312,7 +2313,11 @@ APP_VIEW_UI_FUNC_DEF(Text)
     if (!CV->Patches.Count && CV->SavePending) {
         u128 NewestHash = CHashFromKey(Registers()->TextKey, 0);
 
-        if (Registers()->FilePath.Size) {
+        if (
+            Registers()->FilePath.Size &&
+            !TextRange.Min &&
+            TextRange.Max == U64_MAX
+        ) {
             if (
                 FSWriteFile(
                     Registers()->FilePath,
