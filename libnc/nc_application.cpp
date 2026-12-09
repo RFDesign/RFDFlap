@@ -99,7 +99,7 @@ AppCommandKindInfo APP_COMMAND_KIND_INFO_TABLE[APP_COMMAND_KIND_COUNT] = {
     },
     {
         Str8Lit("inc_window_font_size"),
-        Str8Lit("Increases the window's font size by one point."),
+        Str8Lit("Increases the program's font size by one point."),
         Str8Lit(""),
         Str8Lit(""),
         0,
@@ -111,7 +111,7 @@ AppCommandKindInfo APP_COMMAND_KIND_INFO_TABLE[APP_COMMAND_KIND_COUNT] = {
     },
     {
         Str8Lit("dec_window_font_size"),
-        Str8Lit("Decreases the window's font size by one point."),
+        Str8Lit("Decreases the program's font size by one point."),
         Str8Lit(""),
         Str8Lit(""),
         0,
@@ -1075,14 +1075,14 @@ AppCommandKindInfo APP_COMMAND_KIND_INFO_TABLE[APP_COMMAND_KIND_COUNT] = {
     },
     {
         Str8Lit("inc_view_font_size"),
-        Str8Lit("Increases the view's font size by one point."),
+        Str8Lit("Increases the source font size by one point."),
         Str8Lit(""),
         Str8Lit(""),
         APP_COMMAND_KIND_FLAG_LIST_IN_UI
     },
     {
         Str8Lit("dec_view_font_size"),
-        Str8Lit("Decreases the view's font size by one point."),
+        Str8Lit("Decreases the source font size by one point."),
         Str8Lit(""),
         Str8Lit(""),
         APP_COMMAND_KIND_FLAG_LIST_IN_UI
@@ -2023,7 +2023,7 @@ AppNameSchemaInfo APP_NAME_SCHEMA_INFO_TABLE[17] = {
     {
         Str8Lit("session"),
         FALSE,
-        Str8Lit("@expand_commands(edit_session_theme) x:\n{\n @display_name('Animations') @description(\"Enables animations.\")\n\n@default(1) 'animations': bool,\n@display_name('Scrolling Animations') @description(\"Enables scrolling animations.\")\n@expand_if(\"$.animations\") @default(1) 'scrolling_animations': bool,\n@display_name('Tooltip Animations') @description(\"Enables tooltip animations.\")\n@expand_if(\"$.animations\") @default(1) 'tooltip_animations': bool,\n@display_name('Menu Animations') @description(\"Enables menu animations.\")\n@expand_if(\"$.animations\") @default(1) 'menu_animations': bool,\n\n@display_name('UI Font') @description(\"The name of, or path to, the font used when displaying non-code UI elements.\")\n@default('') 'main_font': string,\n@display_name('Code Font') @description(\"The name of, or path to, the font used when displaying code.\")\n@default('') 'code_font': string,\n\n@no_expand @default('query:commands') 'cmd': string,\n\n@default(\"Ayu Dark\") @display_name('Theme')\n@description(\"The session theme, which describes all colours used throughout the UI.\")\n'theme': string,\n@no_expand @display_name('Theme Colours')\n'theme_colours': query,\n\n@display_name('Autocompletion Lister') @description(\"Enables the autocompletion lister while typing expressions.\") @default(1)\n'autocompletion_lister': bool,\n\n@default(1) @display_name('Cursor Trail') @description(\"Shows a trail after the cursor as it moves\")\n'cursor_trail': bool,\n\n@default(0) @display_name('Opaque Backgrounds') @description(\"Controls whether or not all floating background colours are forced to be fully opaque.\")\n'opaque_backgrounds': bool,\n@default(1) @display_name('Background Blur') @description(\"Controls whether or not occluded regions behind floating elements are blurred.\")\n'background_blur': bool,\n\n@default(1) @display_name('Drop Shadows') @description(\"Controls whether or not drop shadows are drawn.\")\n'drop_shadows': bool,\n@default(1.0f) @display_name('Rounded Corner Amount') @description(\"Controls the degree to which UI corners are rounded.\")\n'rounded_corner_amount': @range[0, 1] f32,\n\n@default(2) @display_name('Tab Width') 'tab_width': @range[1, 32] u64,\n\n@default(1) @display_name('Focus Menu Bar With Alt') @description(\"Mimics standard Windows behavior of focusing the menu bar using the Alt key.\")\n'focus_menu_bar_with_alt': bool,\n\n@default(0) @display_name('Use Native File System Dialog') @description(\"Uses the operating system's file system dialog box, rather than the application's built-in UI.\")\n'use_native_file_system_dialog': bool,\n  @default(1) @display_name('Add Folders Recursively') @description(\"When a folder is added, the folders inside it are read too.\")\n'recursive_folders': bool,\n\n}\n")
+        Str8Lit("@expand_commands(edit_session_theme) x:\n{\n @display_name('Animations') @description(\"Enables animations.\")\n\n@default(1) 'animations': bool,\n@display_name('Scrolling Animations') @description(\"Enables scrolling animations.\")\n@expand_if(\"$.animations\") @default(1) 'scrolling_animations': bool,\n@display_name('Tooltip Animations') @description(\"Enables tooltip animations.\")\n@expand_if(\"$.animations\") @default(1) 'tooltip_animations': bool,\n@display_name('Menu Animations') @description(\"Enables menu animations.\")\n@expand_if(\"$.animations\") @default(1) 'menu_animations': bool,\n\n@display_name('UI Font') @description(\"The name of, or path to, the font used when displaying non-code UI elements.\")\n@default('') 'main_font': string,\n@display_name('Code Font') @description(\"The name of, or path to, the font used when displaying code.\")\n@default('') 'code_font': string,\n  @display_name('Font Size') @description(\"Controls the font size of the whole program, except FLV source.\")\n@default(12.0f) 'font_size': @range[6.0f, 72.0f] f32,\n@display_name('Source Font Size') @description(\"Controls the font size of FLV source views.\")\n@default(12.0f) 'code_font_size': @range[6.0f, 72.0f] f32,\n\n@no_expand @default('query:commands') 'cmd': string,\n\n@default(\"Ayu Dark\") @display_name('Theme')\n@description(\"The session theme, which describes all colours used throughout the UI.\")\n'theme': string,\n@no_expand @display_name('Theme Colours')\n'theme_colours': query,\n\n@display_name('Autocompletion Lister') @description(\"Enables the autocompletion lister while typing expressions.\") @default(1)\n'autocompletion_lister': bool,\n\n@default(1) @display_name('Cursor Trail') @description(\"Shows a trail after the cursor as it moves\")\n'cursor_trail': bool,\n\n@default(0) @display_name('Opaque Backgrounds') @description(\"Controls whether or not all floating background colours are forced to be fully opaque.\")\n'opaque_backgrounds': bool,\n@default(1) @display_name('Background Blur') @description(\"Controls whether or not occluded regions behind floating elements are blurred.\")\n'background_blur': bool,\n\n@default(1) @display_name('Drop Shadows') @description(\"Controls whether or not drop shadows are drawn.\")\n'drop_shadows': bool,\n@default(1.0f) @display_name('Rounded Corner Amount') @description(\"Controls the degree to which UI corners are rounded.\")\n'rounded_corner_amount': @range[0, 1] f32,\n\n@default(2) @display_name('Tab Width') 'tab_width': @range[1, 32] u64,\n\n@default(1) @display_name('Focus Menu Bar With Alt') @description(\"Mimics standard Windows behavior of focusing the menu bar using the Alt key.\")\n'focus_menu_bar_with_alt': bool,\n\n@default(0) @display_name('Use Native File System Dialog') @description(\"Uses the operating system's file system dialog box, rather than the application's built-in UI.\")\n'use_native_file_system_dialog': bool,\n  @default(1) @display_name('Add Folders Recursively') @description(\"When a folder is added, the folders inside it are read too.\")\n'recursive_folders': bool,\n\n}\n")
     },
     {
         Str8Lit("theme_colour"),
@@ -2033,12 +2033,12 @@ AppNameSchemaInfo APP_NAME_SCHEMA_INFO_TABLE[17] = {
     {
         Str8Lit("window"),
         FALSE,
-        Str8Lit("x:\n{\n  @default(1) @display_name('Smooth UI Text') @description(\"Controls whether or not UI text is fully anti-aliased, for a smoother appearance.\")\n  'smooth_ui_text': bool,\n  @default(1) @display_name('Hint UI Text') @description(\"Controls whether or not UI text is hinted, for better text readability at small sizes.\")\n  'hint_ui_text': bool,\n  @default(0) @display_name('Smooth Code Text') @description(\"Controls whether or not code text is fully anti-aliased, for a smoother appearance.\")\n  'smooth_code_text': bool,\n  @default(1) @display_name('Hint Code Text') @description(\"Controls whether or not code text is hinted, for better text readability at small sizes.\")\n  'hint_code_text': bool,\n  @default(12.0f) @display_name('Window Font Size') @description(\"Controls the window's default font size. Does not apply to tabs with their own font size set.\")\n  'font_size': @range[6.0f, 72.0f] f32,\n\n  @default(3.0f) @display_name('Window Row Height') @description(\"Controls the window's default row height, in multiples of the font size. Does not apply to tabs with their own row height set.\")\n  'row_height': @range[1.75f, 5.0f] f32,\n  @default(3.0f) @description(\"Controls the height of tabs, in multiples of the font size.\")\n  'tab_height': @range[1.75f, 5.0f] f32,\n\n  @default(1) @display_name('Use Session Theme') @description(\"Prefer using the session theme for this window, if any. If off, only the session theme settings will be used.\")\n  'use_session_theme': bool,\n}\n")
+        Str8Lit("x:\n{\n  @default(1) @display_name('Smooth UI Text') @description(\"Controls whether or not UI text is fully anti-aliased, for a smoother appearance.\")\n  'smooth_ui_text': bool,\n  @default(1) @display_name('Hint UI Text') @description(\"Controls whether or not UI text is hinted, for better text readability at small sizes.\")\n  'hint_ui_text': bool,\n  @default(0) @display_name('Smooth Code Text') @description(\"Controls whether or not code text is fully anti-aliased, for a smoother appearance.\")\n  'smooth_code_text': bool,\n  @default(1) @display_name('Hint Code Text') @description(\"Controls whether or not code text is hinted, for better text readability at small sizes.\")\n  'hint_code_text': bool,\n\n  @default(3.0f) @display_name('Window Row Height') @description(\"Controls the window's default row height, in multiples of the font size. Does not apply to tabs with their own row height set.\")\n  'row_height': @range[1.75f, 5.0f] f32,\n  @default(3.0f) @description(\"Controls the height of tabs, in multiples of the font size.\")\n  'tab_height': @range[1.75f, 5.0f] f32,\n\n  @default(1) @display_name('Use Session Theme') @description(\"Prefer using the session theme for this window, if any. If off, only the session theme settings will be used.\")\n  'use_session_theme': bool,\n}\n")
     },
     {
         Str8Lit("tab"),
         FALSE,
-        Str8Lit("@row_commands(@file copy_tab_full_path, @file show_file_in_explorer, duplicate_tab, close_tab)\nx:\n{\n  @override @display_name('Tab Font Size') @description(\"Controls the tab's font size.\") @no_callee_helper\n  'font_size': @range[6.0f, 72.0f] f32,\n}\n")
+        Str8Lit("@row_commands(@file copy_tab_full_path, @file show_file_in_explorer, duplicate_tab, close_tab)\nx:\n{\n}\n")
     },
         {
         Str8Lit("text"),
@@ -3462,14 +3462,14 @@ AppVocabInfo APP_VOCAB_INFO_TABLE[192] = {
     { 
         Str8Lit("inc_window_font_size"), 
         Str8Lit(""), 
-        Str8Lit("Increase Window Font Size"), 
+        Str8Lit("Increase Font Size"), 
         Str8Lit(""), 
         APP_ICON_KIND_ADD 
     },
     { 
         Str8Lit("dec_window_font_size"), 
         Str8Lit(""), 
-        Str8Lit("Decrease Window Font Size"), 
+        Str8Lit("Decrease Font Size"), 
         Str8Lit(""), 
         APP_ICON_KIND_MINUS 
     },
@@ -3553,14 +3553,14 @@ AppVocabInfo APP_VOCAB_INFO_TABLE[192] = {
     { 
         Str8Lit("inc_view_font_size"), 
         Str8Lit(""), 
-        Str8Lit("Increase View Font Size"), 
+        Str8Lit("Increase Source Font Size"), 
         Str8Lit(""), 
         APP_ICON_KIND_ADD 
     },
     { 
         Str8Lit("dec_view_font_size"), 
         Str8Lit(""), 
-        Str8Lit("Decrease View Font Size"), 
+        Str8Lit("Decrease Source Font Size"), 
         Str8Lit(""), 
         APP_ICON_KIND_MINUS 
     },
@@ -7904,7 +7904,22 @@ AppViewSettingFromNameF32(Str8 Name)
 f32 
 AppFontSize(void)
 {
-    f32 Result = AppSettingFromNameF32("font_size"_s8);
+    ConfigNode* Session = ConfigNodeChildFromStr(
+        ConfigNodeRoot(), 
+        "session"_s8
+    );
+    Str8 Value = ConfigNodeChildFromStr(
+        Session, 
+        "font_size"_s8
+    )->Head->String;
+
+    if (!Value.Size)
+        Value = AppDefaultSettingFromNames("session"_s8, "font_size"_s8);
+
+    f32 Result = EvalValueFromStrFmt(
+        "raw((float32)(%S))", 
+        PRINT_STR(Value)
+    ).F32;
 
     Result = CLAMP(6.0f, Result, 72.0f);
 
@@ -10613,68 +10628,33 @@ AppFrame(void)
                     } break;
 
                     case APP_COMMAND_KIND_INC_VIEW_FONT_SIZE:
-                    case APP_COMMAND_KIND_INC_WINDOW_FONT_SIZE: {
-                        if (Kind == APP_COMMAND_KIND_INC_WINDOW_FONT_SIZE) {
-                            Config = ConfigNodeFromID(Registers()->Window);
-                            Registers()->View = 0;
-                            Registers()->Tab = 0;
-                        } else {
-                            Config = ConfigNodeFromID(Registers()->View);
-                        }
-
-                        if (Config != EMPTY_CFG_NODE_VALUE) {
-                            FontReset();
-
-                            f32 CurrentFontSize = AppFontSize();
-                            f32 NewFontSize = CurrentFontSize + 1.0f;
-
-                            NewFontSize = CLAMP(6.0f, NewFontSize, 72.0f);
-
-                            ConfigNode* FontSizeConfig = ConfigNodeChildFromStrOrAlloc(
-                                APP_STATE->Config,
-                                Config, 
-                                "font_size"_s8
-                            );
-
-                            ConfigNodeNewReplace(
-                                APP_STATE->Config,
-                                FontSizeConfig, 
-                                (char*) "%f", NewFontSize
-                            );
-                        }
-                    } break;
-
+                    case APP_COMMAND_KIND_INC_WINDOW_FONT_SIZE:
                     case APP_COMMAND_KIND_DEC_VIEW_FONT_SIZE:
                     case APP_COMMAND_KIND_DEC_WINDOW_FONT_SIZE: {
-                        if (Kind == APP_COMMAND_KIND_INC_WINDOW_FONT_SIZE) {
-                            Config = ConfigNodeFromID(Registers()->Window);
-                            Registers()->View = 0;
-                            Registers()->Tab = 0;
-                        } else {
-                            Config = ConfigNodeFromID(Registers()->View);
-                        }
+                        b32 IsCode = (
+                            Kind == APP_COMMAND_KIND_INC_VIEW_FONT_SIZE ||
+                            Kind == APP_COMMAND_KIND_DEC_VIEW_FONT_SIZE
+                        );
+                        b32 IsInc = (
+                            Kind == APP_COMMAND_KIND_INC_VIEW_FONT_SIZE ||
+                            Kind == APP_COMMAND_KIND_INC_WINDOW_FONT_SIZE
+                        );
+                        Str8 Name = IsCode ? "code_font_size"_s8 : "font_size"_s8;
+                        f32 FontSize = IsCode
+                            ? AppSettingFromNameF32(Name)
+                            : AppFontSize();
 
-                        if (Config != EMPTY_CFG_NODE_VALUE) {
-                            FontReset();
-
-                            f32 CurrentFontSize = AppFontSize();
-                            f32 NewFontSize = CurrentFontSize - 1.0f;
-
-                            NewFontSize = CLAMP(6.0f, NewFontSize, 72.0f);
-
-                            ConfigNode* FontSizeConfig = ConfigNodeChildFromStrOrAlloc(
+                        FontReset();
+                        ConfigNodeNewReplace(
+                            APP_STATE->Config,
+                            ConfigNodeChildFromStrOrAlloc(
                                 APP_STATE->Config,
-                                Config, 
-                                "font_size"_s8
-                            );
-
-                            ConfigNodeNewReplace(
-                                APP_STATE->Config,
-                                FontSizeConfig, 
-                                "%f", 
-                                NewFontSize
-                            );
-                        }
+                                ConfigNodeChildFromStr(ConfigNodeRoot(), "session"_s8),
+                                Name
+                            ),
+                            "%f",
+                            CLAMP(6.0f, FontSize + (IsInc ? 1.0f : -1.0f), 72.0f)
+                        );
                     } break;
 
                     case APP_COMMAND_KIND_OPEN_WINDOW: {
@@ -15767,20 +15747,20 @@ AppCommandBindingButtons(
                     UITooltip() {
                         UIPreferredWidth(UI_SUM_OF_CHILDREN(1)) {
                             AppErrorLabel("This binding conflicts with those for:"_s8);
+                        }
 
-                            for (
-                                ConfigInputMapNodePtr* N2 = NodesWithThisBinding.Head;
-                                N2;
-                                N2 = N2->Next
-                            ) {
-                                if (!StrMatch(N2->V->Name, N->V->Name, 0)) {
-                                    Str8 DisplayName = AppDisplayFromCodeName(N2->V->Name);
+                        for (
+                            ConfigInputMapNodePtr* N2 = NodesWithThisBinding.Head;
+                            N2;
+                            N2 = N2->Next
+                        ) {
+                            if (!StrMatch(N2->V->Name, N->V->Name, 0)) {
+                                Str8 DisplayName = AppDisplayFromCodeName(N2->V->Name);
 
-                                    UILabel(
-                                        "%S",
-                                        PRINT_STR(DisplayName)
-                                    );
-                                }
+                                UILabel(
+                                    "%S",
+                                    PRINT_STR(DisplayName)
+                                );
                             }
                         }
                     }
@@ -16289,25 +16269,34 @@ AppWindowFrame(void)
         f32 DPI = GetWindowDPI(WS->WinHandle);
 
         if (DPI != WS->LastDPI) {
+            ConfigNode* Session = ConfigNodeChildFromStr(
+                ConfigNodeRoot(), 
+                "session"_s8
+            );
+            Str8 Names[2] = {
+                "font_size"_s8,
+                "code_font_size"_s8
+            };
+            f32 Sizes[2] = {
+                AppFontSize(),
+                AppSettingFromNameF32("code_font_size"_s8)
+            };
+
             FontReset();
 
-            f32 CurrentFontSize = AppFontSize();
-            f32 NewFontSize = CurrentFontSize * (DPI / WS->LastDPI);
+            for (u32 Index = 0; Index < ARRAY_COUNT(Names); ++Index) {
+                ConfigNodeNewReplace(
+                    APP_STATE->Config,
+                    ConfigNodeChildFromStrOrAlloc(
+                        APP_STATE->Config,
+                        Session,
+                        Names[Index]
+                    ),
+                    "%f",
+                    CLAMP(6.0f, Sizes[Index] * (DPI / WS->LastDPI), 72.0f)
+                );
+            }
 
-            NewFontSize = CLAMP(6.0f, NewFontSize, 72.0f);
-
-            ConfigNode* FontSizeConfig = ConfigNodeChildFromStrOrAlloc(
-                APP_STATE->Config,
-                Window,
-                "font_size"_s8
-            );
-
-            ConfigNodeNewReplace(
-                APP_STATE->Config,
-                FontSizeConfig, 
-                "%f", 
-                NewFontSize
-            );
             WS->LastDPI = DPI;
         }
 

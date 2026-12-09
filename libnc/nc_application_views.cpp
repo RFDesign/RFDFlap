@@ -2411,8 +2411,19 @@ APP_VIEW_UI_FUNC_DEF(Text)
     if (IsLoading)
         AppRequestFrame();
 
-    if (!FileIsMissing && Eval.Space.Kind != EVAL_SPACE_KIND_NULL)
-        AppCodeViewBuild(Scratch.MemPool, CV, CodeAreaRect, Data, &Info);
+    if (!FileIsMissing && Eval.Space.Kind != EVAL_SPACE_KIND_NULL) {
+        UIFontSize(
+            AppSettingFromNameF32("code_font_size"_s8)
+        ) {
+            AppCodeViewBuild(
+                Scratch.MemPool, 
+                CV, 
+                CodeAreaRect, 
+                Data, 
+                &Info
+            );
+        }
+    }
 
     TEXTPatched Patched = TEXTPatchedFromInfoDataPatches(
         Scratch.MemPool,
