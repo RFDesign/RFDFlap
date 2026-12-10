@@ -1323,7 +1323,7 @@ RendEndFrame(void)
         u64 FrameUSecs = (u64) (
             MILLION(1) / GetGraphicsProperties()->DefaultRefreshRate
         );
-        u64 NowUSecs = TimeGetTimestamp();
+        u64 NowUSecs = TimeNow();
         u64 NextFrameUSecs = OGL_STATE->PrevFrameEndUSecs + FrameUSecs;
 
         if (NowUSecs + MILLISECONDS(1) < NextFrameUSecs) {
@@ -1332,7 +1332,7 @@ RendEndFrame(void)
             );
         }
 
-        OGL_STATE->PrevFrameEndUSecs = TimeGetTimestamp();
+        OGL_STATE->PrevFrameEndUSecs = TimeNow();
     }
 }
 
