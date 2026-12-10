@@ -156,10 +156,17 @@ Handle
 CondVarAlloc(void)
 {
     OSEntity* Entity = EntityAlloc(ENTITY_KIND_CONDVAR);
+    pthread_condattr_t Attributes;
+
+    pthread_condattr_init(&Attributes);
+    pthread_condattr_setclock(&Attributes, CLOCK_MONOTONIC);
+
     int CVInitResult = pthread_cond_init(
         &Entity->CondVar.CondVarHandle, 
-        NULL
+        &Attributes
     );
+
+    pthread_condattr_destroy(&Attributes);
 
     if (CVInitResult == -1) {
         EntityDestroy(Entity);

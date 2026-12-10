@@ -13,6 +13,7 @@
 #include "nc_tls.h"
 #include "nc_math.h"
 #include "nc_arena.h"
+#include "nc_memory_map.h"
 #include "nc_string.h"
 #include "nc_time.h"
 #include "nc_print.h"
@@ -31,7 +32,8 @@
 #include "nc_object_cache.h"
 #include "nc_content.h"
 #include "nc_file_stream.h"
-// #include "nc_edit.h"
+#include "nc_text.h"
+#include "nc_edit.h"
 #include "nc_base64.h"
 #include "nc_hash.h"
 #include "nc_sock.h"
@@ -54,6 +56,7 @@
 #include "nc_math.cpp"
 #include "nc_memory.cpp"
 #include "nc_arena.cpp"
+#include "nc_memory_map.cpp"
 #include "nc_string.cpp"
 #include "nc_system.cpp"
 #include "nc_time.cpp"
@@ -68,7 +71,8 @@
 #include "nc_object_cache.cpp"
 #include "nc_content.cpp"
 #include "nc_file_stream.cpp"
-// #include "nc_edit.cpp"
+#include "nc_edit.cpp"
+#include "nc_text.cpp"
 #include "nc_base64.cpp"
 #include "nc_hash.cpp"
 #include "nc_keyboard.cpp"
@@ -283,7 +287,7 @@ MainThreadBaseEntryPoint(int ArgC, char** ArgV)
     OCInit();
     CInit();
     FSInit();
-    // EditInit();
+    EditInit();
 
 #if !defined(NC_CLI)
     GraphicsInit();

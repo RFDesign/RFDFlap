@@ -124,12 +124,19 @@ AppViewUI(r2f32 Rect)
         Str8 FilePath = ConfigNodeChildFromStr(View, "file"_s8)->Head->String;
 
         if (FilePath.Size) {
-            ExprString = ArenaPushStrFmt(
+            ExprString = AppEvalStrFromFilePath(
                 AppFrameMemPool(),
-                "file:\"%S\"",
-                PRINT_STR(EscapedFromRawStr8(AppFrameMemPool(), FilePath))
+                FilePath
             );
         }
+
+        // if (FilePath.Size) {
+        //     ExprString = ArenaPushStrFmt(
+        //         AppFrameMemPool(),
+        //         "file:\"%S\"",
+        //         PRINT_STR(EscapedFromRawStr8(AppFrameMemPool(), FilePath))
+        //     );
+        // }
     }
 
     for (
@@ -2933,7 +2940,7 @@ AppViewUI(r2f32 Rect)
                                                                                                     Cell->Eval,
                                                                                                     __Registers.UI = LineEditKey,
                                                                                                     __Registers.String = Input,
-                                                                                                    __Registers.Cursor = CellEditState->Cursor
+                                                                                                    __Registers.Cursor = (u64) (CellEditState->Cursor.Column - 1)
                                                                                                 );
                                                                                             }
                                                                                         }
@@ -3734,6 +3741,7 @@ EntryPoint(CommandLine* CLI)
     ConfigInit();
     FLVCompilerInit();
     EvalInit();
+    TextInit();
     AppInit(CLI);
 
     for (; !APP_STATE->Quit; )

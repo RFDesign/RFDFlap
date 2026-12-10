@@ -1477,7 +1477,9 @@ PushFile(Str8 Path, Str8 Source)
     File->Tokens = LexString(
         GetTLS()->PARSER_STATE->Tree->MemPool, 
         Source, 
-        GetTLS()->SYMBOL_TABLE->Names
+        GetTLS()->SYMBOL_TABLE->Names,
+        TOKEN_KIND_EOF,
+        0
     );
     File->LineOffsets = LineOffsetsFromSource(
         GetTLS()->PARSER_STATE->Tree->MemPool,

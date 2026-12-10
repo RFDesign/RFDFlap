@@ -84,25 +84,25 @@ EditEnqueueOp(EditMutateThread* Thread, CKey BufferKey, EditOp Op)
             );
 
             if (AvailableSize >= RequiredSize) {
-                Thread->RingWritePosition += RingWriteStruct(
+                Thread->RingWritePosition += ByteRingWrappedWriteStruct(
                     Thread->RingBase,
                     Thread->RingSize,
                     Thread->RingWritePosition,
                     &BufferKey
                 );
-                Thread->RingWritePosition += RingWriteStruct(
+                Thread->RingWritePosition += ByteRingWrappedWriteStruct(
                     Thread->RingBase,
                     Thread->RingSize,
                     Thread->RingWritePosition,
                     &Op.Range
                 );
-                Thread->RingWritePosition += RingWriteStruct(
+                Thread->RingWritePosition += ByteRingWrappedWriteStruct(
                     Thread->RingBase,
                     Thread->RingSize,
                     Thread->RingWritePosition,
                     &Op.Replace.Size
                 );
-                Thread->RingWritePosition += RingWrite(
+                Thread->RingWritePosition += ByteRingWrappedWrite(
                     Thread->RingBase,
                     Thread->RingSize,
                     Thread->RingWritePosition,
@@ -137,19 +137,19 @@ EditDequeueOp(
                     sizeof(Op->Replace.Size)
                 )
             ) {
-                Thread->RingReadPosition += RingReadStruct(
+                Thread->RingReadPosition += ByteRingWrappedReadStruct(
                     Thread->RingBase,
                     Thread->RingSize,
                     Thread->RingReadPosition,
                     BufferKey
                 );
-                Thread->RingReadPosition += RingReadStruct(
+                Thread->RingReadPosition += ByteRingWrappedReadStruct(
                     Thread->RingBase,
                     Thread->RingSize,
                     Thread->RingReadPosition,
                     &Op->Range
                 );
-                Thread->RingReadPosition += RingReadStruct(
+                Thread->RingReadPosition += ByteRingWrappedReadStruct(
                     Thread->RingBase,
                     Thread->RingSize,
                     Thread->RingReadPosition,
@@ -160,7 +160,7 @@ EditDequeueOp(
                     u8,
                     Op->Replace.Size
                 );
-                Thread->RingReadPosition += RingRead(
+                Thread->RingReadPosition += ByteRingWrappedRead(
                     Thread->RingBase,
                     Thread->RingSize,
                     Thread->RingReadPosition,
