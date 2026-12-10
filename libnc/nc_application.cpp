@@ -8405,7 +8405,10 @@ AppInit(CommandLine* CLI)
 
             if (SessionPath.Size && SessionPath.Str) {
                 ArenaClear(APP_STATE->SessionPathMemPool);
-                APP_STATE->SessionPath = ArenaPushStrCpy(APP_STATE->SessionPathMemPool, SessionPath);
+                APP_STATE->SessionPath = ArenaPushStrCpy(
+                    APP_STATE->SessionPathMemPool, 
+                    SessionPath
+                );
             }
 
             AppCmd(
@@ -9255,13 +9258,13 @@ AppFrame(void)
         if (FrameTimeHistoryAvgUSecs < FrameTimeTargetCapacityUSecs) {
             u64 SpareTime = (FrameTimeTargetCapacityUSecs - FrameTimeHistoryAvgUSecs) + MILLISECONDS(4);
 
-            APP_STATE->FrameEvalMemReadEndTimeUSecs = TimeGetTimestamp() + SpareTime;
+            APP_STATE->FrameEvalMemReadEndTimeUSecs = TimeNow() + SpareTime;
         }
     }
 
     APP_STATE->FrameDeltaTime = 1.0f / TargetHz;
 
-    u64 StartTimeUSecs = TimeGetTimestamp();
+    u64 StartTimeUSecs = TimeNow();
 
     if (!APP_STATE->PopUpActive && APP_STATE->BindChangeActive) {
         if (InputPress(&Events, EMPTY_HANDLE_VALUE, 0, INPUT_KIND_ESC)) {
@@ -9369,7 +9372,7 @@ AppFrame(void)
 
     if (APP_STATE->FontSlotTable[APP_FONT_SLOT_CODE] == EMPTY_FONT_TAG_VALUE) {
         APP_STATE->FontSlotTable[APP_FONT_SLOT_CODE] = FontTagFromData(
-            (Str8*) &APP_DEFAULT_DIAGRAM_FONT_BYTES
+            (Str8*) &APP_DEFAULT_CODE_FONT_BYTES
         );
     }
 
@@ -14519,7 +14522,7 @@ AppFrame(void)
     }
 
 
-    u64 EndTimeUSecs = TimeGetTimestamp();
+    u64 EndTimeUSecs = TimeNow();
     u64 FrameTimeUSecs = EndTimeUSecs - StartTimeUSecs;
 
     APP_STATE->FrameTimeUSecsHistory[
