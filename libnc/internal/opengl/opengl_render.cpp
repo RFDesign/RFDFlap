@@ -4,6 +4,7 @@
 #include "../../nc_window.h"
 #include "../../nc_sync.h"
 #include "../../nc_memory.h"
+#include "../../nc_time.h"
 
 #include "opengl_platform.h"
 #include "opengl_render.h"
@@ -1316,6 +1317,22 @@ RendEndFrame(void)
         }
 
         OGL_STATE->ToFreeTex2D = Waiting;
+    }
+
+    {
+        u64 FrameUSecs = (u64) (
+            MILLION(1) / GetGraphicsProperties()->DefaultRefreshRate
+        );
+        u64 NowUSecs = TimeGetTimestamp();
+        u64 NextFrameUSecs = OGL_STATE->PrevFrameEndUSecs + FrameUSecs;
+
+        if (NowUSecs + MILLISECONDS(1) < NextFrameUSecs) {
+            SleepMSecs(
+                (u32) ((NextFrameUSecs - NowUSecs) / MILLISECONDS(1))
+            );
+        }
+
+        OGL_STATE->PrevFrameEndUSecs = TimeGetTimestamp();
     }
 }
 
