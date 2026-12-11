@@ -265,18 +265,31 @@ FSWriteFile(Str8 Path, Str8 Data)
         Result = WriteFileContents(Path, Data);
 
         FileProperties Props = SystemGetFileProperties(Path);
+        FSNode* Node = Slot->Head;
 
-        for (FSNode* N = Slot->Head; Result && N; N = N->Next) {
-            if (StrMatch(N->Path, Path, 0)) {
-                N->LastModifiedTimestamp = Props.Modified;
-                N->Size = Props.Size;
-                ++N->Generation;
-                AtomicIncFetchU64(
-                    &FS_SHARED->ChangeGeneration,
-                    MEM_ORDER_SEQ_CST
-                );
-                break;
-            }
+        for ( ; Node && !StrMatch(Node->Path, Path, 0); Node = Node->Next);
+
+        if (Result && !Node) {
+            Node = (FSNode*) PathStripe->Free;
+
+            if (Node)
+                PathStripe->Free = Node->Next;
+            else
+                Node = ArenaPushArray(PathStripe->MemPool, FSNode, 1);
+
+            MemSet(Node, 0, sizeof(*Node));
+            Node->Path = ArenaPushStrCpy(PathStripe->MemPool, Path);
+            SLL_QUEUE_PUSH(Slot->Head, Slot->Tail, Node);
+        }
+
+        if (Result) {
+            Node->LastModifiedTimestamp = Props.Modified;
+            Node->Size = Props.Size;
+            ++Node->Generation;
+            AtomicIncFetchU64(
+                &FS_SHARED->ChangeGeneration,
+                MEM_ORDER_SEQ_CST
+            );
         }
     }
 

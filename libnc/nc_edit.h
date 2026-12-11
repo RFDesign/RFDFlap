@@ -21,6 +21,7 @@ struct EditNode {
     CKey      Key;
     u128      VersionHash;
     u128      SavedHash;
+    Str8      Path;
     EditNode* Next;
     Arena*    MemPool;
     Arena*    OpsMemPool;
@@ -29,6 +30,8 @@ struct EditNode {
     u64       AppliedGeneration;
     u64       HeadUndo;
     u64       HeadRedo;
+    u64       SaveRequests;
+    u64       SavesCompleted;
 };
 
 struct EditShared {

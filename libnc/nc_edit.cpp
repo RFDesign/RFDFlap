@@ -2,6 +2,8 @@
 #include "nc_sync.h"
 #include "nc_memory.h"
 #include "nc_text.h"
+#include "nc_file_stream.h"
+#include "nc_log.h"
 
 EditShared* EDIT_SHARED = NULL;
 
@@ -150,8 +152,6 @@ EditPushOp(
 void 
 EditMutateThreadEntryPoint(void* Params)
 {
-    UNUSED(Params);
-
     ThreadSetName("[EDIT_MUTATE_THREAD]"_s8);
 
     for (;;) {
@@ -159,13 +159,17 @@ EditMutateThreadEntryPoint(void* Params)
         EditNode* Node = NULL;
         u64 Generation = 0;
         u64 Applied = 0;
+        u64 Saves = 0;
         u128 VersionHash = {};
+        Str8 Path = {};
 
         LOCK_SCOPE_R(EDIT_SHARED->RWMtx) {
             for (;;) {
                 for (
-                    Node = EDIT_SHARED->Head; 
-                    Node && Node->AppliedGeneration == Node->Generation; 
+                    Node = EDIT_SHARED->Head;
+                    Node &&
+                    Node->AppliedGeneration == Node->Generation &&
+                    Node->SavesCompleted == Node->SaveRequests;
                     Node = Node->Next
                 );
 
@@ -181,7 +185,9 @@ EditMutateThreadEntryPoint(void* Params)
 
             Generation = Node->Generation;
             Applied = Node->AppliedGeneration;
+            Saves = Node->SaveRequests;
             VersionHash = Node->VersionHash;
+            Path = Node->Path;
         }
 
         Access* Acc = AccessOpen();
@@ -231,20 +237,39 @@ EditMutateThreadEntryPoint(void* Params)
             Data = Next;
         }
 
-        u128 NewHash = CSubmitData(Node->Key, &MemPool, Data);
-
-        OCObjectFromKey(
-            Acc,
-            Str8Struct(&NewHash),
-            TEXTObjectCreate,
-            TEXTObjectDestroy,
-            U64_MAX,
-            __Params.Flags = OC_HIGH_PRIORITY
+        b32 Saved = (
+            Saves != Node->SavesCompleted && 
+            FSWriteFile(Path, Data)
         );
+
+        if (
+            Saves != Node->SavesCompleted && 
+            !Saved
+        ) {
+            LogError("Could not save `%S`", PRINT_STR(Path));
+        }
+
+        u128 NewHash = VersionHash;
+
+        if (Applied != Generation) {
+            NewHash = CSubmitData(Node->Key, &MemPool, Data);
+            OCObjectFromKey(
+                Acc,
+                Str8Struct(&NewHash),
+                TEXTObjectCreate,
+                TEXTObjectDestroy,
+                U64_MAX,
+                __Params.Flags = OC_HIGH_PRIORITY
+            );
+        }
 
         LOCK_SCOPE_W(EDIT_SHARED->RWMtx) {
             Node->VersionHash = NewHash;
             Node->AppliedGeneration = Generation;
+            Node->SavesCompleted = Saves;
+
+            if (Saved)
+                Node->SavedHash = NewHash;
         }
 
         AccessClose(Acc);

@@ -2178,6 +2178,7 @@ APP_VIEW_UI_FUNC_DEF(Text)
     }
 
     i64 Rollback = 0;
+    b32 ShouldSave = FALSE;
 
     for (AppCommand* Cmd = NULL; AppNextViewCommand(&Cmd); ) {
         AppCommandKind Kind = AppCommandKindFromStr(Cmd->Name);
@@ -2194,7 +2195,7 @@ APP_VIEW_UI_FUNC_DEF(Text)
             --Rollback;
 
         if (Kind == APP_COMMAND_KIND_SAVE)
-            CV->SavePending = TRUE;
+            ShouldSave = TRUE;
     }
 
     Registers()->FilePath = AppFilePathFromEval(AppFrameMemPool(), Eval);
@@ -2291,22 +2292,23 @@ APP_VIEW_UI_FUNC_DEF(Text)
         }
     }
 
-    if (CV->SavePending && Patches.Count) {
-        AppRequestFrame();
-    } else if (CV->SavePending) {
-        if (Buffer && IsWholeFile) {
-            if (FSWriteFile(Registers()->FilePath, Data)) {
-                Buffer->SavedHash = Hash;
-            } else {
-                LogError(
-                    "Could not save `%S`",
-                    PRINT_STR(Registers()->FilePath)
+    if (ShouldSave && Buffer && IsWholeFile) {
+        LOCK_SCOPE_W(EDIT_SHARED->RWMtx) {
+            if (!Buffer->Path.Size) {
+                Buffer->Path = ArenaPushStrCpy(
+                    Buffer->MemPool,
+                    Registers()->FilePath
                 );
             }
+
+            ++Buffer->SaveRequests;
         }
 
-        CV->SavePending = FALSE;
+        CondVarBroadcast(EDIT_SHARED->CondVar);
     }
+
+    if (Buffer && Buffer->SavesCompleted != Buffer->SaveRequests)
+        AppRequestFrame();
 
     b32 KeyHasData = (
         Hash != u128{} && 
@@ -2369,6 +2371,20 @@ APP_VIEW_UI_FUNC_DEF(Text)
                                                                     APP_COMMAND_KIND_PICK_FILE
                                                                 ].String
                                                             );
+                                                        }
+
+                                                        UISpacer(UI_EM(1.0f, 1.0f));
+
+                                                        if (
+                                                            UI_CLICKED(
+                                                                UIButton("Create file"_s8)
+                                                            )
+                                                        ) {
+                                                            FSWriteFile(
+                                                                Registers()->FilePath,
+                                                                Str8{}
+                                                            );
+                                                            AppRequestFrame();
                                                         }
                                                     }
                                                 }

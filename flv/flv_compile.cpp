@@ -131,7 +131,7 @@ FLVImportSource(Arena *MemPool, Str8 Path, u128 *Hash)
     u128 SourceHash = FLVSourceHash(Path);
     Str8 Source = CDataFromHash(Acc, SourceHash);
 
-    if (Source.Size) {
+    if (Source.Str) {
         Result = FLVSourceCpy(MemPool, Source);
         *Hash = SourceHash;
     }
@@ -662,7 +662,7 @@ FLVUnitObjectCreate(
         ? Path
         : CDataFromHash(Acc, RootHash);
 
-    if (!SchemaReady || !Source.Size) {
+    if (!SchemaReady || !Source.Str) {
         *Retry = TRUE;
         FLVCompilerUnlock();
         AccessClose(Acc);

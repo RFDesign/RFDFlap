@@ -27,7 +27,6 @@ struct AppCodeViewState {
     i64    PreferredColumn;
     CKey   TextKey;
     u64    SeenGeneration;
-    b32    SavePending;
     i64    GotoLineNumber;
     b32    InitialCentre;
     b32    CentreCursor;

@@ -1557,7 +1557,7 @@ ParseImport(void)
         &SourceHash
     );
 
-    if (!Source.Size) {
+    if (!Source.Str) {
         GetTLS()->PARSER_STATE->ImportNotReady = TRUE;
 
         return;
