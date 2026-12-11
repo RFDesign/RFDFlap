@@ -297,12 +297,12 @@ AppCodeSlice(
                     (u64) Tokens[Scope->TokenIndexRange.Min].Offset,
                     (u64) Tokens[Scope->TokenIndexRange.Max].Offset
                 );
-                TextPoint MinPoint = TEXTTextPointFromOffsetLinearScan(
+                TextPoint MinPoint = TEXTTextPointFromOffset(
                     Params->TextInfo,
                     Params->Patches,
                     OffsetRange.Min
                 );
-                TextPoint MaxPoint = TEXTTextPointFromOffsetLinearScan(
+                TextPoint MaxPoint = TEXTTextPointFromOffset(
                     Params->TextInfo,
                     Params->Patches,
                     OffsetRange.Max
@@ -1568,41 +1568,6 @@ AppCodeViewBuild(
         LineNumberWidthPX = FloorF32(BigGlyphAdvance * Digits);
     }
 
-    r1u64 VisibleByteRange = Rng(
-        TEXTRangeFromLineNumber(
-            &Patched.LineMap,
-            (u64) VisibleLineNumberRange.Min
-        ).Min,
-        TEXTRangeFromLineNumber(
-            &Patched.LineMap,
-            (u64) VisibleLineNumberRange.Max
-        ).Max
-    );
-    TokenPoint CtxTokenPoint = TEXTTokenPointFromNumber(
-        &Patched.TokenPointMap,
-        TEXTTokenPointNumberFromOffset(
-            &Patched.TokenPointMap,
-            VisibleByteRange.Min
-        )
-    );
-    Str8 VisibleSource = {};
-
-    VisibleSource.Size = Length(VisibleByteRange);
-    VisibleSource.Str = ArenaPushArrayZero(
-        Scratch.MemPool,
-        u8,
-        VisibleSource.Size + 64
-    );
-    MemMapRead(&Patched.MemoryMap, VisibleByteRange, VisibleSource.Str);
-
-    TokenArray Tokens = LexString(
-        Scratch.MemPool,
-        VisibleSource,
-        NULL,
-        CtxTokenPoint.Kind,
-        (u32) VisibleByteRange.Min
-    );
-
     {
         r1u64 CursorLineRange = TEXTRangeFromLineNumber(
             &Patched.LineMap,
@@ -1675,7 +1640,41 @@ AppCodeViewBuild(
         (f32) ScrollPosition.X.Index + FloorF32(ScrollPosition.X.Offset)
     );
 
-    {
+    if (CV->Patches.Count) {
+        r1u64 VisibleByteRange = Rng(
+            TEXTRangeFromLineNumber(
+                &Patched.LineMap,
+                (u64) VisibleLineNumberRange.Min
+            ).Min,
+            TEXTRangeFromLineNumber(
+                &Patched.LineMap,
+                (u64) VisibleLineNumberRange.Max
+            ).Max
+        );
+        TokenPoint CtxTokenPoint = TEXTTokenPointFromNumber(
+            &Patched.TokenPointMap,
+            TEXTTokenPointNumberFromOffset(
+                &Patched.TokenPointMap,
+                VisibleByteRange.Min
+            )
+        );
+        Str8 VisibleSource = {};
+
+        VisibleSource.Size = Length(VisibleByteRange);
+        VisibleSource.Str = ArenaPushArrayZero(
+            Scratch.MemPool,
+            u8,
+            VisibleSource.Size + 64
+        );
+        MemMapRead(&Patched.MemoryMap, VisibleByteRange, VisibleSource.Str);
+
+        TokenArray Tokens = LexString(
+            Scratch.MemPool,
+            VisibleSource,
+            NULL,
+            CtxTokenPoint.Kind,
+            (u32) VisibleByteRange.Min
+        );
         u32 TokenIndex = 0;
 
         for (
@@ -1715,6 +1714,22 @@ AppCodeViewBuild(
 
                 ++TokenIndex;
             }
+        }
+    } else if (TextInfo->LinesCount) {
+        SliceParams.LineTokens = TEXTLineTokensSliceFromInfoDataLineRng(
+            Scratch.MemPool,
+            TextInfo,
+            TextData,
+            VisibleLineNumberRange
+        );
+
+        for (u64 LineIndex = 0; LineIndex < VisibleLineCount; ++LineIndex) {
+            r1u64 LineRange = TextInfo->LinesRanges[
+                (u64) VisibleLineNumberRange.Min - 1 + LineIndex
+            ];
+
+            SliceParams.LineRanges[LineIndex] = LineRange;
+            SliceParams.LineText[LineIndex] = StrSub(TextData, LineRange);
         }
     }
 
@@ -1940,6 +1955,10 @@ AppCodeViewBuild(
             &Patched.LineMap,
             CursorLineNumber
         );
+
+        Registers()->LineNumber = CursorLineNumber;
+        Registers()->ColumnNumber = *Cursor - CursorLineRange.Min;
+
         f32 CursorAdvance = FontDimensionsFromTagSizeString(
             CodeFont,
             CodeFontSize,
@@ -2339,11 +2358,15 @@ APP_VIEW_UI_FUNC_DEF(Text)
     if (CV->Patches.Count && (CV->SavePending || CV->RollbackPending))
         AppRequestFrame();
 
+    b32 KeyHasData = (
+        Hash != u128{} && 
+        Info.LinesCount
+    );
     b32 FileIsMissing = (
+        !KeyHasData &&
         Registers()->FilePath.Size &&
         !SystemGetFileProperties(Registers()->FilePath).Modified
     );
-    b32 KeyHasData = (Hash != u128{} && Info.LinesCount);
     b32 IsLoading = (
         !FileIsMissing &&
         !Info.LinesCount &&
@@ -2411,7 +2434,11 @@ APP_VIEW_UI_FUNC_DEF(Text)
         }
     }
 
-    AppStoreViewLoadingInfo(IsLoading, Info.BytesProcessed, Info.BytesRemaining);
+    AppStoreViewLoadingInfo(
+        IsLoading, 
+        Info.BytesProcessed, 
+        Info.BytesRemaining
+    );
 
     if (IsLoading)
         AppRequestFrame();
@@ -2430,24 +2457,6 @@ APP_VIEW_UI_FUNC_DEF(Text)
         }
     }
 
-    TEXTPatched Patched = TEXTPatchedFromInfoDataPatches(
-        Scratch.MemPool,
-        &Info,
-        Data,
-        &CV->Patches
-    );
-    u64 CursorLineNumber = TEXTLineNumberFromOffset(
-        &Patched.LineMap,
-        Registers()->Cursor
-    );
-    r1u64 CursorLineRange = TEXTRangeFromLineNumber(
-        &Patched.LineMap,
-        CursorLineNumber
-    );
-
-    Registers()->LineNumber = CursorLineNumber;
-    Registers()->ColumnNumber = Registers()->Cursor - CursorLineRange.Min;
-
     if (!FileIsMissing && KeyHasData) {
         UIFontSize(MainFontSize) {
             UISetNextRect(Shift(BottomBarRect, Vec(-Rect.X0, -Rect.Y0)));
@@ -2465,7 +2474,7 @@ APP_VIEW_UI_FUNC_DEF(Text)
 
                                 UILabel(
                                     "Line: %llu, Column: %llu, Offset: 0x%llx",
-                                    CursorLineNumber,
+                                    Registers()->LineNumber,
                                     1 + Registers()->ColumnNumber,
                                     Registers()->Cursor
                                 );

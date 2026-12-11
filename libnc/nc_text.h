@@ -122,7 +122,7 @@ u64 TEXTTokenPointNumberFromOffset(TEXTTokenPointMap* Map, u64 Offset);
 TokenPoint TEXTTokenPointFromNumber(TEXTTokenPointMap* Map, u64 Number);
 TEXTPatched TEXTPatchedFromInfoDataPatches(Arena* MemPool, TEXTTextInfo* Info, Str8 Data, TEXTPatchList* Patches);
 u64 TEXTOffsetFromPoint(TEXTTextInfo* Info, TEXTPatchList* Patches, TextPoint Point);
-TextPoint TEXTTextPointFromOffsetLinearScan(TEXTTextInfo* Info, TEXTPatchList* Patches, u64 Offset);
+TextPoint TEXTTextPointFromOffset(TEXTTextInfo* Info, TEXTPatchList* Patches, u64 Offset);
 TokenArray TEXTTokenArrFromInfoLineNumberLinearScan(TEXTTextInfo *Info, i64 LineNumber);
 r1u64 TEXTExprOffsetRngFromLineOffsetRngStrTokens(u64 Offset, r1u64 LineRange, Str8 LineText, TokenArray *LineTokens);
 r1u64 TEXTExprOffsetRngFromInfoDataPoint(TEXTTextInfo *Info, Str8 Data, TextPoint Point);

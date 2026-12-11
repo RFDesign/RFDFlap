@@ -232,7 +232,14 @@ API_INTERNAL void
 ExpectToken(u8 Kind)
 {
     if (CurrentToken().Kind != Kind) {
-        PARSE_PANIC(
+        // NOTE(nc): have this as just an error instead of a panic,
+        //         : means program won't crash whenever there is an unexpected
+        //         : token, but it means the errors compound as the parser
+        //         : moves forward through the file. we either should add
+        //         : first & follow sets for error correction and parser
+        //         : continuation, _or_ we make this kind of error non-
+        //         : continuable?
+        PARSE_ERROR(
             CurrentTok(),
             "expected [%c] (%u) but got [%c] (%u) instead",
             Kind,

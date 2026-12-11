@@ -727,19 +727,27 @@ TEXTOffsetFromPoint(
 }
 
 TextPoint 
-TEXTTextPointFromOffsetLinearScan(
+TEXTTextPointFromOffset(
     TEXTTextInfo* Info, 
     TEXTPatchList* Patches, 
     u64 Offset
 ) {
     TextPoint Result = {};
+    u64 Low = 0;
+    u64 High = Info->LinesCount;
 
-    for (u64 Index = 0; Index < Info->LinesCount; ++Index) {
-        if (InRange(Info->LinesRanges[Index], Offset)) {
-            Result.Line = (i64) Index + 1;
-            Result.Column = (i64) (Offset - Info->LinesRanges[Index].Min) + 1;
-            break;
-        }
+    for ( ; High - Low > 1; ) {
+        u64 Mid = Low + (High - Low) / 2;
+
+        if (Info->LinesRanges[Mid].Min <= Offset)
+            Low = Mid;
+        else
+            High = Mid;
+    }
+
+    if (Info->LinesCount) {
+        Result.Line = (i64) Low + 1;
+        Result.Column = (i64) (Offset - Info->LinesRanges[Low].Min) + 1;
     }
 
     return Result;

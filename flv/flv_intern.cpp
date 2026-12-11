@@ -189,7 +189,16 @@ InternName(NamePool* Pool, Str8 String)
 Str8 
 GetName(NamePool* Pool, NameIndex Index)
 {
-    Name* N = &Pool->Names[Index.V];
+    Str8 Result = ""_s8;
 
-    return Str(Pool->StringData + N->Offset, (u64) N->Length);
+    if (Index.V < Pool->Count) {
+        Name* N = &Pool->Names[Index.V];
+
+        Result = Str(
+            Pool->StringData + N->Offset, 
+            (u64) N->Length
+        );
+    }
+
+    return Result;
 }
