@@ -44,6 +44,7 @@ OCObject FSObjectAlloc(Str8 Key, b32* CancelSignal, OUT b32* Retry, OUT u64* Gen
 void FSObjectRelease(OCObject Object);
 CKey FSKeyFromPathRange(Str8 Path, r1u64 Range, u64 EndTimeUSecs);
 u128 FSHashFromPathRange(Str8 Path, r1u64 Range, u64 EndTimeUSecs);
+b32 FSWriteFile(Str8 Path, Str8 Data);
 void FSAsyncTick(void);
 
 #endif // __NC_FILE_STREAM_H__

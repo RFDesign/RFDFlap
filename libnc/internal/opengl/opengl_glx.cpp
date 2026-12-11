@@ -151,6 +151,27 @@ OGLInit(CommandLine* CLI)
 RendHandle 
 OGLEquipWindow(Handle WindowHandle)
 {
+    LinuxWindow* Window = (LinuxWindow*) PTR_FROM_INT(WindowHandle.V[0]);
+    char const* ExtensionsCStr = glXQueryExtensionsString(
+        GRAPHICS_STATE->Disp,
+        DefaultScreen(GRAPHICS_STATE->Disp)
+    );
+    Str8 Extensions = ExtensionsCStr 
+        ? Str((char*) ExtensionsCStr) 
+        : ""_s8;
+    GLXSwapIntervalEXTProc GLXSwapIntervalEXTFunc = (GLXSwapIntervalEXTProc) glXGetProcAddressARB(
+        (u8*) "glXSwapIntervalEXT"
+    );
+
+    glXMakeCurrent(GRAPHICS_STATE->Disp, Window->Win, OGLContext);
+
+    if (
+        GLXSwapIntervalEXTFunc &&
+        StrFindSubStr(Extensions, "GLX_EXT_swap_control"_s8, 0, 0) < Extensions.Size
+    ) {
+        GLXSwapIntervalEXTFunc(GRAPHICS_STATE->Disp, Window->Win, 1);
+    }
+
     RendHandle Result = {};
 
     return Result;

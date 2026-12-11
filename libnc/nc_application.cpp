@@ -99,7 +99,7 @@ AppCommandKindInfo APP_COMMAND_KIND_INFO_TABLE[APP_COMMAND_KIND_COUNT] = {
     },
     {
         Str8Lit("inc_window_font_size"),
-        Str8Lit("Increases the window's font size by one point."),
+        Str8Lit("Increases the program's font size by one point."),
         Str8Lit(""),
         Str8Lit(""),
         0,
@@ -111,7 +111,7 @@ AppCommandKindInfo APP_COMMAND_KIND_INFO_TABLE[APP_COMMAND_KIND_COUNT] = {
     },
     {
         Str8Lit("dec_window_font_size"),
-        Str8Lit("Decreases the window's font size by one point."),
+        Str8Lit("Decreases the program's font size by one point."),
         Str8Lit(""),
         Str8Lit(""),
         0,
@@ -282,6 +282,13 @@ AppCommandKindInfo APP_COMMAND_KIND_INFO_TABLE[APP_COMMAND_KIND_COUNT] = {
     {
         Str8Lit("redo"),
         Str8Lit("Redoes the first previously undone action.")
+    },
+    {
+        Str8Lit("save"),
+        Str8Lit("Saves the file that the tab is showing."),
+        Str8Lit("write,file"),
+        Str8Lit(""),
+        APP_COMMAND_KIND_FLAG_LIST_IN_UI
     },
     {
         Str8Lit("go_back"),
@@ -832,6 +839,18 @@ AppCommandKindInfo APP_COMMAND_KIND_INFO_TABLE[APP_COMMAND_KIND_COUNT] = {
         APP_COMMAND_KIND_FLAG_LIST_IN_UI
     },
     {
+        Str8Lit("goto_line"),
+        Str8Lit("Jumps to a line number in the current text file."),
+        Str8Lit("jump,seek"),
+        Str8Lit(""),
+        APP_COMMAND_KIND_FLAG_LIST_IN_UI | APP_COMMAND_KIND_FLAG_LIST_IN_FILE,
+        {
+            APP_QUERY_KIND_REQUIRED,
+            APP_REGISTERS_SLOT_LINE_NUMBER,
+            Str8Lit("")
+        }
+    },
+    {
         Str8Lit("goto_time"),
         Str8Lit("Goes to the first row at or after a time. The time is in seconds from the start of the flight."),
         Str8Lit("jump,seek,timestamp"),
@@ -1056,14 +1075,14 @@ AppCommandKindInfo APP_COMMAND_KIND_INFO_TABLE[APP_COMMAND_KIND_COUNT] = {
     },
     {
         Str8Lit("inc_view_font_size"),
-        Str8Lit("Increases the view's font size by one point."),
+        Str8Lit("Increases the source font size by one point."),
         Str8Lit(""),
         Str8Lit(""),
         APP_COMMAND_KIND_FLAG_LIST_IN_UI
     },
     {
         Str8Lit("dec_view_font_size"),
-        Str8Lit("Decreases the view's font size by one point."),
+        Str8Lit("Decreases the source font size by one point."),
         Str8Lit(""),
         Str8Lit(""),
         APP_COMMAND_KIND_FLAG_LIST_IN_UI
@@ -1131,7 +1150,14 @@ AppCommandKindInfo APP_COMMAND_KIND_INFO_TABLE[APP_COMMAND_KIND_COUNT] = {
         Str8Lit("Flips the tab between the analysis of its FLV file and the text of the file."),
         Str8Lit("source,text,code,flv,analysis,view"),
         Str8Lit("$tab,"),
-        APP_COMMAND_KIND_FLAG_LIST_IN_UI | APP_COMMAND_KIND_FLAG_LIST_IN_TAB
+        0
+    },
+    {
+        Str8Lit("toggle_view"),
+        Str8Lit("Flips the tab from the text of its FLV file back to the analysis of the file."),
+        Str8Lit("source,text,code,flv,analysis,view"),
+        Str8Lit("$tab,"),
+        0
     },
     {
         Str8Lit("pin_flight"),
@@ -1192,7 +1218,7 @@ AppCommandKindInfo APP_COMMAND_KIND_INFO_TABLE[APP_COMMAND_KIND_COUNT] = {
     }
 };
 
-BindingTableEntry APP_DEFAULT_BINDING_TABLE[92] = {
+BindingTableEntry APP_DEFAULT_BINDING_TABLE[93] = {
     {
         Str8Lit("inc_window_font_size"),
         {
@@ -1836,6 +1862,13 @@ BindingTableEntry APP_DEFAULT_BINDING_TABLE[92] = {
             INPUT_KIND_C,
             INPUT_MOD_KIND_CTRL | INPUT_MOD_KIND_ALT
         }
+    },
+    {
+        Str8Lit("save"),
+        {
+            INPUT_KIND_S,
+            INPUT_MOD_KIND_CTRL
+        }
     }
 };
 
@@ -1990,7 +2023,7 @@ AppNameSchemaInfo APP_NAME_SCHEMA_INFO_TABLE[17] = {
     {
         Str8Lit("session"),
         FALSE,
-        Str8Lit("@expand_commands(edit_session_theme) x:\n{\n @display_name('Animations') @description(\"Enables animations.\")\n\n@default(1) 'animations': bool,\n@display_name('Scrolling Animations') @description(\"Enables scrolling animations.\")\n@expand_if(\"$.animations\") @default(1) 'scrolling_animations': bool,\n@display_name('Tooltip Animations') @description(\"Enables tooltip animations.\")\n@expand_if(\"$.animations\") @default(1) 'tooltip_animations': bool,\n@display_name('Menu Animations') @description(\"Enables menu animations.\")\n@expand_if(\"$.animations\") @default(1) 'menu_animations': bool,\n\n@display_name('UI Font') @description(\"The name of, or path to, the font used when displaying non-code UI elements.\")\n@default('') 'main_font': string,\n@display_name('Code Font') @description(\"The name of, or path to, the font used when displaying code.\")\n@default('') 'code_font': string,\n\n@no_expand @default('query:commands') 'cmd': string,\n\n@default(\"Ayu Dark\") @display_name('Theme')\n@description(\"The session theme, which describes all colours used throughout the UI.\")\n'theme': string,\n@no_expand @display_name('Theme Colours')\n'theme_colours': query,\n\n@display_name('Autocompletion Lister') @description(\"Enables the autocompletion lister while typing expressions.\") @default(1)\n'autocompletion_lister': bool,\n\n@default(1) @display_name('Cursor Trail') @description(\"Shows a trail after the cursor as it moves\")\n'cursor_trail': bool,\n\n@default(0) @display_name('Opaque Backgrounds') @description(\"Controls whether or not all floating background colours are forced to be fully opaque.\")\n'opaque_backgrounds': bool,\n@default(1) @display_name('Background Blur') @description(\"Controls whether or not occluded regions behind floating elements are blurred.\")\n'background_blur': bool,\n\n@default(1) @display_name('Drop Shadows') @description(\"Controls whether or not drop shadows are drawn.\")\n'drop_shadows': bool,\n@default(1.0f) @display_name('Rounded Corner Amount') @description(\"Controls the degree to which UI corners are rounded.\")\n'rounded_corner_amount': @range[0, 1] f32,\n\n@default(2) @display_name('Tab Width') 'tab_width': @range[1, 32] u64,\n\n@default(1) @display_name('Focus Menu Bar With Alt') @description(\"Mimics standard Windows behavior of focusing the menu bar using the Alt key.\")\n'focus_menu_bar_with_alt': bool,\n\n@default(0) @display_name('Use Native File System Dialog') @description(\"Uses the operating system's file system dialog box, rather than the application's built-in UI.\")\n'use_native_file_system_dialog': bool,\n  @default(1) @display_name('Add Folders Recursively') @description(\"When a folder is added, the folders inside it are read too.\")\n'recursive_folders': bool,\n\n}\n")
+        Str8Lit("@expand_commands(edit_session_theme) x:\n{\n @display_name('Animations') @description(\"Enables animations.\")\n\n@default(1) 'animations': bool,\n@display_name('Scrolling Animations') @description(\"Enables scrolling animations.\")\n@expand_if(\"$.animations\") @default(1) 'scrolling_animations': bool,\n@display_name('Tooltip Animations') @description(\"Enables tooltip animations.\")\n@expand_if(\"$.animations\") @default(1) 'tooltip_animations': bool,\n@display_name('Menu Animations') @description(\"Enables menu animations.\")\n@expand_if(\"$.animations\") @default(1) 'menu_animations': bool,\n\n@display_name('UI Font') @description(\"The name of, or path to, the font used when displaying non-code UI elements.\")\n@default('') 'main_font': string,\n@display_name('Code Font') @description(\"The name of, or path to, the font used when displaying code.\")\n@default('') 'code_font': string,\n  @display_name('Font Size') @description(\"Controls the font size of the whole program, except FLV source.\")\n@default(12.0f) 'font_size': @range[6.0f, 72.0f] f32,\n@display_name('Source Font Size') @description(\"Controls the font size of FLV source views.\")\n@default(12.0f) 'code_font_size': @range[6.0f, 72.0f] f32,\n\n@no_expand @default('query:commands') 'cmd': string,\n\n@default(\"Ayu Dark\") @display_name('Theme')\n@description(\"The session theme, which describes all colours used throughout the UI.\")\n'theme': string,\n@no_expand @display_name('Theme Colours')\n'theme_colours': query,\n\n@display_name('Autocompletion Lister') @description(\"Enables the autocompletion lister while typing expressions.\") @default(1)\n'autocompletion_lister': bool,\n\n@default(1) @display_name('Cursor Trail') @description(\"Shows a trail after the cursor as it moves\")\n'cursor_trail': bool,\n\n@default(0) @display_name('Opaque Backgrounds') @description(\"Controls whether or not all floating background colours are forced to be fully opaque.\")\n'opaque_backgrounds': bool,\n@default(1) @display_name('Background Blur') @description(\"Controls whether or not occluded regions behind floating elements are blurred.\")\n'background_blur': bool,\n\n@default(1) @display_name('Drop Shadows') @description(\"Controls whether or not drop shadows are drawn.\")\n'drop_shadows': bool,\n@default(1.0f) @display_name('Rounded Corner Amount') @description(\"Controls the degree to which UI corners are rounded.\")\n'rounded_corner_amount': @range[0, 1] f32,\n\n@default(2) @display_name('Tab Width') 'tab_width': @range[1, 32] u64,\n\n@default(1) @display_name('Focus Menu Bar With Alt') @description(\"Mimics standard Windows behavior of focusing the menu bar using the Alt key.\")\n'focus_menu_bar_with_alt': bool,\n\n@default(0) @display_name('Use Native File System Dialog') @description(\"Uses the operating system's file system dialog box, rather than the application's built-in UI.\")\n'use_native_file_system_dialog': bool,\n  @default(1) @display_name('Add Folders Recursively') @description(\"When a folder is added, the folders inside it are read too.\")\n'recursive_folders': bool,\n\n}\n")
     },
     {
         Str8Lit("theme_colour"),
@@ -2000,17 +2033,17 @@ AppNameSchemaInfo APP_NAME_SCHEMA_INFO_TABLE[17] = {
     {
         Str8Lit("window"),
         FALSE,
-        Str8Lit("x:\n{\n  @default(1) @display_name('Smooth UI Text') @description(\"Controls whether or not UI text is fully anti-aliased, for a smoother appearance.\")\n  'smooth_ui_text': bool,\n  @default(1) @display_name('Hint UI Text') @description(\"Controls whether or not UI text is hinted, for better text readability at small sizes.\")\n  'hint_ui_text': bool,\n  @default(0) @display_name('Smooth Code Text') @description(\"Controls whether or not code text is fully anti-aliased, for a smoother appearance.\")\n  'smooth_code_text': bool,\n  @default(1) @display_name('Hint Code Text') @description(\"Controls whether or not code text is hinted, for better text readability at small sizes.\")\n  'hint_code_text': bool,\n  @default(12.0f) @display_name('Window Font Size') @description(\"Controls the window's default font size. Does not apply to tabs with their own font size set.\")\n  'font_size': @range[6.0f, 72.0f] f32,\n\n  @default(3.0f) @display_name('Window Row Height') @description(\"Controls the window's default row height, in multiples of the font size. Does not apply to tabs with their own row height set.\")\n  'row_height': @range[1.75f, 5.0f] f32,\n  @default(3.0f) @description(\"Controls the height of tabs, in multiples of the font size.\")\n  'tab_height': @range[1.75f, 5.0f] f32,\n\n  @default(1) @display_name('Use Session Theme') @description(\"Prefer using the session theme for this window, if any. If off, only the session theme settings will be used.\")\n  'use_session_theme': bool,\n}\n")
+        Str8Lit("x:\n{\n  @default(1) @display_name('Smooth UI Text') @description(\"Controls whether or not UI text is fully anti-aliased, for a smoother appearance.\")\n  'smooth_ui_text': bool,\n  @default(1) @display_name('Hint UI Text') @description(\"Controls whether or not UI text is hinted, for better text readability at small sizes.\")\n  'hint_ui_text': bool,\n  @default(0) @display_name('Smooth Code Text') @description(\"Controls whether or not code text is fully anti-aliased, for a smoother appearance.\")\n  'smooth_code_text': bool,\n  @default(1) @display_name('Hint Code Text') @description(\"Controls whether or not code text is hinted, for better text readability at small sizes.\")\n  'hint_code_text': bool,\n\n  @default(3.0f) @display_name('Window Row Height') @description(\"Controls the window's default row height, in multiples of the font size. Does not apply to tabs with their own row height set.\")\n  'row_height': @range[1.75f, 5.0f] f32,\n  @default(3.0f) @description(\"Controls the height of tabs, in multiples of the font size.\")\n  'tab_height': @range[1.75f, 5.0f] f32,\n\n  @default(1) @display_name('Use Session Theme') @description(\"Prefer using the session theme for this window, if any. If off, only the session theme settings will be used.\")\n  'use_session_theme': bool,\n}\n")
     },
     {
         Str8Lit("tab"),
         FALSE,
-        Str8Lit("@row_commands(@file copy_tab_full_path, @file show_file_in_explorer, duplicate_tab, close_tab)\nx:\n{\n  @override @display_name('Tab Font Size') @description(\"Controls the tab's font size.\") @no_callee_helper\n  'font_size': @range[6.0f, 72.0f] f32,\n}\n")
+        Str8Lit("@row_commands(@file copy_tab_full_path, @file show_file_in_explorer, duplicate_tab, close_tab)\nx:\n{\n}\n")
     },
         {
-        Str8Lit("flv"),
+        Str8Lit("text"),
         TRUE,
-        Str8Lit("@inherit(tab) x:\n{\n  @description(\"An expression to describe data which should be viewed as FLV script.\")\n  'expression': expr_string,\n  @default(1) @description(\"Controls whether or not line numbers are shown.\")\n  'show_line_numbers':bool,\n  @no_callee_helper @default(1) @display_name('Line Wrapping') @description(\"Splits textual lines into multiple visual lines, so that all text is within the visible area.\")\n  'line_wrapping': bool,\n  @no_callee_helper @default(1) @display_name('Show Cursor Trail') @description(\"Shows cursor trail when cursor position is changed.\")\n  'cursor_trail': bool,\n}\n")
+        Str8Lit("@inherit(tab) @expand_commands(toggle_view) x:\n{\n  @no_expand @description(\"An expression to describe data which should be viewed as FLV script.\")\n  'expression': expr_string,\n  @default(1) @display_name('Show Line Numbers') @description(\"Controls whether or not line numbers are shown.\")\n  'show_line_numbers':bool,\n  @no_callee_helper @no_expand @default(1) @display_name('Line Wrapping') @description(\"Splits textual lines into multiple visual lines, so that all text is within the visible area.\")\n  'line_wrapping': bool,\n  @no_callee_helper @default(1) @display_name('Show Cursor Trail') @description(\"Shows cursor trail when cursor position is changed.\")\n  'cursor_trail': bool,\n  @default(1) @display_name('Cursor Scope Lines') @description(\"Shows the scopes that hold the cursor.\")\n  'cursor_scope_lines': bool,\n  @default(1) @display_name('Cursor Scope End Annotations') @description(\"Shows the opening line of a scope after its closing token.\")\n  'cursor_scope_end_annotations': bool,\n}\n")
     },
     {
         Str8Lit("colour"),
@@ -2045,32 +2078,32 @@ AppNameSchemaInfo APP_NAME_SCHEMA_INFO_TABLE[17] = {
     {
         Str8Lit("flv_view"),
         FALSE,
-        Str8Lit("@inherit(tab) x:\n{\n  @display_name('View File') @description(\"The FLV file that the tab shows.\")\n  'file': @no_relativise path,\n  @display_name('Flight') @description(\"The flight that the tab shows. When empty, the tab shows the active flight.\")\n  'flight': @no_relativise path,\n  @default(0) @display_name('Auto Fit Y') @description(\"Fits the value axis of a graph to the data in view as the view moves. When off, the value axis is held from the last fit.\")\n  @default(0) @display_name('Lock Y Axis') @description(\"Keeps the value axis of a graph where it is. A drag moves the view in time only.\")\n  'lock_y': bool,\n  @default(0) @display_name('Show Minimap') @description(\"Shows a small picture of the whole flight under each graph, with a box for the view.\")\n  'show_minimap': bool,\n   @default(0) @display_name('Show Flags') @description(\"Shows the flags of an analysis as colours on the time scale of its graph, and under the track of its map.\")\n  'show_flags': bool,\n  @default(0) @display_name('Show Modes') @description(\"Shows the flight mode as a tint of the plot and of the minimap of a graph, and as the colour of the track of a map.\") 'show_modes': bool,\n  @default(1) @display_name('Show Map Tiles') @description(\"Shows satellite imagery under a map. When off, no tile is downloaded, loaded or drawn.\")\n  'show_map_tiles': bool,\n  @default(0) @display_name('Time') @description(\"Relative Time is the seconds from the start of the file. Local Time is the local time of day, from the GPS time of the flight. A flight with no GPS time shows Relative Time.\")\n  'time_mode': @options('Relative Time', 'Local Time') u64,\n  @default(0) @display_name('Relative To Cursor') @description(\"Shows the time axis of a graph as the time before and after the cursor, with the time of the cursor at its line. With no cursor on a graph, the time axis has no labels. Turning this on sets Time to Local Time.\")\n  'time_from_cursor': bool,\n  @default(0) @display_name('Time Min') @description(\"The start of the time that the graphs show, in microseconds from the start of the file.\")\n  'time_min': u64,\n  @default(0) @display_name('Time Max') @description(\"The end of the time that the graphs show, in microseconds from the start of the file.\")\n  'time_max': u64,\n  @default(0) @display_name('Unlink Time') @description(\"Keeps the time range of the tab its own. When off, the tabs of the same FLV file that are not unlinked show the same time range.\")\n  'unlink_time': bool,\n}\n")
+        Str8Lit("@inherit(tab) @expand_commands(toggle_source) x:\n{\n  @display_name('View File') @description(\"The FLV file that the tab shows.\")\n  'file': @no_relativise path,\n  @display_name('Flight') @description(\"The flight that the tab shows. When empty, the tab shows the active flight.\")\n  'flight': @no_relativise path,\n  @default(0) @display_name('Auto Fit Y') @description(\"Fits the value axis of a graph to the data in view as the view moves. When off, the value axis is held from the last fit.\")\n  @default(0) @display_name('Lock Y Axis') @description(\"Keeps the value axis of a graph where it is. A drag moves the view in time only.\")\n  'lock_y': bool,\n  @default(0) @display_name('Show Minimap') @description(\"Shows a small picture of the whole flight under each graph, with a box for the view.\")\n  'show_minimap': bool,\n   @default(0) @display_name('Show Flags') @description(\"Shows the flags of an analysis as colours on the time scale of its graph, and under the track of its map.\")\n  'show_flags': bool,\n  @default(0) @display_name('Show Modes') @description(\"Shows the flight mode as a tint of the plot and of the minimap of a graph, and as the colour of the track of a map.\") 'show_modes': bool,\n  @default(1) @display_name('Show Map Tiles') @description(\"Shows satellite imagery under a map. When off, no tile is downloaded, loaded or drawn.\")\n  'show_map_tiles': bool,\n  @default(0) @display_name('Time') @description(\"Relative Time is the seconds from the start of the file. Local Time is the local time of day, from the GPS time of the flight. A flight with no GPS time shows Relative Time.\")\n  'time_mode': @options('Relative Time', 'Local Time') u64,\n  @default(0) @display_name('Relative To Cursor') @description(\"Shows the time axis of a graph as the time before and after the cursor, with the time of the cursor at its line. With no cursor on a graph, the time axis has no labels. Turning this on sets Time to Local Time.\")\n  'time_from_cursor': bool,\n  @default(0) @display_name('Time Min') @description(\"The start of the time that the graphs show, in microseconds from the start of the file.\")\n  'time_min': u64,\n  @default(0) @display_name('Time Max') @description(\"The end of the time that the graphs show, in microseconds from the start of the file.\")\n  'time_max': u64,\n  @default(0) @display_name('Unlink Time') @description(\"Keeps the time range of the tab its own. When off, the tabs of the same FLV file that are not unlinked show the same time range.\")\n  'unlink_time': bool,\n}\n")
     },
     {
         Str8Lit("flv_graph"),
         FALSE,
-        Str8Lit("@inherit(tab) x:\n{\n  @display_name('Analysis') @description(\"The analysis that the view shows, as the names of its scopes with a / between them.\")\n  'scope': string,\n  @display_name('Request') @description(\"The FLV text that the view shows when it has no file.\")\n  'request': string,\n  @display_name('Y Min') @description(\"The low end of the held value axis.\")\n  'y_min': f32,\n  @display_name('Y Max') @description(\"The high end of the held value axis.\")\n  'y_max': f32,\n  @display_name('Y2 Min') @description(\"The low end of the held second value axis.\")\n  'y2_min': f32,\n  @display_name('Y2 Max') @description(\"The high end of the held second value axis.\")\n  'y2_max': f32,\n}\n")
+        Str8Lit("@inherit(tab) @expand_commands(toggle_source) x:\n{\n  @display_name('Analysis') @description(\"The analysis that the view shows, as the names of its scopes with a / between them.\")\n  'scope': string,\n  @display_name('Request') @description(\"The FLV text that the view shows when it has no file.\")\n  'request': string,\n  @display_name('Y Min') @description(\"The low end of the held value axis.\")\n  'y_min': f32,\n  @display_name('Y Max') @description(\"The high end of the held value axis.\")\n  'y_max': f32,\n  @display_name('Y2 Min') @description(\"The low end of the held second value axis.\")\n  'y2_min': f32,\n  @display_name('Y2 Max') @description(\"The high end of the held second value axis.\")\n  'y2_max': f32,\n}\n")
     },
     {
         Str8Lit("flv_map"),
         FALSE,
-        Str8Lit("@inherit(tab) x:\n{\n  @display_name('Analysis') @description(\"The analysis that the view shows, as the names of its scopes with a / between them.\")\n  'scope': string,\n  @display_name('Request') @description(\"The FLV text that the view shows when it has no file.\")\n  'request': string,\n  @display_name('Centre North') @description(\"The north of the centre of the map, in metres from the origin of the flight.\")\n  'centre_north': f32,\n  @display_name('Centre East') @description(\"The east of the centre of the map, in metres from the origin of the flight.\")\n  'centre_east': f32,\n  @display_name('Metres Per Pixel') @description(\"The scale of the map.\")\n  'metres_per_px': f32,\n}\n")
+        Str8Lit("@inherit(tab) @expand_commands(toggle_source) x:\n{\n  @display_name('Analysis') @description(\"The analysis that the view shows, as the names of its scopes with a / between them.\")\n  'scope': string,\n  @display_name('Request') @description(\"The FLV text that the view shows when it has no file.\")\n  'request': string,\n  @display_name('Centre North') @description(\"The north of the centre of the map, in metres from the origin of the flight.\")\n  'centre_north': f32,\n  @display_name('Centre East') @description(\"The east of the centre of the map, in metres from the origin of the flight.\")\n  'centre_east': f32,\n  @display_name('Metres Per Pixel') @description(\"The scale of the map.\")\n  'metres_per_px': f32,\n}\n")
     },
     {
         Str8Lit("flv_table"),
         FALSE,
-        Str8Lit("@inherit(tab) x:\n{\n  @display_name('Analysis') @description(\"The analysis that the view shows, as the names of its scopes with a / between them.\")\n  'scope': string,\n  @display_name('Request') @description(\"The FLV text that the view shows when it has no file.\")\n  'request': string,\n}\n")
+        Str8Lit("@inherit(tab) @expand_commands(toggle_source) x:\n{\n  @display_name('Analysis') @description(\"The analysis that the view shows, as the names of its scopes with a / between them.\")\n  'scope': string,\n  @display_name('Request') @description(\"The FLV text that the view shows when it has no file.\")\n  'request': string,\n}\n")
     },
     {
         Str8Lit("flv_flags"),
         FALSE,
-        Str8Lit("@inherit(tab) x:\n{\n  @display_name('Analysis') @description(\"The analysis that the view shows, as the names of its scopes with a / between them.\")\n  'scope': string,\n  @display_name('Request') @description(\"The FLV text that the view shows when it has no file.\")\n  'request': string,\n}\n")
+        Str8Lit("@inherit(tab) @expand_commands(toggle_source) x:\n{\n  @display_name('Analysis') @description(\"The analysis that the view shows, as the names of its scopes with a / between them.\")\n  'scope': string,\n  @display_name('Request') @description(\"The FLV text that the view shows when it has no file.\")\n  'request': string,\n}\n")
     },
     {
         Str8Lit("flv_analysis"),
         FALSE,
-        Str8Lit("@inherit(tab) x:\n{\n  @display_name('Analysis') @description(\"The analysis that the view shows, as the names of its scopes with a / between them.\")\n  'scope': string,\n  @display_name('Request') @description(\"The FLV text that the view shows when it has no file.\")\n  'request': string,\n}\n")
+        Str8Lit("@inherit(tab) @expand_commands(toggle_source) x:\n{\n  @display_name('Analysis') @description(\"The analysis that the view shows, as the names of its scopes with a / between them.\")\n  'scope': string,\n  @display_name('Request') @description(\"The FLV text that the view shows when it has no file.\")\n  'request': string,\n}\n")
     }
 };
 
@@ -2088,6 +2121,8 @@ Str8 APP_REGISTERS_SLOT_CODE_NAME_TABLE[APP_REGISTERS_SLOT_COUNT] = {
     Str8Lit("FilePath"),
     Str8Lit("Cursor"),
     Str8Lit("Mark"),
+    Str8Lit("LineNumber"),
+    Str8Lit("ColumnNumber"),
     Str8Lit("Flight"),
     Str8Lit("TimeUSecs"),
     Str8Lit("TextKey"),
@@ -2154,11 +2189,19 @@ r1u64 APP_REGISTERS_SLOT_RANGE_TABLE[APP_REGISTERS_SLOT_COUNT] = {
     },
     {
         OFFSETOF(AppRegisters, Cursor),
-        OFFSETOF(AppRegisters, Cursor) + sizeof(TextPoint)
+        OFFSETOF(AppRegisters, Cursor) + sizeof(u64)
     },
     {
         OFFSETOF(AppRegisters, Mark),
-        OFFSETOF(AppRegisters, Mark) + sizeof(TextPoint)
+        OFFSETOF(AppRegisters, Mark) + sizeof(u64)
+    },
+    {
+        OFFSETOF(AppRegisters, LineNumber),
+        OFFSETOF(AppRegisters, LineNumber) + sizeof(u64)
+    },
+    {
+        OFFSETOF(AppRegisters, ColumnNumber),
+        OFFSETOF(AppRegisters, ColumnNumber) + sizeof(u64)
     },
     {
         OFFSETOF(AppRegisters, Flight),
@@ -2245,7 +2288,7 @@ r1u64 APP_REGISTERS_SLOT_RANGE_TABLE[APP_REGISTERS_SLOT_COUNT] = {
 
 Str8 APP_TAB_FAST_PATH_VIEW_NAME_TABLE[APP_COMMAND_KIND_COUNT - APP_COMMAND_KIND_FIRST_TAB_FAST_PATH_CMD] = {
     Str8Lit("explorer"),
-    Str8Lit("flv")
+    Str8Lit("text")
 };
 
 Str8 APP_TAB_FAST_PATH_QUERY_NAME[APP_COMMAND_KIND_COUNT - APP_COMMAND_KIND_FIRST_TAB_FAST_PATH_CMD] = {
@@ -2253,7 +2296,7 @@ Str8 APP_TAB_FAST_PATH_QUERY_NAME[APP_COMMAND_KIND_COUNT - APP_COMMAND_KIND_FIRS
     Str8Lit("")
 };
 
-AppVocabInfo APP_VOCAB_INFO_TABLE[189] = {
+AppVocabInfo APP_VOCAB_INFO_TABLE[192] = {
     { 
         Str8Lit("view"),
         Str8Lit("views"),
@@ -2362,9 +2405,16 @@ AppVocabInfo APP_VOCAB_INFO_TABLE[189] = {
     { 
         Str8Lit("toggle_source"),
         Str8Lit(""),
-        Str8Lit("Toggle Source"),
+        Str8Lit("Swap to Source"),
         Str8Lit(""),
-        APP_ICON_KIND_FILE_OUTLINE
+        APP_ICON_KIND_PENCIL
+    },
+    {
+        Str8Lit("toggle_view"),
+        Str8Lit(""),
+        Str8Lit("Swap to View"),
+        Str8Lit(""),
+        APP_ICON_KIND_WINDOW
     },
     { 
         Str8Lit("enabled"),
@@ -3360,6 +3410,13 @@ AppVocabInfo APP_VOCAB_INFO_TABLE[189] = {
         Str8Lit(""),
         APP_ICON_KIND_FIND
     },
+    {
+        Str8Lit("goto_line"),
+        Str8Lit(""),
+        Str8Lit("Go To Line"),
+        Str8Lit(""),
+        APP_ICON_KIND_FIND
+    },
     { 
         Str8Lit("filter"),
         Str8Lit(""),
@@ -3405,14 +3462,14 @@ AppVocabInfo APP_VOCAB_INFO_TABLE[189] = {
     { 
         Str8Lit("inc_window_font_size"), 
         Str8Lit(""), 
-        Str8Lit("Increase Window Font Size"), 
+        Str8Lit("Increase Font Size"), 
         Str8Lit(""), 
         APP_ICON_KIND_ADD 
     },
     { 
         Str8Lit("dec_window_font_size"), 
         Str8Lit(""), 
-        Str8Lit("Decrease Window Font Size"), 
+        Str8Lit("Decrease Font Size"), 
         Str8Lit(""), 
         APP_ICON_KIND_MINUS 
     },
@@ -3496,14 +3553,14 @@ AppVocabInfo APP_VOCAB_INFO_TABLE[189] = {
     { 
         Str8Lit("inc_view_font_size"), 
         Str8Lit(""), 
-        Str8Lit("Increase View Font Size"), 
+        Str8Lit("Increase Source Font Size"), 
         Str8Lit(""), 
         APP_ICON_KIND_ADD 
     },
     { 
         Str8Lit("dec_view_font_size"), 
         Str8Lit(""), 
-        Str8Lit("Decrease View Font Size"), 
+        Str8Lit("Decrease Source Font Size"), 
         Str8Lit(""), 
         APP_ICON_KIND_MINUS 
     },
@@ -3576,6 +3633,13 @@ AppVocabInfo APP_VOCAB_INFO_TABLE[189] = {
         Str8Lit("Find Column"),
         Str8Lit(""),
         APP_ICON_KIND_FIND
+    },
+    {
+        Str8Lit("save"),
+        Str8Lit(""),
+        Str8Lit("Save"),
+        Str8Lit(""),
+        APP_ICON_KIND_SAVE
     }
 };
 EXTERN_C_LINK_END
@@ -7840,7 +7904,22 @@ AppViewSettingFromNameF32(Str8 Name)
 f32 
 AppFontSize(void)
 {
-    f32 Result = AppSettingFromNameF32("font_size"_s8);
+    ConfigNode* Session = ConfigNodeChildFromStr(
+        ConfigNodeRoot(), 
+        "session"_s8
+    );
+    Str8 Value = ConfigNodeChildFromStr(
+        Session, 
+        "font_size"_s8
+    )->Head->String;
+
+    if (!Value.Size)
+        Value = AppDefaultSettingFromNames("session"_s8, "font_size"_s8);
+
+    f32 Result = EvalValueFromStrFmt(
+        "raw((float32)(%S))", 
+        PRINT_STR(Value)
+    ).F32;
 
     Result = CLAMP(6.0f, Result, 72.0f);
 
@@ -7890,7 +7969,8 @@ AppRegistersFillSlotFromStr(AppRegistersSlot Slot, Str8 QueryExpr, Str8 String)
 
             if (Pair.Point.Line != 0) {
                 Registers()->FilePath = ArenaPushStrCpy(AppFrameMemPool(), Pair.String);
-                Registers()->Cursor = Pair.Point;
+                Registers()->LineNumber = (u64) Pair.Point.Line;
+                Registers()->ColumnNumber = (u64) Pair.Point.Column;
             }
         } break;
 
@@ -7916,23 +7996,8 @@ AppRegistersFillSlotFromStr(AppRegistersSlot Slot, Str8 QueryExpr, Str8 String)
             }
         } break;
 
-        case APP_REGISTERS_SLOT_CURSOR: {
-            u64 Line = 0;
-            u64 Column = 0;
-            u64 ColonIndex = 0;
-
-            if (StrFindSubStr(String, ":"_s8, 0, 0) != String.Size) {
-                Line = U64FromStr(StrPrefix(String, ColonIndex));
-                Column = U64FromStr(StrSkip(String, ColonIndex + 1));
-            } else {
-                Line = U64FromStr(String);
-                Column = 1;
-            }
-
-            if (Line) {
-                Registers()->Cursor = TxtPt(Line, MAX(1, Column));
-                Registers()->Mark = Registers()->Cursor;
-            }
+        case APP_REGISTERS_SLOT_LINE_NUMBER: {
+            Registers()->LineNumber = U64FromStr(String);
         } break;
     }
 }
@@ -8340,7 +8405,10 @@ AppInit(CommandLine* CLI)
 
             if (SessionPath.Size && SessionPath.Str) {
                 ArenaClear(APP_STATE->SessionPathMemPool);
-                APP_STATE->SessionPath = ArenaPushStrCpy(APP_STATE->SessionPathMemPool, SessionPath);
+                APP_STATE->SessionPath = ArenaPushStrCpy(
+                    APP_STATE->SessionPathMemPool, 
+                    SessionPath
+                );
             }
 
             AppCmd(
@@ -9190,13 +9258,13 @@ AppFrame(void)
         if (FrameTimeHistoryAvgUSecs < FrameTimeTargetCapacityUSecs) {
             u64 SpareTime = (FrameTimeTargetCapacityUSecs - FrameTimeHistoryAvgUSecs) + MILLISECONDS(4);
 
-            APP_STATE->FrameEvalMemReadEndTimeUSecs = TimeGetTimestamp() + SpareTime;
+            APP_STATE->FrameEvalMemReadEndTimeUSecs = TimeNow() + SpareTime;
         }
     }
 
     APP_STATE->FrameDeltaTime = 1.0f / TargetHz;
 
-    u64 StartTimeUSecs = TimeGetTimestamp();
+    u64 StartTimeUSecs = TimeNow();
 
     if (!APP_STATE->PopUpActive && APP_STATE->BindChangeActive) {
         if (InputPress(&Events, EMPTY_HANDLE_VALUE, 0, INPUT_KIND_ESC)) {
@@ -9304,7 +9372,7 @@ AppFrame(void)
 
     if (APP_STATE->FontSlotTable[APP_FONT_SLOT_CODE] == EMPTY_FONT_TAG_VALUE) {
         APP_STATE->FontSlotTable[APP_FONT_SLOT_CODE] = FontTagFromData(
-            (Str8*) &APP_DEFAULT_DIAGRAM_FONT_BYTES
+            (Str8*) &APP_DEFAULT_CODE_FONT_BYTES
         );
     }
 
@@ -10563,68 +10631,33 @@ AppFrame(void)
                     } break;
 
                     case APP_COMMAND_KIND_INC_VIEW_FONT_SIZE:
-                    case APP_COMMAND_KIND_INC_WINDOW_FONT_SIZE: {
-                        if (Kind == APP_COMMAND_KIND_INC_WINDOW_FONT_SIZE) {
-                            Config = ConfigNodeFromID(Registers()->Window);
-                            Registers()->View = 0;
-                            Registers()->Tab = 0;
-                        } else {
-                            Config = ConfigNodeFromID(Registers()->View);
-                        }
-
-                        if (Config != EMPTY_CFG_NODE_VALUE) {
-                            FontReset();
-
-                            f32 CurrentFontSize = AppFontSize();
-                            f32 NewFontSize = CurrentFontSize + 1.0f;
-
-                            NewFontSize = CLAMP(6.0f, NewFontSize, 72.0f);
-
-                            ConfigNode* FontSizeConfig = ConfigNodeChildFromStrOrAlloc(
-                                APP_STATE->Config,
-                                Config, 
-                                "font_size"_s8
-                            );
-
-                            ConfigNodeNewReplace(
-                                APP_STATE->Config,
-                                FontSizeConfig, 
-                                (char*) "%f", NewFontSize
-                            );
-                        }
-                    } break;
-
+                    case APP_COMMAND_KIND_INC_WINDOW_FONT_SIZE:
                     case APP_COMMAND_KIND_DEC_VIEW_FONT_SIZE:
                     case APP_COMMAND_KIND_DEC_WINDOW_FONT_SIZE: {
-                        if (Kind == APP_COMMAND_KIND_INC_WINDOW_FONT_SIZE) {
-                            Config = ConfigNodeFromID(Registers()->Window);
-                            Registers()->View = 0;
-                            Registers()->Tab = 0;
-                        } else {
-                            Config = ConfigNodeFromID(Registers()->View);
-                        }
+                        b32 IsCode = (
+                            Kind == APP_COMMAND_KIND_INC_VIEW_FONT_SIZE ||
+                            Kind == APP_COMMAND_KIND_DEC_VIEW_FONT_SIZE
+                        );
+                        b32 IsInc = (
+                            Kind == APP_COMMAND_KIND_INC_VIEW_FONT_SIZE ||
+                            Kind == APP_COMMAND_KIND_INC_WINDOW_FONT_SIZE
+                        );
+                        Str8 Name = IsCode ? "code_font_size"_s8 : "font_size"_s8;
+                        f32 FontSize = IsCode
+                            ? AppSettingFromNameF32(Name)
+                            : AppFontSize();
 
-                        if (Config != EMPTY_CFG_NODE_VALUE) {
-                            FontReset();
-
-                            f32 CurrentFontSize = AppFontSize();
-                            f32 NewFontSize = CurrentFontSize - 1.0f;
-
-                            NewFontSize = CLAMP(6.0f, NewFontSize, 72.0f);
-
-                            ConfigNode* FontSizeConfig = ConfigNodeChildFromStrOrAlloc(
+                        FontReset();
+                        ConfigNodeNewReplace(
+                            APP_STATE->Config,
+                            ConfigNodeChildFromStrOrAlloc(
                                 APP_STATE->Config,
-                                Config, 
-                                "font_size"_s8
-                            );
-
-                            ConfigNodeNewReplace(
-                                APP_STATE->Config,
-                                FontSizeConfig, 
-                                "%f", 
-                                NewFontSize
-                            );
-                        }
+                                ConfigNodeChildFromStr(ConfigNodeRoot(), "session"_s8),
+                                Name
+                            ),
+                            "%f",
+                            CLAMP(6.0f, FontSize + (IsInc ? 1.0f : -1.0f), 72.0f)
+                        );
                     } break;
 
                     case APP_COMMAND_KIND_OPEN_WINDOW: {
@@ -11824,6 +11857,7 @@ AppFrame(void)
 
                     case APP_COMMAND_KIND_UNDO: {} break;
                     case APP_COMMAND_KIND_REDO: {} break;
+                    case APP_COMMAND_KIND_SAVE: {} break;
 
                     case APP_COMMAND_KIND_GO_BACK: {} break;
                     case APP_COMMAND_KIND_GO_FORWARD: {} break;
@@ -12532,7 +12566,8 @@ AppFrame(void)
                         }
                     } break;
 
-                    case APP_COMMAND_KIND_TOGGLE_SOURCE: {
+                    case APP_COMMAND_KIND_TOGGLE_SOURCE: 
+                    case APP_COMMAND_KIND_TOGGLE_VIEW: {
                         ConfigNode* Tab = ConfigNodeFromID(Registers()->Tab);
                         Str8 Path = ConfigNodeChildFromStr(
                             Tab, 
@@ -14487,7 +14522,7 @@ AppFrame(void)
     }
 
 
-    u64 EndTimeUSecs = TimeGetTimestamp();
+    u64 EndTimeUSecs = TimeNow();
     u64 FrameTimeUSecs = EndTimeUSecs - StartTimeUSecs;
 
     APP_STATE->FrameTimeUSecsHistory[
@@ -14746,7 +14781,7 @@ __AppSetAutoCompleteRegisters(EvalEval DstEval, AppRegisters* Regs)
             u64 CursorArgIndex = 0;
 
             if (ExprBasedReplace) {
-                u64 CursorOffset = (u64) (Regs->Cursor.Column - 1);
+                u64 CursorOffset = Regs->Cursor;
                 EvalParse Parse = EvalParseFromStr(Regs->String);
                 EvalExpr* CursorExpr = EMPTY_EVAL_EXPR_VALUE;
                 EvalExpr* CursorExprParent = EMPTY_EVAL_EXPR_VALUE;
@@ -15715,20 +15750,20 @@ AppCommandBindingButtons(
                     UITooltip() {
                         UIPreferredWidth(UI_SUM_OF_CHILDREN(1)) {
                             AppErrorLabel("This binding conflicts with those for:"_s8);
+                        }
 
-                            for (
-                                ConfigInputMapNodePtr* N2 = NodesWithThisBinding.Head;
-                                N2;
-                                N2 = N2->Next
-                            ) {
-                                if (!StrMatch(N2->V->Name, N->V->Name, 0)) {
-                                    Str8 DisplayName = AppDisplayFromCodeName(N2->V->Name);
+                        for (
+                            ConfigInputMapNodePtr* N2 = NodesWithThisBinding.Head;
+                            N2;
+                            N2 = N2->Next
+                        ) {
+                            if (!StrMatch(N2->V->Name, N->V->Name, 0)) {
+                                Str8 DisplayName = AppDisplayFromCodeName(N2->V->Name);
 
-                                    UILabel(
-                                        "%S",
-                                        PRINT_STR(DisplayName)
-                                    );
-                                }
+                                UILabel(
+                                    "%S",
+                                    PRINT_STR(DisplayName)
+                                );
                             }
                         }
                     }
@@ -16237,25 +16272,34 @@ AppWindowFrame(void)
         f32 DPI = GetWindowDPI(WS->WinHandle);
 
         if (DPI != WS->LastDPI) {
+            ConfigNode* Session = ConfigNodeChildFromStr(
+                ConfigNodeRoot(), 
+                "session"_s8
+            );
+            Str8 Names[2] = {
+                "font_size"_s8,
+                "code_font_size"_s8
+            };
+            f32 Sizes[2] = {
+                AppFontSize(),
+                AppSettingFromNameF32("code_font_size"_s8)
+            };
+
             FontReset();
 
-            f32 CurrentFontSize = AppFontSize();
-            f32 NewFontSize = CurrentFontSize * (DPI / WS->LastDPI);
+            for (u32 Index = 0; Index < ARRAY_COUNT(Names); ++Index) {
+                ConfigNodeNewReplace(
+                    APP_STATE->Config,
+                    ConfigNodeChildFromStrOrAlloc(
+                        APP_STATE->Config,
+                        Session,
+                        Names[Index]
+                    ),
+                    "%f",
+                    CLAMP(6.0f, Sizes[Index] * (DPI / WS->LastDPI), 72.0f)
+                );
+            }
 
-            NewFontSize = CLAMP(6.0f, NewFontSize, 72.0f);
-
-            ConfigNode* FontSizeConfig = ConfigNodeChildFromStrOrAlloc(
-                APP_STATE->Config,
-                Window,
-                "font_size"_s8
-            );
-
-            ConfigNodeNewReplace(
-                APP_STATE->Config,
-                FontSizeConfig, 
-                "%f", 
-                NewFontSize
-            );
             WS->LastDPI = DPI;
         }
 

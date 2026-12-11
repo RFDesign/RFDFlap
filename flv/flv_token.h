@@ -73,6 +73,7 @@ enum : u8 {
     TOKEN_KIND_ELSE               = 9,
     TOKEN_KIND_IMPORT             = 10,
     TOKEN_KIND_MAP                = 11,
+    TOKEN_KIND_LINE_COMMENT       = 12,
 
     TOKEN_KIND_CHAR_LIT           = 202,
     TOKEN_KIND_STR_LIT            = 203,
@@ -99,6 +100,11 @@ struct TokenArray {
     u32        TokensCapacity;
 };
 STATIC_ASSERT(sizeof(TokenArray) <= sizeof(u256), TokenArraySizeCheck);
+
+struct TokenPoint {
+    TokenKind Kind;
+    u64       Offset;
+};
 
 struct ParsedFile {
     Str8       Path;

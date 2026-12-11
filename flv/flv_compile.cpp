@@ -431,7 +431,13 @@ FLVUnitCompile(
     Root.Path = Unit->Path;
     Root.Source = FLVSourceCpy(MemPool, Source);
     Root.Hash = RootHash;
-    Root.Tokens = LexString(MemPool, Root.Source, Compiler->Names);
+    Root.Tokens = LexString(
+        MemPool, 
+        Root.Source, 
+        Compiler->Names,
+        TOKEN_KIND_EOF,
+        0
+    );
     Root.LineOffsets = LineOffsetsFromSource(
         MemPool, 
         Root.Source, 
