@@ -1,50 +1,46 @@
 #if !defined(__NC_EDIT_H__)
 #define __NC_EDIT_H__
 
+#include "nc_types.h"
+#include "nc_math.h"
+#include "nc_string.h"
+#include "nc_content.h"
+
 // @defines____________________________________________________________________
 
 
 // @types______________________________________________________________________
-struct EditNode {
-    EditNode* Next;
-    EditNode* Prev;
-    u128      Key;
-};
-
-struct EditSlot {
-    EditNode* Head;
-    EditNode* Tail;
-};
-
-struct EditStripe {
-    Arena*    MemPool;
-    EditNode* FreeNode;
-    Handle    RWMtx;
-};
-
 struct EditOp {
     r1u64 Range;
     Str8  Replace;
+    Str8  Removed;
+    u64   Prev;
 };
 
-struct EditMutateThread {
-    u64    RingSize;
-    u8*    RingBase;
-    u64    RingReadPosition;
-    u64    RingWritePosition;
-    Handle CondVar;
-    Handle Mtx;
-    Handle Thread;
+struct EditNode {
+    CKey      Key;
+    u128      VersionHash;
+    u128      SavedHash;
+    Str8      Path;
+    EditNode* Next;
+    Arena*    MemPool;
+    Arena*    OpsMemPool;
+    EditOp*   Ops;
+    u64       Generation;
+    u64       AppliedGeneration;
+    u64       HeadUndo;
+    u64       HeadRedo;
+    u64       SaveRequests;
+    u64       SavesCompleted;
 };
 
 struct EditShared {
-    Arena*            MemPool;
-    u64               SlotsCount;
-    u64               StripesCount;
-    EditSlot*         Slots;
-    EditStripe*       Stripes;
-    u64               MutateThreadsCount;
-    EditMutateThread* MutateThreads;
+    Arena*    MemPool;
+    CRoot     Root;
+    EditNode* Head;
+    Handle    RWMtx;
+    Handle    CondVar;
+    Handle    Thread;
 };
 
 // @runtime____________________________________________________________________
@@ -52,9 +48,8 @@ extern EditShared* EDIT_SHARED;
 
 // @functions__________________________________________________________________
 void EditInit(void);
-void EditPushOp(CKey BufferKey, EditOp Op);
-void EditEnqueueOp(EditMutateThread* Thread, CKey BufferKey, EditOp Op);
-void EditDequeueOp(Arena* MemPool, EditMutateThread* Thread, OUT CKey* BufferKey, OUT EditOp* Op);
+EditNode* EditNodeFromKey(CKey Key, OUT u128* VersionHash, OUT u64* AppliedGeneration);
+void EditPushOp(CKey Key, EditOp Op, i64 Rollback, u128 BaseHash, Str8 BaseData);
 void EditMutateThreadEntryPoint(void* Params);
 
 #endif // __NC_EDIT_H__

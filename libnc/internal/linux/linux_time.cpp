@@ -121,19 +121,22 @@ TimeGetWallClockUTC(void)
 void 
 TimeWallClockToDateTime(WallClockTime Time, OUT DateTime* DTime)
 {
-    DateTime TimeDate = {};
+    DateTime Result = {};
 
-    TimeWallClockToDateTime(Time, &TimeDate);
-
-    timespec TimeSpec = TimeDateTimeToTimeSpec(TimeDate);
-    u64 Ticks100NSecs = Time;
-    tm TM = {};
- 
-    if (gmtime_r(&TimeSpec.tv_sec, &TM)) {
-        *DTime = TimeTMToDateTime(TM, (u32) (TimeSpec.tv_nsec / MILLION(1)));
- 
-        DTime->USec = (u16) ((Ticks100NSecs / 10) % 1000);
-    }
+    Result.MSec = Time % 1000;
+    Time /= 1000;
+    Result.Second = Time % 61;
+    Time /= 61;
+    Result.Minute = Time % 60;
+    Time /= 60;
+    Result.Hour = Time % 24;
+    Time /= 24;
+    Result.Day = Time % 31;
+    Time /= 31;
+    Result.Month = Time % 12;
+    Time /= 12;
+    Result.Year = Time;
+    *DTime = Result;
 }
 
 WallClockTime 

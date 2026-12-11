@@ -253,6 +253,49 @@ FSKeyFromPathRange(Str8 Path, r1u64 Range, u64 EndTimeUSecs)
     return Result;
 }
 
+b32
+FSWriteFile(Str8 Path, Str8 Data)
+{
+    b32 Result = FALSE;
+    u64 SlotIndex = Hash(Path) % FS_SHARED->SlotsCount;
+    FSSlot* Slot = &FS_SHARED->Slots[SlotIndex];
+    Stripe* PathStripe = StripeFromSlotIndex(&FS_SHARED->Stripes, SlotIndex);
+
+    LOCK_SCOPE_W(PathStripe->RWMtx) {
+        Result = WriteFileContents(Path, Data);
+
+        FileProperties Props = SystemGetFileProperties(Path);
+        FSNode* Node = Slot->Head;
+
+        for ( ; Node && !StrMatch(Node->Path, Path, 0); Node = Node->Next);
+
+        if (Result && !Node) {
+            Node = (FSNode*) PathStripe->Free;
+
+            if (Node)
+                PathStripe->Free = Node->Next;
+            else
+                Node = ArenaPushArray(PathStripe->MemPool, FSNode, 1);
+
+            MemSet(Node, 0, sizeof(*Node));
+            Node->Path = ArenaPushStrCpy(PathStripe->MemPool, Path);
+            SLL_QUEUE_PUSH(Slot->Head, Slot->Tail, Node);
+        }
+
+        if (Result) {
+            Node->LastModifiedTimestamp = Props.Modified;
+            Node->Size = Props.Size;
+            ++Node->Generation;
+            AtomicIncFetchU64(
+                &FS_SHARED->ChangeGeneration,
+                MEM_ORDER_SEQ_CST
+            );
+        }
+    }
+
+    return Result;
+}
+
 u128 
 FSHashFromPathRange(Str8 Path, r1u64 Range, u64 EndTimeUSecs)
 {

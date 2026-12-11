@@ -2575,8 +2575,11 @@ LowerWrite(LowerState* State, ASTNodeDisplay* Display)
         !Head->IsLabel &&
         Display->Arg[1].IsLabel
     );
-    b32 IsValue = (Display->Header.Count == 1 && !Head->IsLabel);
-    ASTDisplayArg* Format = &Display->Arg[IsEach ? 1 : 0];
+    b32 IsValue = (
+        Display->Header.Count == 1 && 
+        !Head->IsLabel
+    );
+    ASTDisplayArg* Format = &Display->Arg[!!IsEach];
     FLVOperand Selection = FLV_OPERAND_NONE;
     Str8 Text = {};
 
@@ -2613,7 +2616,11 @@ LowerWrite(LowerState* State, ASTNodeDisplay* Display)
             Tail = " = %t"_s8;
         }
 
-        for (u64 Index = 0; Index < Label.Size; ++Index) {
+        for (
+            u64 Index = 0; 
+            Index < Label.Size;
+            ++Index
+        ) {
             if (Label.Str[Index] == '%')
                 Buffer[Size++] = '%';
 

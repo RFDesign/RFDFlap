@@ -4,6 +4,7 @@
 #include "../../nc_window.h"
 #include "../../nc_sync.h"
 #include "../../nc_memory.h"
+#include "../../nc_time.h"
 
 #include "opengl_platform.h"
 #include "opengl_render.h"
@@ -270,7 +271,9 @@ global Str8 OGL_BLUR_PSHADER_SOURCE = Str8Lit(
     "\n"
     "float rect_sdf(vec2 sample_pos, vec2 rect_half_size, float r)\n"
     "{\n"
-    "  return length(max(abs(sample_pos) - rect_half_size + r, 0.0)) - r;\n"
+    "  vec2 q = max(abs(sample_pos) - rect_half_size + r, 0.0);\n"
+    "  float circle = clamp(2.0 * r / max(min(rect_half_size.x, rect_half_size.y), 0.001) - 1.0, 0.0, 1.0);\n"
+    "  return mix(sqrt(length(q * q)), length(q), circle) - r;\n"
     "}\n"
     "\n"
     "void main(void)\n"
@@ -285,6 +288,15 @@ global Str8 OGL_BLUR_PSHADER_SOURCE = Str8Lit(
     "    colour += weight * texture(tex, texcoord + offset * direction).rgb;\n"
     "  }\n"
     "  \n"
+    "  if(direction.x == 0.0)\n"
+    "  {\n"
+    "    float luma = dot(colour, vec3(0.2126, 0.7152, 0.0722));\n"
+    "    vec3 p3 = fract(gl_FragCoord.xyx * 0.1031);\n"
+    "    colour = max(mix(vec3(luma), colour, 1.25), 0.0);\n"
+    "    p3 += dot(p3, p3.yzx + 33.33);\n"
+    "    vec3 s = max(sqrt(colour) + (fract((p3.x + p3.y) * p3.z) - 0.5) * 0.04, 0.0);\n"
+    "    colour = s * s;\n"
+    "  }\n"
     "\n"
     "  float corner_sdf_s = rect_sdf(sdf_sample_pos, rect_half_size, corner_radius);\n"
     "  float corner_sdf_t = 1-smoothstep(0, 2, corner_sdf_s);\n"
@@ -1317,6 +1329,22 @@ RendEndFrame(void)
 
         OGL_STATE->ToFreeTex2D = Waiting;
     }
+
+    {
+        u64 FrameUSecs = (u64) (
+            MILLION(1) / GetGraphicsProperties()->DefaultRefreshRate
+        );
+        u64 NowUSecs = TimeNow();
+        u64 NextFrameUSecs = OGL_STATE->PrevFrameEndUSecs + FrameUSecs;
+
+        if (NowUSecs + MILLISECONDS(1) < NextFrameUSecs) {
+            SleepMSecs(
+                (u32) ((NextFrameUSecs - NowUSecs) / MILLISECONDS(1))
+            );
+        }
+
+        OGL_STATE->PrevFrameEndUSecs = TimeNow();
+    }
 }
 
 void 
@@ -1791,7 +1819,7 @@ RendSubmitWindow(
                                 Shader, 
                                 "blur_count"
                             ),
-                            BlurCount
+                            (GLint) (1 + BlurCount / 2)
                         );
                         glUniform4fv(
                             glGetUniformLocation(
@@ -1827,12 +1855,12 @@ RendSubmitWindow(
                                 glTexParameteri(
                                     GL_TEXTURE_2D, 
                                     GL_TEXTURE_MIN_FILTER, 
-                                    GL_NEAREST
+                                    GL_LINEAR
                                 );
                                 glTexParameteri(
                                     GL_TEXTURE_2D, 
                                     GL_TEXTURE_MAG_FILTER, 
-                                    GL_NEAREST
+                                    GL_LINEAR
                                 );
                                 glUniform2f(
                                     glGetUniformLocation(

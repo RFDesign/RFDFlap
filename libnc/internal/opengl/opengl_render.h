@@ -147,6 +147,7 @@ struct OGLState {
     Arena*          BufferFlushMemPool;
     OGLFlushBuffer* HeadBufferToFlush;
     OGLFlushBuffer* TailBufferToFlush;
+    u64             PrevFrameEndUSecs;
 };
 
 // @runtime____________________________________________________________________

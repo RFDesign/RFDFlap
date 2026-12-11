@@ -12,6 +12,9 @@
 #define SafeByteRingWriteStructOrWait(X, Y, Z) SafeByteRingWriteOrWait((X), sizeof(*(Y)), (Y), Z)
 #define SafeByteRingReadStructOrWait(X, Y, Z)  SafeByteRingReadOrWait((X), sizeof(*(Y)), (Y), Z)
 
+#define ByteRingWrappedWriteStruct(X, Y, Z, W) ByteRingWrappedWrite((X), (Y), (Z), (W), sizeof(*(W)))
+#define ByteRingWrappedReadStruct(X, Y, Z, W)  ByteRingWrappedRead((X), (Y), (Z), (W), sizeof(*(W)))
+
 // @types______________________________________________________________________
 struct ByteRing {
     u8* Base;

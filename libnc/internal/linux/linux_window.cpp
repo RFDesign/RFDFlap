@@ -1,9 +1,9 @@
 #include "linux_platform.h"
 
-#include "../nc_math.h"
-#include "../nc_window.h"
-#include "../nc_memory.h"
-#include "../nc_print.h"
+#include "nc_math.h"
+#include "nc_window.h"
+#include "nc_memory.h"
+#include "nc_print.h"
 
 #include <X11/X.h>
 #include <X11/Xatom.h>
@@ -11,7 +11,8 @@
 #include <X11/Xutil.h>
 #include <X11/extensions/Xfixes.h>
 
-#define LINUX_CLIPBOARD_TRANSFER_CAPACITY 8
+#define LINUX_CLIPBOARD_TRANSFER_CAPACITY  8
+#define LINUX_MONITOR_CAPACITY            16
 
 struct LinuxWindowClientArea {
     LinuxWindowClientArea* Next;
@@ -25,14 +26,26 @@ struct LinuxWindow {
     XIC                    Xic;
     XID                    CounterXID;
     u64                    CounterValue;
-    b32                    ResizeDraw;
-    r2f32                  PrevSyncedRect;
+    r2f32                  Rect;
+    v2f32                  MousePosition;
+    b32                    IsFullScreen;
+    b32                    IsMaximised;
+    b32                    IsMinimised;
     b32                    WaitingForResize;
     b32                    CustomBorder;
     f32                    CustomTitleBarThickness;
     f32                    CustomEdgeThickness;
     LinuxWindowClientArea* HeadClientArea;
     LinuxWindowClientArea* TailClientArea;
+    CursorKind             EdgeCursor;
+    CursorKind             ShownCursor;
+};
+
+struct LinuxMonitor {
+    RRCrtc Crtc;
+    r2f32  Rect;
+    f32    DPI;
+    Str8   Name;
 };
 
 // NOTE(nc): an image that is above the size of one request goes to the
@@ -88,17 +101,15 @@ struct GraphicsState {
     LinuxClipboardTransfer ClipboardTransfers[LINUX_CLIPBOARD_TRANSFER_CAPACITY];
     u64                    ClipboardTransferCount;
     u64                    ClipboardXErrorCount;
+    Window                 FocusedWindow;
+    int                    RREventBase;
+    Arena*                 MonitorMemPool;
+    LinuxMonitor           Monitors[LINUX_MONITOR_CAPACITY];
+    u64                    MonitorCount;
+    u64                    PrimaryMonitorIndex;
 };
 
 GraphicsState* GRAPHICS_STATE = NULL;
-
-// global readonly char* TEXT_MIME_TYPES[] = {
-//     "UTF8_STRING",
-//     "text/plain;charset=utf-8",
-//     "text/plain",
-//     "TEXT",
-//     "STRING"
-// };
 
 LinuxWindow*
 X11WindowToLinuxWindow(Window WindowHandle)
@@ -214,454 +225,6 @@ LinuxWindowMoveResizeCodeFromPos(
     }
 
     *IsInClientArea = !InNonClientArea;
-
-    return Result;
-}
-
-INTERNAL KeySym
-KeySymFromInputKind(InputKind Input)
-{
-    KeySym Result = 0;
-
-    switch (Input) {
-        default: {} break;
-
-        case INPUT_KIND_ESC: {
-            Result = XK_Escape;
-        } break;
-
-        case INPUT_KIND_FUNC_1: {
-            Result = XK_F1;
-        } break;
-
-        case INPUT_KIND_FUNC_2: {
-            Result = XK_F2;
-        } break;
-
-        case INPUT_KIND_FUNC_3: {
-            Result = XK_F3;
-        } break;
-
-        case INPUT_KIND_FUNC_4: {
-            Result = XK_F4;
-        } break;
-
-        case INPUT_KIND_FUNC_5: {
-            Result = XK_F5;
-        } break;
-
-        case INPUT_KIND_FUNC_6: {
-            Result = XK_F6;
-        } break;
-
-        case INPUT_KIND_FUNC_7: {
-            Result = XK_F7;
-        } break;
-
-        case INPUT_KIND_FUNC_8: {
-            Result = XK_F8;
-        } break;
-
-        case INPUT_KIND_FUNC_9: {
-            Result = XK_F9;
-        } break;
-
-        case INPUT_KIND_FUNC_10: {
-            Result = XK_F10;
-        } break;
-
-        case INPUT_KIND_FUNC_11: {
-            Result = XK_F11;
-        } break;
-
-        case INPUT_KIND_FUNC_12: {
-            Result = XK_F12;
-        } break;
-
-        case INPUT_KIND_FUNC_13: {
-            Result = XK_F13;
-        } break;
-
-        case INPUT_KIND_FUNC_14: {
-            Result = XK_F14;
-        } break;
-
-        case INPUT_KIND_FUNC_15: {
-            Result = XK_F15;
-        } break;
-
-        case INPUT_KIND_FUNC_16: {
-            Result = XK_F16;
-        } break;
-
-        case INPUT_KIND_FUNC_17: {
-            Result = XK_F17;
-        } break;
-
-        case INPUT_KIND_FUNC_18: {
-            Result = XK_F18;
-        } break;
-
-        case INPUT_KIND_FUNC_19: {
-            Result = XK_F19;
-        } break;
-
-        case INPUT_KIND_FUNC_20: {
-            Result = XK_F20;
-        } break;
-
-        case INPUT_KIND_FUNC_21: {
-            Result = XK_F21;
-        } break;
-
-        case INPUT_KIND_FUNC_22: {
-            Result = XK_F22;
-        } break;
-
-        case INPUT_KIND_FUNC_23: {
-            Result = XK_F23;
-        } break;
-
-        case INPUT_KIND_FUNC_24: {
-            Result = XK_F24;
-        } break;
-
-        case INPUT_KIND_TILDE: {
-            Result = '`';
-        } break;
-
-        case INPUT_KIND_0: {
-            Result = XK_0;
-        } break;
-
-        case INPUT_KIND_1: {
-            Result = XK_1;
-        } break;
-
-        case INPUT_KIND_2: {
-            Result = XK_2;
-        } break;
-
-        case INPUT_KIND_3: {
-            Result = XK_3;
-        } break;
-
-        case INPUT_KIND_4: {
-            Result = XK_4;
-        } break;
-
-        case INPUT_KIND_5: {
-            Result = XK_5;
-        } break;
-
-        case INPUT_KIND_6: {
-            Result = XK_6;
-        } break;
-
-        case INPUT_KIND_7: {
-            Result = XK_7;
-        } break;
-
-        case INPUT_KIND_8: {
-            Result = XK_8;
-        } break;
-
-        case INPUT_KIND_9: {
-            Result = XK_9;
-        } break;
-
-        case INPUT_KIND_MINUS: {
-            Result = '-';
-        } break;
-
-        case INPUT_KIND_EQUAL: {
-            Result = '=';
-        } break;
-
-        case INPUT_KIND_BACKSPACE: {
-            Result = XK_BackSpace;
-        } break;
-
-        case INPUT_KIND_TAB: {
-            Result = XK_Tab;
-        } break;
-
-        case INPUT_KIND_Q: {
-            Result = XK_Q;
-        } break;
-
-        case INPUT_KIND_W: {
-            Result = XK_W;
-        } break;
-
-        case INPUT_KIND_E: {
-            Result = XK_E;
-        } break;
-
-        case INPUT_KIND_R: {
-            Result = XK_R;
-        } break;
-
-        case INPUT_KIND_T: {
-            Result = XK_T;
-        } break;
-
-        case INPUT_KIND_Y: {
-            Result = XK_Y;
-        } break;
-
-        case INPUT_KIND_U: {
-            Result = XK_U;
-        } break;
-
-        case INPUT_KIND_I: {
-            Result = XK_I;
-        } break;
-
-        case INPUT_KIND_O: {
-            Result = XK_O;
-        } break;
-
-        case INPUT_KIND_P: {
-            Result = XK_P;
-        } break;
-
-        case INPUT_KIND_LEFTBRACKET: {
-            Result = '[';
-        } break;
-
-        case INPUT_KIND_RIGHTBRACKET: {
-            Result = ']';
-        } break;
-
-        case INPUT_KIND_BACKSLASH: {
-            Result = '\\';
-        } break;
-
-        case INPUT_KIND_CAPSLOCK: {
-            Result = XK_Caps_Lock;
-        } break;
-
-        case INPUT_KIND_A: {
-            Result = XK_Alt_L;
-        } break;
-
-        case INPUT_KIND_S: {
-            Result = XK_Shift_L;
-        } break;
-
-        case INPUT_KIND_D: {
-            Result = XK_Delete;
-        } break;
-
-        case INPUT_KIND_F: {
-            Result = XK_F24;
-        } break;
-
-        case INPUT_KIND_G: {
-            Result = XK_G;
-        } break;
-
-        case INPUT_KIND_H: {
-            Result = XK_Home;
-        } break;
-
-        case INPUT_KIND_J: {
-            Result = XK_J;
-        } break;
-
-        case INPUT_KIND_K: {
-            Result = XK_K;
-        } break;
-
-        case INPUT_KIND_L: {
-            Result = XK_L;
-        } break;
-
-        case INPUT_KIND_SEMICOLON: {
-            Result = ';';
-        } break;
-
-        case INPUT_KIND_QUOTE: {
-            Result = '\'';
-        } break;
-
-        case INPUT_KIND_RETURN: {
-            Result = XK_Return;
-        } break;
-
-        case INPUT_KIND_SHIFT: {
-            Result = XK_Shift_L;
-        } break;
-
-        case INPUT_KIND_Z: {
-            Result = XK_Z;
-        } break;
-
-        case INPUT_KIND_X: {
-            Result = XK_X;
-        } break;
-
-        case INPUT_KIND_C: {
-            Result = XK_Caps_Lock;
-        } break;
-
-        case INPUT_KIND_V: {
-            Result = XK_V;
-        } break;
-
-        case INPUT_KIND_B: {
-            Result = XK_B;
-        } break;
-
-        case INPUT_KIND_N: {
-            Result = XK_N;
-        } break;
-
-        case INPUT_KIND_M: {
-            Result = '-';
-        } break;
-
-        case INPUT_KIND_COMMA: {
-            Result = ',';
-        } break;
-
-        case INPUT_KIND_PERIOD: {
-            Result = '.';
-        } break;
-
-        case INPUT_KIND_SLASH: {
-            Result = '/';
-        } break;
-
-        case INPUT_KIND_CTRL: {
-            Result = XK_Control_L;
-        } break;
-
-        case INPUT_KIND_ALT: {
-            Result = XK_Alt_L;
-        } break;
-
-        case INPUT_KIND_SPACE: {
-            Result = ' ';
-        } break;
-
-        case INPUT_KIND_SUPER: {
-            Result = XK_Menu;
-        } break;
-
-        case INPUT_KIND_SCROLLLOCK: {
-            Result = XK_Scroll_Lock;
-        } break;
-
-        case INPUT_KIND_PAUSE: {
-            Result = XK_Pause;
-        } break;
-
-        case INPUT_KIND_INSERT: {
-            Result = XK_Insert;
-        } break;
-
-        case INPUT_KIND_HOME: {
-            Result = XK_Home;
-        } break;
-
-        case INPUT_KIND_PAGEUP: {
-            Result = XK_Page_Up;
-        } break;
-
-        case INPUT_KIND_DELETE: {
-            Result = XK_Delete;
-        } break;
-
-        case INPUT_KIND_END: {
-            Result = XK_End;
-        } break;
-
-        case INPUT_KIND_PAGEDOWN: {
-            Result = XK_Page_Down;
-        } break;
-
-        case INPUT_KIND_UP: {
-            Result = XK_Up;
-        } break;
-
-        case INPUT_KIND_LEFT: {
-            Result = XK_Left;
-        } break;
-
-        case INPUT_KIND_DOWN: {
-            Result = XK_Down;
-        } break;
-
-        case INPUT_KIND_RIGHT: {
-            Result = XK_Right;
-        } break;
-
-        case INPUT_KIND_NUMLOCK: {
-            Result = XK_Num_Lock;
-        } break;
-
-        case INPUT_KIND_NUM_SLASH: {
-            Result = XK_KP_Divide;
-        } break;
-
-        case INPUT_KIND_NUM_STAR: {
-            Result = XK_KP_Multiply;
-        } break;
-
-        case INPUT_KIND_NUM_MINUS: {
-            Result = XK_KP_Subtract;
-        } break;
-
-        case INPUT_KIND_NUM_PLUS: {
-            Result = XK_KP_Add;
-        } break;
-
-        case INPUT_KIND_NUM_PERIOD: {
-            Result = XK_KP_Decimal;
-        } break;
-
-        case INPUT_KIND_NUM_0: {
-            Result = XK_0;
-        } break;
-
-        case INPUT_KIND_NUM_1: {
-            Result = XK_1;
-        } break;
-
-        case INPUT_KIND_NUM_2: {
-            Result = XK_2;
-        } break;
-
-        case INPUT_KIND_NUM_3: {
-            Result = XK_3;
-        } break;
-
-        case INPUT_KIND_NUM_4: {
-            Result = XK_4;
-        } break;
-
-        case INPUT_KIND_NUM_5: {
-            Result = XK_5;
-        } break;
-
-        case INPUT_KIND_NUM_6: {
-            Result = XK_6;
-        } break;
-
-        case INPUT_KIND_NUM_7: {
-            Result = XK_7;
-        } break;
-
-        case INPUT_KIND_NUM_8: {
-            Result = XK_8;
-        } break;
-
-        case INPUT_KIND_NUM_9: {
-            Result = XK_9;
-        } break;
-    }
 
     return Result;
 }
@@ -1032,104 +595,6 @@ InputKindFromKeySym(KeySym Key, OUT b32* IsRightSided)
     return Result;
 }
 
-INTERNAL b32
-X11WindowHasState(LinuxWindow* SystemWindow, Atom StateAtom)
-{
-    b32 Result = FALSE;
-    Atom ActualType = 0;
-    int ActualFormat = 0;
-    unsigned long ItemCount = 0;
-    unsigned long BytesRemaining = 0;
-    u8* Data = NULL;
-    Atom WindowStateAtom = XInternAtom(
-        GRAPHICS_STATE->Disp,
-        "_NET_WM_STATE",
-        0
-    );
-
-    XGetWindowProperty(
-        GRAPHICS_STATE->Disp,
-        SystemWindow->Win,
-        WindowStateAtom,
-        0,
-        1024,
-        FALSE,
-        XA_ATOM,
-        &ActualType,
-        &ActualFormat,
-        &ItemCount,
-        &BytesRemaining,
-        &Data
-    );
-
-    if (Data) {
-        Atom* Atoms = (Atom*) Data;
-
-        for (u32 Index = 0; Index < ItemCount; ++Index) {
-            if (Atoms[Index] == StateAtom) {
-                Result = TRUE;
-                break;
-            }
-        }
-
-        XFree(Data);
-    }
-
-    return Result;
-}
-
-INTERNAL b32
-X11WindowHasState(LinuxWindow* SystemWindow, Atom StateAtomA, Atom StateAtomB)
-{
-    b32 Result = FALSE;
-    Atom ActualType = 0;
-    int ActualFormat = 0;
-    unsigned long ItemCount = 0;
-    unsigned long BytesRemaining = 0;
-    u8* Data = NULL;
-    Atom WindowStateAtom = XInternAtom(
-        GRAPHICS_STATE->Disp,
-        "_NET_WM_STATE",
-        0
-    );
-
-    XGetWindowProperty(
-        GRAPHICS_STATE->Disp,
-        SystemWindow->Win,
-        WindowStateAtom,
-        0,
-        1024,
-        FALSE,
-        XA_ATOM,
-        &ActualType,
-        &ActualFormat,
-        &ItemCount,
-        &BytesRemaining,
-        &Data
-    );
-
-    if (Data) {
-        Atom* Atoms = (Atom*) Data;
-        b32 ResultA = FALSE;
-        b32 ResultB = FALSE;
-
-        for (u32 Index = 0; Index < ItemCount; ++Index) {
-            if (Atoms[Index] == StateAtomA) {
-                ResultA = TRUE;
-            }
-
-            if (Atoms[Index] == StateAtomB) {
-                ResultB = TRUE;
-            }
-        }
-
-        XFree(Data);
-        Result = ResultA && ResultB;
-    }
-
-    return Result;
-}
-
 INTERNAL void
 X11SendWindowStateEvent(
     LinuxWindow* SystemWindow,
@@ -1160,6 +625,125 @@ X11SendWindowStateEvent(
         &Event
     );
     XFlush(GRAPHICS_STATE->Disp);
+}
+
+INTERNAL void
+LinuxMonitorsGather(void)
+{
+    Display* Disp = GRAPHICS_STATE->Disp;
+    Window Root = XDefaultRootWindow(Disp);
+    XRRScreenResources* Resources = XRRGetScreenResourcesCurrent(Disp, Root);
+    RROutput PrimaryOutput = XRRGetOutputPrimary(Disp, Root);
+
+    ArenaClear(GRAPHICS_STATE->MonitorMemPool);
+    GRAPHICS_STATE->MonitorCount = 0;
+    GRAPHICS_STATE->PrimaryMonitorIndex = 0;
+
+    for (
+        int OutputIndex = 0;
+        Resources && OutputIndex < Resources->noutput;
+        ++OutputIndex
+    ) {
+        RROutput Output = Resources->outputs[OutputIndex];
+        XRROutputInfo* OutputInfo = XRRGetOutputInfo(Disp, Resources, Output);
+        XRRCrtcInfo* CrtcInfo = NULL;
+        b32 IsNewCrtc = (
+            OutputInfo &&
+            OutputInfo->connection == RR_Connected &&
+            OutputInfo->crtc != None &&
+            GRAPHICS_STATE->MonitorCount < LINUX_MONITOR_CAPACITY
+        );
+
+        for (
+            u64 Index = 0; 
+            IsNewCrtc && Index < GRAPHICS_STATE->MonitorCount; 
+            ++Index
+        ) {
+            IsNewCrtc = (
+                GRAPHICS_STATE->Monitors[Index].Crtc != OutputInfo->crtc
+            );
+        }
+
+        if (IsNewCrtc)
+            CrtcInfo = XRRGetCrtcInfo(Disp, Resources, OutputInfo->crtc);
+
+        if (CrtcInfo && CrtcInfo->mode != None) {
+            LinuxMonitor* Monitor = &GRAPHICS_STATE->Monitors[
+                GRAPHICS_STATE->MonitorCount++
+            ];
+
+            Monitor->Crtc = OutputInfo->crtc;
+            Monitor->Rect = Rng(
+                (f32) CrtcInfo->x,
+                (f32) CrtcInfo->y,
+                (f32) CrtcInfo->x + (f32) CrtcInfo->width,
+                (f32) CrtcInfo->y + (f32) CrtcInfo->height
+            );
+            Monitor->Name = ArenaPushStrCpy(
+                GRAPHICS_STATE->MonitorMemPool,
+                Str((u8*) OutputInfo->name, (u64) OutputInfo->nameLen)
+            );
+            Monitor->DPI = 96.0f;
+
+            if (OutputInfo->mm_width > 0 && OutputInfo->mm_height > 0) {
+                Monitor->DPI = 0.5f * (
+                    (f32) CrtcInfo->width / ((f32) OutputInfo->mm_width / 25.4f) +
+                    (f32) CrtcInfo->height / ((f32) OutputInfo->mm_height / 25.4f)
+                );
+            }
+
+            if (Output == PrimaryOutput)
+                GRAPHICS_STATE->PrimaryMonitorIndex = GRAPHICS_STATE->MonitorCount - 1;
+
+            for (
+                int ModeIndex = 0;
+                (
+                    Output == PrimaryOutput || 
+                    GRAPHICS_STATE->MonitorCount == 1
+                ) && ModeIndex < Resources->nmode;
+                ++ModeIndex
+            ) {
+                XRRModeInfo* ModeInfo = &Resources->modes[ModeIndex];
+
+                if (
+                    ModeInfo->id == CrtcInfo->mode && 
+                    ModeInfo->hTotal && 
+                    ModeInfo->vTotal
+                ) {
+                    GRAPHICS_STATE->Properties.DefaultRefreshRate = (
+                        (f32) ModeInfo->dotClock /
+                        ((f32) ModeInfo->hTotal * (f32) ModeInfo->vTotal)
+                    );
+                }
+            }
+        }
+
+        if (CrtcInfo)
+            XRRFreeCrtcInfo(CrtcInfo);
+
+        if (OutputInfo)
+            XRRFreeOutputInfo(OutputInfo);
+    }
+
+    if (Resources)
+        XRRFreeScreenResources(Resources);
+}
+
+INTERNAL LinuxMonitor*
+LinuxMonitorFromHandle(Handle MonitorHandle)
+{
+    LinuxMonitor* Result = NULL;
+
+    for (u64 Index = 0; Index < GRAPHICS_STATE->MonitorCount; ++Index) {
+        if (
+            GRAPHICS_STATE->Monitors[Index].Crtc == (RRCrtc) MonitorHandle.V[0]
+        ) {
+            Result = &GRAPHICS_STATE->Monitors[Index];
+            break;
+        }
+    }
+
+    return Result;
 }
 
 void
@@ -1295,86 +879,36 @@ GraphicsInit(void)
         NULL
     );
 
-    // NOTE: For some ungodly reason, if a window has stored some selection
-    //     : in the clipboard, and that window is closed, the clipboard is
-    //     : cleared and the data is lost (why???). This window will be hidden,
-    //     : but lives for the lifetime of the application so that the clipboard
-    //     : is persistent throughout the program's run as expected.
-    // GRAPHICS_STATE->ClipboardXID = XCreateSimpleWindow(
-    //     GRAPHICS_STATE->Disp,
-    //     XDefaultRootWindow(GRAPHICS_STATE->Disp),
-    //     -10,
-    //     -10,
-    //     1,
-    //     1,
-    //     0,
-    //     0,
-    //     0
-    // );
     GRAPHICS_STATE->Properties.DoubleClickTime = 0.5f;
     GRAPHICS_STATE->Properties.CaretBlinkTime = 0.5f;
     GRAPHICS_STATE->Properties.DefaultRefreshRate = 60.0f;
+    GRAPHICS_STATE->MonitorMemPool = ArenaAlloc();
 
     {
-        XRRScreenResources* Resources = XRRGetScreenResourcesCurrent(
-            GRAPHICS_STATE->Disp,
-            DefaultRootWindow(GRAPHICS_STATE->Disp)
-        );
+        int RRErrorBase = 0;
 
-        for (u64 Index = 0; Index < Resources->noutput; ++Index) {
-            XRROutputInfo* OutputInfo = XRRGetOutputInfo(
+        if (
+            XRRQueryExtension(
                 GRAPHICS_STATE->Disp,
-                Resources,
-                Resources->outputs[Index]
+                &GRAPHICS_STATE->RREventBase,
+                &RRErrorBase
+            )
+        ) {
+            XRRSelectInput(
+                GRAPHICS_STATE->Disp,
+                XDefaultRootWindow(GRAPHICS_STATE->Disp),
+                (
+                    RRScreenChangeNotifyMask | 
+                    RRCrtcChangeNotifyMask | 
+                    RROutputChangeNotifyMask
+                )
             );
-
-            if (
-                OutputInfo &&
-                OutputInfo->connection == RR_Connected &&
-                OutputInfo->crtc != None
-            ) {
-                XRRCrtcInfo* CRTCInfo = XRRGetCrtcInfo(
-                    GRAPHICS_STATE->Disp,
-                    Resources,
-                    OutputInfo->crtc
-                );
-
-                if (CRTCInfo) {
-                    for (
-                        u64 ModeIndex = 0; 
-                        ModeIndex < Resources->nmode; 
-                        ++ModeIndex
-                    ) {
-                        if (
-                            Resources->modes[ModeIndex].id == CRTCInfo->mode
-                        ) {
-                            XRRModeInfo* ModeInfo = &Resources->modes[
-                                ModeIndex
-                            ];
-
-                            if (ModeInfo->vTotal && ModeInfo->hTotal) {
-                                GRAPHICS_STATE->Properties.DefaultRefreshRate = (
-                                    (f32) ModeInfo->dotClock /
-                                    (
-                                        (f32) ModeInfo->hTotal * (f32) ModeInfo->vTotal
-                                    )
-                                );
-                            }
-                        }
-                    }
-
-                    XRRFreeCrtcInfo(CRTCInfo);
-                }
-
-                XRRFreeOutputInfo(OutputInfo);
-            }
+        } else {
+            GRAPHICS_STATE->RREventBase = 0;
         }
-
-        XRRFreeScreenResources(Resources);
-
-        if (!GRAPHICS_STATE->Properties.DefaultRefreshRate)
-            GRAPHICS_STATE->Properties.DefaultRefreshRate = 60.0f;
     }
+
+    LinuxMonitorsGather();
 
     {
         struct {
@@ -1783,7 +1317,10 @@ GetClipboardText(Arena* MemPool)
 
     // NOTE: if we own the clipboard we can just get the data easily without
     //     : having to fight for ownership
-    if (OwnerWindow == GRAPHICS_STATE->__HIDDEN_WINDOW) {
+    if (
+        OwnerWindow == GRAPHICS_STATE->__HIDDEN_WINDOW ||
+        GRAPHICS_STATE->IsXFixesPresent
+    ) {
         if (GRAPHICS_STATE->ClipboardBufferSize) {
             Result.Str = ArenaPushArray(
                 MemPool, 
@@ -1940,8 +1477,11 @@ WindowOpen(r2f32 Rect, WindowPropertyKind Properties, Str8 Title)
             ButtonReleaseMask |
             KeyPressMask |
             KeyReleaseMask |
+            EnterWindowMask |
+            LeaveWindowMask |
             StructureNotifyMask |
-            FocusChangeMask
+            FocusChangeMask |
+            PropertyChangeMask
         )
     );
     XSetWindowBackgroundPixmap(
@@ -1949,6 +1489,15 @@ WindowOpen(r2f32 Rect, WindowPropertyKind Properties, Str8 Title)
         SystemWindow->Win,
         None
     );
+    SystemWindow->EdgeCursor = CURSOR_KIND_COUNT;
+    SystemWindow->ShownCursor = GRAPHICS_STATE->PrevSetCursor;
+    XDefineCursor(
+        GRAPHICS_STATE->Disp,
+        SystemWindow->Win,
+        GRAPHICS_STATE->Cursors[SystemWindow->ShownCursor]
+    );
+    SystemWindow->Rect = Rng(0.0f, 0.0f, Resolution.X, Resolution.Y);
+    SystemWindow->MousePosition = Vec(-1.0f, -1.0f);
 
     Atom Protocols[] = {
         GRAPHICS_STATE->DeleteWindowAtom,
@@ -2086,6 +1635,9 @@ WindowClose(Handle WindowHandle)
         WindowHandle.V[0]
     );
 
+    if (GRAPHICS_STATE->FocusedWindow == SystemWindow->Win)
+        GRAPHICS_STATE->FocusedWindow = None;
+
     WindowClearCustomBorderData(WindowHandle);
 
     if (SystemWindow->Xic)
@@ -2162,15 +1714,8 @@ WindowIsFocused(Handle WindowHandle)
         return Result;
 
     LinuxWindow* SystemWindow = (LinuxWindow*) PTR_FROM_INT(WindowHandle.V[0]);
-    Window FocusedWindow = 0;
-    int RevertTo = 0;
 
-    XGetInputFocus(
-        GRAPHICS_STATE->Disp,
-        &FocusedWindow,
-        &RevertTo
-    );
-    Result = SystemWindow->Win == FocusedWindow;
+    Result = (SystemWindow->Win == GRAPHICS_STATE->FocusedWindow);
 
     return Result;
 }
@@ -2183,16 +1728,9 @@ WindowIsFullScreen(Handle WindowHandle)
     if (WindowHandle == EMPTY_HANDLE_VALUE)
         return Result;
 
-    {
-        LinuxWindow* Win = (LinuxWindow*) PTR_FROM_INT(WindowHandle.V[0]);
-        Atom FullscreenAtom = XInternAtom(
-            GRAPHICS_STATE->Disp,
-            "_NET_WM_STATE_FULLSCREEN",
-            0
-        );
+    LinuxWindow* SystemWindow = (LinuxWindow*) PTR_FROM_INT(WindowHandle.V[0]);
 
-        Result = X11WindowHasState(Win, FullscreenAtom);
-    }
+    Result = SystemWindow->IsFullScreen;
 
     return Result;
 }
@@ -2227,65 +1765,8 @@ WindowIsMaximised(Handle WindowHandle)
         return Result;
 
     LinuxWindow* SystemWindow = (LinuxWindow*) PTR_FROM_INT(WindowHandle.V[0]);
-    Atom WindowState = XInternAtom(GRAPHICS_STATE->Disp, "_NET_WM_STATE", 0);
-    Atom MaximisedHorizontalAtom = XInternAtom(
-        GRAPHICS_STATE->Disp,
-        "_NET_WM_STATE_MAXIMIZED_HORZ",
-        0
-    );
-    Atom MaximisedVerticalAtom = XInternAtom(
-        GRAPHICS_STATE->Disp,
-        "_NET_WM_STATE_MAXIMIZED_VERT",
-        0
-    );
-    unsigned long PropsCount = 0;
-    Atom* Props = NULL;
 
-    {
-        Atom ActualType = 0;
-        int ActualFormat = 0;
-        unsigned long PostBytes = 0;
-        int __Res = XGetWindowProperty(
-            GRAPHICS_STATE->Disp,
-            SystemWindow->Win,
-            WindowState,
-            0,
-            1024,
-            0,
-            AnyPropertyType,
-            &ActualType,
-            &ActualFormat,
-            &PropsCount,
-            &PostBytes,
-            (unsigned char**) &Props
-        );
-    }
-
-    b32 IsMaximisedHorizontalSet = FALSE;
-    b32 IsMaximisedVerticalSet = FALSE;
-
-    {
-        for (
-            unsigned long Index = 0;
-            Index < PropsCount;
-            ++Index
-        ) {
-            if (Props[Index] == MaximisedHorizontalAtom)
-                IsMaximisedHorizontalSet = TRUE;
-
-            if (Props[Index] == MaximisedVerticalAtom)
-                IsMaximisedVerticalSet = TRUE;
-        }
-    }
-
-    XFree(Props);
-    Result = (IsMaximisedHorizontalSet && IsMaximisedVerticalSet);
-
-    // Result = X11WindowHasState(
-    //     SystemWindow,
-    //     MaximisedHorizontalAtom,
-    //     MaximisedVerticalAtom
-    // );
+    Result = SystemWindow->IsMaximised;
 
     return Result;
 }
@@ -2316,7 +1797,6 @@ WindowSetMaximised(Handle WindowHandle, b32 Maximised)
     );
 }
 
-// TODO(nc): might need to change this to XGetWindowProperty and compare against IconicState
 b32 
 WindowIsMinimised(Handle WindowHandle)
 {
@@ -2326,16 +1806,8 @@ WindowIsMinimised(Handle WindowHandle)
         return Result;
 
     LinuxWindow* SystemWindow = (LinuxWindow*) PTR_FROM_INT(WindowHandle.V[0]);
-    Atom HiddenAtom = XInternAtom(
-        GRAPHICS_STATE->Disp,
-        "_NET_WM_STATE_HIDDEN",
-        0
-    );
 
-    Result = X11WindowHasState(
-        SystemWindow,
-        HiddenAtom
-    );
+    Result = SystemWindow->IsMinimised;
 
     return Result;
 }
@@ -2405,37 +1877,18 @@ WindowSetMonitor(Handle WindowHandle, Handle MonitorHandle)
     if (WindowHandle == EMPTY_HANDLE_VALUE)
         return;
 
-    if (MonitorHandle == EMPTY_HANDLE_VALUE)
-        return;
-
     LinuxWindow* SystemWindow = (LinuxWindow*) PTR_FROM_INT(WindowHandle.V[0]);
-    XID DisplayID = (XID) PTR_FROM_INT(MonitorHandle.V[0]);
-    XRRScreenResources* Resources = XRRGetScreenResourcesCurrent(
-        GRAPHICS_STATE->Disp,
-        XDefaultRootWindow(GRAPHICS_STATE->Disp)
-    );
+    LinuxMonitor* Monitor = LinuxMonitorFromHandle(MonitorHandle);
 
-    if (!Resources)
-        return;
-
-    XRRCrtcInfo* DisplayInfo = XRRGetCrtcInfo(
-        GRAPHICS_STATE->Disp,
-        Resources,
-        DisplayID
-    );
-
-    if (DisplayInfo) {
+    if (Monitor) {
         XMoveWindow(
             GRAPHICS_STATE->Disp,
             SystemWindow->Win,
-            DisplayInfo->x,
-            DisplayInfo->y
+            (int) Monitor->Rect.X0,
+            (int) Monitor->Rect.Y0
         );
         XFlush(GRAPHICS_STATE->Disp);
-        XRRFreeCrtcInfo(DisplayInfo);
     }
-
-    XRRFreeScreenResources(Resources);
 }
 
 void 
@@ -2514,23 +1967,7 @@ GetWindowRect(Handle WindowHandle)
 
     LinuxWindow* SystemWindow = (LinuxWindow*) PTR_FROM_INT(WindowHandle.V[0]);
 
-    if (SystemWindow->ResizeDraw) {
-        Result = SystemWindow->PrevSyncedRect;
-    } else {
-        XWindowAttributes Attributes = {};
-        Status Stat = XGetWindowAttributes(
-            GRAPHICS_STATE->Disp,
-            SystemWindow->Win,
-            &Attributes
-        );
-
-        Result = Rng(
-            (f32) Attributes.x,
-            (f32) Attributes.y,
-            (f32) (Attributes.x + Attributes.width),
-            (f32) (Attributes.y + Attributes.height)
-        );
-    }
+    Result = SystemWindow->Rect;
 
     return Result;
 }
@@ -2544,31 +1981,9 @@ GetWindowClientRect(Handle WindowHandle)
         return Result;
 
     LinuxWindow* SystemWindow = (LinuxWindow*) PTR_FROM_INT(WindowHandle.V[0]);
+    v2f32 Size = Length(SystemWindow->Rect);
 
-    if (SystemWindow->ResizeDraw) {
-        v2f32 Len = Length(SystemWindow->PrevSyncedRect);
-
-        Result = Rng(
-            0.0f,
-            0.0f,
-            Len.X,
-            Len.Y
-        );
-    } else {
-        XWindowAttributes Attributes = {};
-        Status Stat = XGetWindowAttributes(
-            GRAPHICS_STATE->Disp,
-            SystemWindow->Win,
-            &Attributes
-        );
-
-        Result = Rng(
-            0.0f,
-            0.0f,
-            (f32) Attributes.width,
-            (f32) Attributes.height
-        );
-    }
+    Result = Rng(0.0f, 0.0f, Size.X, Size.Y);
 
     return Result;
 }
@@ -2582,37 +1997,13 @@ GetWindowDPI(Handle WindowHandle)
 HandleArray 
 ArenaPushMonitorArray(Arena* MemPool)
 {
-    TempArena Scratch = GetScratch(&MemPool, 1);
-    HandleList ResultList = {};
     HandleArray Result = {};
-    Window RootWindow = XDefaultRootWindow(GRAPHICS_STATE->Disp);
-    XRRScreenResources* Resources = XRRGetScreenResourcesCurrent(
-        GRAPHICS_STATE->Disp,
-        RootWindow
-    );
 
-    if (!Resources)
-        return Result;
+    Result.Count = GRAPHICS_STATE->MonitorCount;
+    Result.Data = ArenaPushArray(MemPool, Handle, Result.Count);
 
-    for (u32 Index = 0; Index < Resources->ncrtc; ++Index) {
-        XRRCrtcInfo* DisplayInfo = XRRGetCrtcInfo(
-            GRAPHICS_STATE->Disp,
-            Resources,
-            Resources->crtcs[Index]
-        );
-        Handle DisplayHandle = {
-            INT_FROM_PTR(Resources->crtcs[Index])
-        };
-
-        if (DisplayInfo && DisplayInfo->mode != None)
-            ListPush(Scratch.MemPool, &ResultList, DisplayHandle);
-
-        if (DisplayInfo)
-            XRRFreeCrtcInfo(DisplayInfo);
-    }
-
-    Result = HandleArrayFromList(MemPool, &ResultList);
-    ReleaseScratch(Scratch);
+    for (u64 Index = 0; Index < Result.Count; ++Index)
+        Result.Data[Index].V[0] = (u64) GRAPHICS_STATE->Monitors[Index].Crtc;
 
     return Result;
 }
@@ -2621,60 +2012,16 @@ Handle
 GetPrimaryMonitor(void)
 {
     Handle Result = EMPTY_HANDLE_VALUE;
-    Window Root = XDefaultRootWindow(GRAPHICS_STATE->Disp);
-    XRRScreenResources* Resources = XRRGetScreenResourcesCurrent(
-        GRAPHICS_STATE->Disp,
-        Root
-    );
 
-    if (!Resources)
-        return Result;
-
-    XID PrimaryID = XRRGetOutputPrimary(
-        GRAPHICS_STATE->Disp,
-        Root
-    );
-
-    if (PrimaryID) {
-        XRROutputInfo* PrimaryInfo = XRRGetOutputInfo(
-            GRAPHICS_STATE->Disp,
-            Resources,
-            PrimaryID
-        );
-
-        if (PrimaryInfo && PrimaryInfo->crtc != None)
-            Result.V[0] = INT_FROM_PTR(PrimaryInfo->crtc);
-
-        if (PrimaryInfo)
-            XRRFreeOutputInfo(PrimaryInfo);
+    if (GRAPHICS_STATE->MonitorCount) {
+        Result.V[0] = (u64) GRAPHICS_STATE->Monitors[
+            GRAPHICS_STATE->PrimaryMonitorIndex
+        ].Crtc;
     }
-
-    if (Result == EMPTY_HANDLE_VALUE) {
-        for (u32 Index = 0; Index < Resources->ncrtc; ++Index) {
-            XRRCrtcInfo* DisplayInfo = XRRGetCrtcInfo(
-                GRAPHICS_STATE->Disp,
-                Resources,
-                Resources->crtcs[Index]
-            );
-
-            if (DisplayInfo && DisplayInfo->mode != None) {
-                Result.V[0] = INT_FROM_PTR(Resources->crtcs[Index]);
-                XRRFreeCrtcInfo(DisplayInfo);
-                break;
-            }
-
-            if (DisplayInfo)
-                XRRFreeCrtcInfo(DisplayInfo);
-        }
-    }
-
-    XRRFreeScreenResources(Resources);
 
     return Result;
 }
 
-// FIXME(nc): this is really dumb, but only way I have found so far
-//          : using ranges to check which display the window is in would make it easier
 Handle 
 MonitorFromWindow(Handle WindowHandle)
 {
@@ -2684,92 +2031,24 @@ MonitorFromWindow(Handle WindowHandle)
         return Result;
 
     LinuxWindow* SystemWindow = (LinuxWindow*) PTR_FROM_INT(WindowHandle.V[0]);
-    XWindowAttributes WindowAttributes = {};
+    v2f32 WindowCentre = Centre(SystemWindow->Rect);
+    f32 BestOverlap = -1.0f;
 
-    XGetWindowAttributes(
-        GRAPHICS_STATE->Disp,
-        SystemWindow->Win,
-        &WindowAttributes
-    );
+    for (u64 Index = 0; Index < GRAPHICS_STATE->MonitorCount; ++Index) {
+        LinuxMonitor* Monitor = &GRAPHICS_STATE->Monitors[Index];
+        v2f32 Overlap = Length(Intersect(SystemWindow->Rect, Monitor->Rect));
+        f32 OverlapArea = MAX(0.0f, Overlap.X) * MAX(0.0f, Overlap.Y);
 
-    int WindowX = 0;
-    int WindowY = 0;
-    Window ChildWindow = 0;
-
-    XTranslateCoordinates(
-        GRAPHICS_STATE->Disp,
-        SystemWindow->Win,
-        XDefaultRootWindow(GRAPHICS_STATE->Disp),
-        0,
-        0,
-        &WindowX,
-        &WindowY,
-        &ChildWindow
-    );
-
-    i64 WindowCentreX = WindowX + WindowAttributes.width / 2;
-    i64 WindowCentreY = WindowY + WindowAttributes.height / 2;
-    Window Root = XDefaultRootWindow(GRAPHICS_STATE->Disp);
-    XRRScreenResources* Resources = XRRGetScreenResourcesCurrent(
-        GRAPHICS_STATE->Disp,
-        Root
-    );
-
-    if (!Resources)
-        return Result;
-
-    i64 BestOverlap = -1;
-
-    for (i32 Index = 0; Index < Resources->ncrtc; ++Index) {
-        XRRCrtcInfo* DisplayInfo = XRRGetCrtcInfo(
-            GRAPHICS_STATE->Disp,
-            Resources,
-            Resources->crtcs[Index]
-        );
-
-        if (!DisplayInfo || DisplayInfo->mode == None) {
-            if (DisplayInfo)
-                XRRFreeCrtcInfo(DisplayInfo);
-
-            continue;
-        }
-
-        i64 DisplayRight = DisplayInfo->x + DisplayInfo->width;
-        i64 DisplayBottom = DisplayInfo->y + DisplayInfo->height;
-
-        if (
-            WindowCentreX >= DisplayInfo->x &&
-            WindowCentreX < DisplayRight &&
-            WindowCentreY >= DisplayInfo->y &&
-            WindowCentreY < DisplayBottom
-        ) {
-            Result.V[0] = INT_FROM_PTR(Resources->crtcs[Index]);
-            XRRFreeCrtcInfo(DisplayInfo);
+        if (InRange(Monitor->Rect, WindowCentre)) {
+            Result.V[0] = (u64) Monitor->Crtc;
             break;
         }
 
-        i64 OverlapX0 = (WindowX > DisplayInfo->x) ? WindowX : DisplayInfo->x;
-        i64 OverlapY0 = (WindowY > DisplayInfo->y) ? WindowY : DisplayInfo->y;
-        i64 OverlapX1 = ((WindowX + WindowAttributes.width) < DisplayRight)
-            ? (WindowX + WindowAttributes.width)
-            : DisplayRight;
-        i64 OverlapY1 = ((WindowY + WindowAttributes.height) < DisplayBottom)
-            ? (WindowY + WindowAttributes.height)
-            : DisplayBottom;
-        i64 Overlap = 0;
-
-        if (OverlapX1 > OverlapX0 && OverlapY1 > OverlapY0)
-            Overlap = (OverlapX1 - OverlapX0) * (OverlapY1 - OverlapY0);
-
-        if (Overlap > BestOverlap) {
-            BestOverlap = Overlap;
-            Result.V[0] = INT_FROM_PTR(Resources->crtcs[Index]);
+        if (OverlapArea > BestOverlap) {
+            BestOverlap = OverlapArea;
+            Result.V[0] = (u64) Monitor->Crtc;
         }
-
-        XRRFreeCrtcInfo(DisplayInfo);
     }
-
-    XRRFreeScreenResources(Resources);
 
     return Result;
 }
@@ -2778,43 +2057,10 @@ Str8
 NameFromMonitor(Arena* MemPool, Handle MonitorHandle)
 {
     Str8 Result = {};
+    LinuxMonitor* Monitor = LinuxMonitorFromHandle(MonitorHandle);
 
-    if (MonitorHandle == EMPTY_HANDLE_VALUE)
-        return Result;
-
-    XID DisplayID = (XID) PTR_FROM_INT(MonitorHandle.V[0]);
-    Window Root = XDefaultRootWindow(GRAPHICS_STATE->Disp);
-    XRRScreenResources* Resources = XRRGetScreenResourcesCurrent(
-        GRAPHICS_STATE->Disp,
-        Root
-    );
-
-    if (!Resources)
-        return Result;
-
-    for (u32 Index = 0; Index < Resources->noutput; ++Index) {
-        XRROutputInfo* DisplayInfo = XRRGetOutputInfo(
-            GRAPHICS_STATE->Disp,
-            Resources,
-            Resources->outputs[Index]
-        );
-
-        if (!DisplayInfo)
-            continue;
-
-        if (DisplayInfo->crtc == DisplayID && DisplayInfo->name) {
-            Result.Size = DisplayInfo->nameLen;
-            Result.Str = ArenaPushArray(MemPool, u8, Result.Size + 1);
-            MemCpy(Result.Str, DisplayInfo->name, DisplayInfo->nameLen);
-            Result.Str[DisplayInfo->nameLen] = 0;
-            XRRFreeOutputInfo(DisplayInfo);
-            break;
-        }
-
-        XRRFreeOutputInfo(DisplayInfo);
-    }
-
-    XRRFreeScreenResources(Resources);
+    if (Monitor)
+        Result = ArenaPushStrCpy(MemPool, Monitor->Name);
 
     return Result;
 }
@@ -2823,33 +2069,10 @@ v2f32
 GetMonitorDimensions(Handle MonitorHandle)
 {
     v2f32 Result = {};
+    LinuxMonitor* Monitor = LinuxMonitorFromHandle(MonitorHandle);
 
-    if (MonitorHandle == EMPTY_HANDLE_VALUE)
-        return Result;
-
-    XID DisplayID = (XID) MonitorHandle.V[0];
-    Window Root = XDefaultRootWindow(GRAPHICS_STATE->Disp);
-    XRRScreenResources* Resources = XRRGetScreenResourcesCurrent(
-        GRAPHICS_STATE->Disp,
-        Root
-    );
-
-    if (!Resources)
-        return Result;
-
-    XRRCrtcInfo* DisplayInfo = XRRGetCrtcInfo(
-        GRAPHICS_STATE->Disp,
-        Resources,
-        DisplayID
-    );
-
-    if (DisplayInfo) {
-        Result.X = (f32) DisplayInfo->width;
-        Result.Y = (f32) DisplayInfo->height;
-        XRRFreeCrtcInfo(DisplayInfo);
-    }
-
-    XRRFreeScreenResources(Resources);
+    if (Monitor)
+        Result = Length(Monitor->Rect);
 
     return Result;
 }
@@ -2858,55 +2081,10 @@ f32
 GetMonitorDPI(Handle MonitorHandle)
 {
     f32 Result = 96.0f;
+    LinuxMonitor* Monitor = LinuxMonitorFromHandle(MonitorHandle);
 
-    if (MonitorHandle == EMPTY_HANDLE_VALUE)
-        return Result;
-
-    XID DisplayID = (XID) MonitorHandle.V[0];
-    Window Root = XDefaultRootWindow(GRAPHICS_STATE->Disp);
-    XRRScreenResources* Resources = XRRGetScreenResourcesCurrent(
-        GRAPHICS_STATE->Disp,
-        Root
-    );
-
-    if (!Resources)
-        return Result;
-
-    for (u32 Index = 0; Index < Resources->noutput; ++Index) {
-        XRROutputInfo* DisplayInfo = XRRGetOutputInfo(
-            GRAPHICS_STATE->Disp,
-            Resources,
-            Resources->outputs[Index]
-        );
-
-        if (!DisplayInfo)
-            continue;
-
-        if (DisplayInfo->crtc == DisplayID) {
-            if (DisplayInfo->mm_width > 0 && DisplayInfo->mm_height > 0) {
-                XRRCrtcInfo* ScreenInfo = XRRGetCrtcInfo(
-                    GRAPHICS_STATE->Disp,
-                    Resources,
-                    DisplayID
-                );
-
-                if (ScreenInfo) {
-                    f32 DPIX = (f32) (ScreenInfo->width) / ((f32) DisplayInfo->mm_width / 25.4f);
-                    f32 DPIY = (f32) (ScreenInfo->height) / ((f32) DisplayInfo->mm_height / 25.4f);
-
-                    Result = (DPIX + DPIY) * 0.5f;
-                    XRRFreeCrtcInfo(ScreenInfo);
-                }
-            }
-
-            XRRFreeOutputInfo(DisplayInfo);
-            break;
-        }
-
-        XRRFreeOutputInfo(DisplayInfo);
-    }
-
-    XRRFreeScreenResources(Resources);
+    if (Monitor)
+        Result = Monitor->DPI;
 
     return Result;
 }
@@ -2920,23 +2098,6 @@ SendWakeupEvent(void)
     );
 
     ASSERT(Size == sizeof(__Temp));
-}
-
-INTERNAL InputModifierKind
-InputModifierKindFromX11State(unsigned int State)
-{
-    InputModifierKind Result = (InputModifierKind) 0;
-
-    if (State & ShiftMask)
-        Result |= INPUT_MOD_KIND_SHIFT;
-
-    if (State & ControlMask)
-        Result |= INPUT_MOD_KIND_CTRL;
-
-    if (State & Mod1Mask)
-        Result |= INPUT_MOD_KIND_ALT;
-
-    return Result;
 }
 
 InputEventList 
@@ -2972,22 +2133,9 @@ GetEvents(Arena* MemPool, b32 Wait)
         b32 TryAgain = FALSE;
 
         while (XPending(GRAPHICS_STATE->Disp)) {
-            if (!GRAPHICS_STATE->IsXFixesPresent) {
-                XConvertSelection(
-                    GRAPHICS_STATE->Disp,
-                    GRAPHICS_STATE->ClipboardAtom,
-                    GRAPHICS_STATE->UTF8StringAtom,
-                    GRAPHICS_STATE->ClipboardAtom,
-                    GRAPHICS_STATE->__HIDDEN_WINDOW,
-                    CurrentTime
-                );
-            }
-
             XEvent Event = {};
 
             XNextEvent(GRAPHICS_STATE->Disp, &Event);
-
-            b32 SetMouseCursor = FALSE;
 
             switch (Event.type) {
                 default: {
@@ -3001,6 +2149,9 @@ GetEvents(Arena* MemPool, b32 Wait)
                             Notification->subtype == XFixesSelectionNotify &&
                             Notification->owner != GRAPHICS_STATE->__HIDDEN_WINDOW
                         ) {
+                            ArenaClear(GRAPHICS_STATE->ClipboardMemPool);
+                            GRAPHICS_STATE->ClipboardBuffer = NULL;
+                            GRAPHICS_STATE->ClipboardBufferSize = 0;
                             XConvertSelection(
                                 GRAPHICS_STATE->Disp,
                                 GRAPHICS_STATE->ClipboardAtom,
@@ -3010,6 +2161,17 @@ GetEvents(Arena* MemPool, b32 Wait)
                                 CurrentTime
                             );
                         }
+                    }
+
+                    if (
+                        GRAPHICS_STATE->RREventBase &&
+                        (
+                            Event.type == GRAPHICS_STATE->RREventBase + RRScreenChangeNotify ||
+                            Event.type == GRAPHICS_STATE->RREventBase + RRNotify
+                        )
+                    ) {
+                        XRRUpdateConfiguration(&Event);
+                        LinuxMonitorsGather();
                     }
                 } break;
 
@@ -3113,6 +2275,117 @@ GetEvents(Arena* MemPool, b32 Wait)
                 } break;
 
                 case PropertyNotify: {
+                    LinuxWindow* Win = X11WindowToLinuxWindow(
+                        Event.xproperty.window
+                    );
+
+                    if (
+                        Win &&
+                        Event.xproperty.atom == XInternAtom(
+                            GRAPHICS_STATE->Disp,
+                            "WM_STATE",
+                            0
+                        )
+                    ) {
+                        Atom ActualType = 0;
+                        int ActualFormat = 0;
+                        unsigned long ItemCount = 0;
+                        unsigned long BytesRemaining = 0;
+                        u8* Data = NULL;
+
+                        XGetWindowProperty(
+                            GRAPHICS_STATE->Disp,
+                            Win->Win,
+                            Event.xproperty.atom,
+                            0,
+                            2,
+                            FALSE,
+                            Event.xproperty.atom,
+                            &ActualType,
+                            &ActualFormat,
+                            &ItemCount,
+                            &BytesRemaining,
+                            &Data
+                        );
+                        Win->IsMinimised = (
+                            Data &&
+                            ItemCount &&
+                            ((long*) Data)[0] == IconicState
+                        );
+
+                        if (Data)
+                            XFree(Data);
+
+                        break;
+                    }
+
+                    if (
+                        Win &&
+                        Event.xproperty.atom == XInternAtom(
+                            GRAPHICS_STATE->Disp,
+                            "_NET_WM_STATE",
+                            0
+                        )
+                    ) {
+                        Atom FullScreenAtom = XInternAtom(
+                            GRAPHICS_STATE->Disp, 
+                            "_NET_WM_STATE_FULLSCREEN", 
+                            0
+                        );
+                        Atom HorizontalAtom = XInternAtom(
+                            GRAPHICS_STATE->Disp, 
+                            "_NET_WM_STATE_MAXIMIZED_HORZ", 
+                            0
+                        );
+                        Atom VerticalAtom = XInternAtom(
+                            GRAPHICS_STATE->Disp, 
+                            "_NET_WM_STATE_MAXIMIZED_VERT", 
+                            0
+                        );
+                        Atom ActualType = 0;
+                        int ActualFormat = 0;
+                        unsigned long ItemCount = 0;
+                        unsigned long BytesRemaining = 0;
+                        u8* Data = NULL;
+                        b32 IsHorizontal = FALSE;
+                        b32 IsVertical = FALSE;
+
+                        Win->IsFullScreen = FALSE;
+                        XGetWindowProperty(
+                            GRAPHICS_STATE->Disp,
+                            Win->Win,
+                            Event.xproperty.atom,
+                            0,
+                            1024,
+                            FALSE,
+                            XA_ATOM,
+                            &ActualType,
+                            &ActualFormat,
+                            &ItemCount,
+                            &BytesRemaining,
+                            &Data
+                        );
+
+                        for (
+                            unsigned long Index = 0; 
+                            Data && Index < ItemCount; 
+                            ++Index
+                        ) {
+                            Atom State = ((Atom*) Data)[Index];
+
+                            Win->IsFullScreen |= (State == FullScreenAtom);
+                            IsHorizontal |= (State == HorizontalAtom);
+                            IsVertical |= (State == VerticalAtom);
+                        }
+
+                        Win->IsMaximised = (IsHorizontal && IsVertical);
+
+                        if (Data)
+                            XFree(Data);
+
+                        break;
+                    }
+
                     if (Event.xproperty.state != PropertyDelete)
                         break;
 
@@ -3182,7 +2455,7 @@ GetEvents(Arena* MemPool, b32 Wait)
                     u64 ItemsCount = 0;
                     u64 PostBytes = 0;
                     u8* Data = NULL;
-                    int Result = XGetWindowProperty(
+                    int PropertyResult = XGetWindowProperty(
                         GRAPHICS_STATE->Disp,
                         GRAPHICS_STATE->__HIDDEN_WINDOW,
                         GRAPHICS_STATE->ClipboardAtom,
@@ -3197,7 +2470,7 @@ GetEvents(Arena* MemPool, b32 Wait)
                         &Data
                     );
 
-                    if (Result == Success && Format == 0) {
+                    if (PropertyResult == Success && Format == 8 && Data) {
                         ArenaClear(GRAPHICS_STATE->ClipboardMemPool);
                         GRAPHICS_STATE->ClipboardBufferSize = ItemsCount;
                         GRAPHICS_STATE->ClipboardBuffer = ArenaPushArrayZero(
@@ -3210,14 +2483,15 @@ GetEvents(Arena* MemPool, b32 Wait)
                             Data,
                             GRAPHICS_STATE->ClipboardBufferSize
                         );
-                        GRAPHICS_STATE->ClipboardBuffer[GRAPHICS_STATE->ClipboardBufferSize] = 0;
-                        XFree(Data);
                         XDeleteProperty(
                             GRAPHICS_STATE->Disp,
                             GRAPHICS_STATE->__HIDDEN_WINDOW,
                             GRAPHICS_STATE->ClipboardAtom
                         );
                     }
+
+                    if (Data)
+                        XFree(Data);
 
                     TryAgain = TRUE;
                 } break;
@@ -3254,11 +2528,15 @@ GetEvents(Arena* MemPool, b32 Wait)
                     );
                     b32 IsRightSided = FALSE;
                     InputKind Input = InputKindFromKeySym(Key, &IsRightSided);
+                    InputKind StateInput = InputKindFromKeySym(
+                        XLookupKeysym(&Event.xkey, 0),
+                        NULL
+                    );
 
                     if (Event.type == KeyPress)
-                        GRAPHICS_STATE->KeyDownState[Input / 64] |= (1ULL << (Input % 64));
+                        GRAPHICS_STATE->KeyDownState[StateInput / 64] |= (1ULL << (StateInput % 64));
                     else
-                        GRAPHICS_STATE->KeyDownState[Input / 64] &= ~(1ULL << (Input % 64));
+                        GRAPHICS_STATE->KeyDownState[StateInput / 64] &= ~(1ULL << (StateInput % 64));
 
                     // NOTE(nc): the press goes before its text, as on Windows
                     //         : (WM_KEYDOWN, then WM_CHAR). the hotkey code
@@ -3327,6 +2605,9 @@ GetEvents(Arena* MemPool, b32 Wait)
                         (f32) Event.xbutton.x, 
                         (f32) Event.xbutton.y
                     );
+
+                    Win->MousePosition = Position;
+
                     b32 InClientArea = FALSE;
                     int MoveResizeCode = LinuxWindowMoveResizeCodeFromPos(
                         Win, 
@@ -3514,7 +2795,8 @@ GetEvents(Arena* MemPool, b32 Wait)
                     Evt->WindowHandle.V[0] = INT_FROM_PTR(Win);
                     Evt->Position.X = (f32) Event.xmotion.x;
                     Evt->Position.Y = (f32) Event.xmotion.y;
-                    SetMouseCursor = TRUE;
+                    Win->MousePosition = Evt->Position;
+                    Win->EdgeCursor = CURSOR_KIND_COUNT;
 
                     if (Win->CustomBorder) {
                         b32 InClientArea = FALSE;
@@ -3530,29 +2812,73 @@ GetEvents(Arena* MemPool, b32 Wait)
 
                                 case _NET_WM_MOVERESIZE_SIZE_TOPLEFT:
                                 case _NET_WM_MOVERESIZE_SIZE_BOTTOMRIGHT: {
-                                    GRAPHICS_STATE->PrevSetCursor = CURSOR_KIND_DOWN_RIGHT;
+                                    Win->EdgeCursor = CURSOR_KIND_DOWN_RIGHT;
                                 } break;
 
                                 case _NET_WM_MOVERESIZE_SIZE_TOPRIGHT:
                                 case _NET_WM_MOVERESIZE_SIZE_BOTTOMLEFT: {
-                                    GRAPHICS_STATE->PrevSetCursor = CURSOR_KIND_UP_RIGHT;
+                                    Win->EdgeCursor = CURSOR_KIND_UP_RIGHT;
                                 } break;
 
                                 case _NET_WM_MOVERESIZE_SIZE_LEFT:
                                 case _NET_WM_MOVERESIZE_SIZE_RIGHT: {
-                                    GRAPHICS_STATE->PrevSetCursor = CURSOR_KIND_LEFT_RIGHT;
+                                    Win->EdgeCursor = CURSOR_KIND_LEFT_RIGHT;
                                 } break;
 
                                 case _NET_WM_MOVERESIZE_SIZE_TOP:
                                 case _NET_WM_MOVERESIZE_SIZE_BOTTOM: {
-                                    GRAPHICS_STATE->PrevSetCursor = CURSOR_KIND_UP_DOWN;
+                                    Win->EdgeCursor = CURSOR_KIND_UP_DOWN;
                                 } break;
                             }
                         }
                     }
+
+                    CursorKind Cursor = (Win->EdgeCursor < CURSOR_KIND_COUNT)
+                        ? Win->EdgeCursor
+                        : GRAPHICS_STATE->PrevSetCursor;
+
+                    if (Cursor != Win->ShownCursor) {
+                        Win->ShownCursor = Cursor;
+                        XDefineCursor(
+                            GRAPHICS_STATE->Disp,
+                            Win->Win,
+                            GRAPHICS_STATE->Cursors[Cursor]
+                        );
+                    }
                 } break;
 
-                case FocusIn: {} break;
+                case EnterNotify:
+                case LeaveNotify: {
+                    LinuxWindow* Win = X11WindowToLinuxWindow(
+                        Event.xcrossing.window
+                    );
+
+                    if (!Win)
+                        break;
+
+                    InputEvent* Evt = ListPush(
+                        MemPool, 
+                        &Result, 
+                        EVENT_KIND_MOUSE_MOVE
+                    );
+
+                    Evt->WindowHandle.V[0] = INT_FROM_PTR(Win);
+                    Evt->Position = Vec(
+                        (f32) Event.xcrossing.x,
+                        (f32) Event.xcrossing.y
+                    );
+                    Win->MousePosition = Evt->Position;
+                } break;
+
+                case FocusIn: {
+                    if (
+                        Event.xfocus.mode != NotifyGrab &&
+                        Event.xfocus.mode != NotifyUngrab &&
+                        Event.xfocus.detail != NotifyPointer
+                    ) {
+                        GRAPHICS_STATE->FocusedWindow = Event.xfocus.window;
+                    }
+                } break;
 
                 case FocusOut: {
                     LinuxWindow* Win = X11WindowToLinuxWindow(
@@ -3561,6 +2887,20 @@ GetEvents(Arena* MemPool, b32 Wait)
 
                     if (!Win)
                         break;
+
+                    if (
+                        Event.xfocus.mode != NotifyGrab &&
+                        Event.xfocus.mode != NotifyUngrab &&
+                        Event.xfocus.detail != NotifyPointer &&
+                        GRAPHICS_STATE->FocusedWindow == Win->Win
+                    ) {
+                        GRAPHICS_STATE->FocusedWindow = None;
+                    }
+
+                    MemZero(
+                        GRAPHICS_STATE->KeyDownState,
+                        sizeof(GRAPHICS_STATE->KeyDownState)
+                    );
 
                     InputEvent* Evt = ListPush(
                         MemPool, 
@@ -3576,14 +2916,33 @@ GetEvents(Arena* MemPool, b32 Wait)
                         Event.xconfigure.window
                     );
 
-                    if (Win && !Win->ResizeDraw) {
-                        Win->PrevSyncedRect = Rng(
-                            (f32) Event.xconfigure.x,
-                            (f32) Event.xconfigure.y,
-                            (f32) (Event.xconfigure.x + Event.xconfigure.width),
-                            (f32) (Event.xconfigure.y + Event.xconfigure.height)
+                    if (!Win)
+                        break;
+
+                    int X = Event.xconfigure.x;
+                    int Y = Event.xconfigure.y;
+
+                    if (!Event.xconfigure.send_event) {
+                        Window Child = 0;
+
+                        XTranslateCoordinates(
+                            GRAPHICS_STATE->Disp,
+                            Win->Win,
+                            XDefaultRootWindow(GRAPHICS_STATE->Disp),
+                            0,
+                            0,
+                            &X,
+                            &Y,
+                            &Child
                         );
                     }
+
+                    Win->Rect = Rng(
+                        (f32) X,
+                        (f32) Y,
+                        (f32) (X + Event.xconfigure.width),
+                        (f32) (Y + Event.xconfigure.height)
+                    );
                 } break;
 
                 case Expose: {
@@ -3592,9 +2951,7 @@ GetEvents(Arena* MemPool, b32 Wait)
                     );
 
                     if (Win && !XPending(GRAPHICS_STATE->Disp)) {
-                        Win->ResizeDraw = Win->WaitingForResize;
                         Update();
-                        Win->ResizeDraw = FALSE;
 
                         if (Win->WaitingForResize) {
                             Win->WaitingForResize = FALSE;
@@ -3645,37 +3002,6 @@ GetEvents(Arena* MemPool, b32 Wait)
                     }
                 } break;
             }
-
-            if (SetMouseCursor) {
-                Window RootWin = 0;
-                Window ChildWin = 0;
-                int RootX = 0;
-                int RootY = 0;
-                int ChildX = 0;
-                int ChildY = 0;
-                unsigned int Mask = 0;
-
-                if (
-                    XQueryPointer(
-                        GRAPHICS_STATE->Disp,
-                        XDefaultRootWindow(GRAPHICS_STATE->Disp),
-                        &RootWin,
-                        &ChildWin,
-                        &RootX,
-                        &RootY,
-                        &ChildX,
-                        &ChildY,
-                        &Mask
-                    )
-                ) {
-                    XDefineCursor(
-                        GRAPHICS_STATE->Disp,
-                        RootWin,
-                        GRAPHICS_STATE->Cursors[GRAPHICS_STATE->PrevSetCursor]
-                    );
-                    XFlush(GRAPHICS_STATE->Disp);
-                }
-            }
         }
 
         if (!TryAgain && (Result.Count > 0 || !Wait))
@@ -3688,84 +3014,26 @@ GetEvents(Arena* MemPool, b32 Wait)
 InputModifierKind 
 GetModifiers(void)
 {
-    Window Root = 0;
-    Window Child = 0;
-    int RootX = 0;
-    int RootY = 0;
-    int WinX = 0;
-    int WinY = 0;
-    unsigned int Mask = 0;
+    InputModifierKind Result = 0;
 
-    XQueryPointer(
-        GRAPHICS_STATE->Disp,
-        XDefaultRootWindow(GRAPHICS_STATE->Disp),
-        &Root,
-        &Child,
-        &RootX,
-        &RootY,
-        &WinX,
-        &WinY,
-        &Mask
-    );
+    if (KeyIsDown(INPUT_KIND_SHIFT))
+        Result |= INPUT_MOD_KIND_SHIFT;
 
-    return InputModifierKindFromX11State(Mask);
+    if (KeyIsDown(INPUT_KIND_CTRL))
+        Result |= INPUT_MOD_KIND_CTRL;
+
+    if (KeyIsDown(INPUT_KIND_ALT))
+        Result |= INPUT_MOD_KIND_ALT;
+
+    return Result;
 }
 
 b32 
 KeyIsDown(InputKind Input)
 {
-    b32 Result = FALSE;
-
-    switch (Input) {
-        case INPUT_KIND_LEFT_MOUSE_BTN:
-        case INPUT_KIND_MIDDLE_MOUSE_BTN:
-        case INPUT_KIND_RIGHT_MOUSE_BTN: {
-            Window Root = 0;
-            Window Child = 0;
-            int RootX = 0;
-            int RootY = 0;
-            int WinX = 0;
-            int WinY = 0;
-            unsigned int Mask = 0;
-
-            XQueryPointer(
-                GRAPHICS_STATE->Disp,
-                XDefaultRootWindow(GRAPHICS_STATE->Disp),
-                &Root,
-                &Child,
-                &RootX,
-                &RootY,
-                &WinX,
-                &WinY,
-                &Mask
-            );
-
-            unsigned int ButtonMask = (
-                Input == INPUT_KIND_LEFT_MOUSE_BTN 
-                    ? Button1Mask 
-                    : Input == INPUT_KIND_MIDDLE_MOUSE_BTN 
-                        ? Button2Mask
-                        : Button3Mask
-            );
-
-            Result = !!(Mask & ButtonMask);
-        } break;
-
-        default: {
-            KeySym Key = KeySymFromInputKind(Input);
-
-            if (Key) {
-                KeyCode Code = XKeysymToKeycode(GRAPHICS_STATE->Disp, Key);
-
-                if (Code) {
-                    char Keys[32] = {};
-
-                    XQueryKeymap(GRAPHICS_STATE->Disp, Keys);
-                    Result = !!(Keys[Code >> 3] & (1 << (Code & 7)));
-                }
-            }
-        } break;
-    }
+    b32 Result = !!(
+        GRAPHICS_STATE->KeyDownState[Input / 64] & (1ULL << (Input % 64))
+    );
 
     return Result;
 }
@@ -3778,30 +3046,9 @@ GetMousePosition(Handle WindowHandle)
     if (WindowHandle == EMPTY_HANDLE_VALUE)
         return Result;
 
-    LinuxWindow* Win = (LinuxWindow*) PTR_FROM_INT(WindowHandle.V[0]);
-    Window Root = 0;
-    Window Child = 0;
-    int RootX = 0;
-    int RootY = 0;
-    int WinX = 0;
-    int WinY = 0;
-    unsigned int Mask = 0;
+    LinuxWindow* SystemWindow = (LinuxWindow*) PTR_FROM_INT(WindowHandle.V[0]);
 
-    if (
-        XQueryPointer(
-            GRAPHICS_STATE->Disp,
-            Win->Win,
-            &Root,
-            &Child,
-            &RootX,
-            &RootY,
-            &WinX,
-            &WinY,
-            &Mask
-        )
-    ) {
-        Result = Vec((f32) WinX, (f32) WinY);
-    }
+    Result = SystemWindow->MousePosition;
 
     return Result;
 }
@@ -3819,14 +3066,19 @@ SetCursorKind(CursorKind Cursor)
         Win; 
         Win = Win->Next
     ) {
-        XDefineCursor(
-            GRAPHICS_STATE->Disp, 
-            Win->Win, 
-            GRAPHICS_STATE->Cursors[Cursor]
-        );
-    }
+        CursorKind Shown = (Win->EdgeCursor < CURSOR_KIND_COUNT)
+            ? Win->EdgeCursor
+            : Cursor;
 
-    XFlush(GRAPHICS_STATE->Disp);
+        if (Shown != Win->ShownCursor) {
+            Win->ShownCursor = Shown;
+            XDefineCursor(
+                GRAPHICS_STATE->Disp, 
+                Win->Win, 
+                GRAPHICS_STATE->Cursors[Shown]
+            );
+        }
+    }
 }
 
 void 
