@@ -23,24 +23,18 @@ struct AppTextViewState {
 
 
 struct AppCodeViewState {
-    b32           IsInitialised;
-    i64           PreferredColumn;
-    TEXTPatchList Patches;
-    Arena*        PatchesMemPool;
-    u128          PatchesBaseHash;
-    CKey          TextKey;
-    u128          SavedHash;
-    u64           UndoDepth;
-    u64           UndoSubmitCount;
-    i64           RollbackPending;
-    b32           SavePending;
-    i64           GotoLineNumber;
-    b32           InitialCentre;
-    b32           CentreCursor;
-    b32           ContainCursor;
-    Arena*        FindTextMemPool;
-    Str8          FindTextForward;
-    Str8          FindTextBackward;
+    b32    IsInitialised;
+    i64    PreferredColumn;
+    CKey   TextKey;
+    u64    SeenGeneration;
+    b32    SavePending;
+    i64    GotoLineNumber;
+    b32    InitialCentre;
+    b32    CentreCursor;
+    b32    ContainCursor;
+    Arena* FindTextMemPool;
+    Str8   FindTextForward;
+    Str8   FindTextBackward;
 };
 
 struct AppCodeSliceParams {
@@ -72,7 +66,7 @@ struct AppCodeSliceSignal {
 
 
 // @functions___________________________________________________________________
-void AppCodeViewBuild(Arena* MemPool, AppCodeViewState* CV, r2f32 Rect, Str8 TextData, TEXTTextInfo* TextInfo);
+void AppCodeViewBuild(Arena* MemPool, AppCodeViewState* CV, r2f32 Rect, u128 TextHash, Str8 TextData, TEXTTextInfo* TextInfo, TEXTPatchList* Patches);
 AppCodeSliceSignal AppCodeSlice(AppCodeSliceParams* Params, u64* Cursor, u64* Mark, i64* PreferredColumn, Str8 String);
 
 APP_VIEW_UI_FUNC_DEF(Text);

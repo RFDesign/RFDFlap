@@ -3,7 +3,6 @@
 #include "nc_memory.h"
 #include "nc_atomics.h"
 
-#include "flv_symbol_table.h"
 #include "flv_lexer.h"
 #include "flv_compiler.h"
 

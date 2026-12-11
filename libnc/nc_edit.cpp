@@ -1,3 +1,8 @@
+#include "nc_edit.h"
+#include "nc_sync.h"
+#include "nc_memory.h"
+#include "nc_text.h"
+
 EditShared* EDIT_SHARED = NULL;
 
 void 
@@ -11,240 +16,235 @@ EditInit(void)
         1
     );
     EDIT_SHARED->MemPool = MemPool;
-    EDIT_SHARED->SlotsCount = 256;
-    EDIT_SHARED->StripesCount = MIN(
-        EDIT_SHARED->SlotsCount,
-        GetSystemProperties()->LogicalProcessorCount
+    EDIT_SHARED->Root = CRootAlloc();
+    EDIT_SHARED->RWMtx = RWMutexAlloc();
+    EDIT_SHARED->CondVar = CondVarAlloc();
+    EDIT_SHARED->Thread = ThreadLaunch(
+        EditMutateThreadEntryPoint,
+        NULL
     );
-    EDIT_SHARED->Slots = ArenaPushArrayZero(
-        MemPool,
-        EditSlot,
-        EDIT_SHARED->SlotsCount
-    );
-    EDIT_SHARED->Stripes = ArenaPushArrayZero(
-        MemPool,
-        EditStripe,
-        EDIT_SHARED->StripesCount
-    );
+}
 
-    for (u64 Index = 0; Index < EDIT_SHARED->StripesCount; ++Index) {
-        EDIT_SHARED->Stripes[Index].MemPool = ArenaAlloc();
-        EDIT_SHARED->Stripes[Index].RWMtx = RWMutexAlloc();
+EditNode* 
+EditNodeFromKey(
+    CKey Key, 
+    OUT u128* VersionHash, 
+    OUT u64* AppliedGeneration
+) {
+    EditNode* Result = NULL;
+
+    LOCK_SCOPE_R(EDIT_SHARED->RWMtx) {
+        for (
+            Result = EDIT_SHARED->Head;
+            Result && Result->Key != Key;
+            Result = Result->Next
+        );
+
+        if (Result) {
+            *VersionHash = Result->VersionHash;
+            *AppliedGeneration = Result->AppliedGeneration;
+        }
     }
 
-    EDIT_SHARED->MutateThreadsCount = MIN(
-        GetSystemProperties()->LogicalProcessorCount,
-        4
-    );
-    EDIT_SHARED->MutateThreads = ArenaPushArrayZero(
-        MemPool,
-        EditMutateThread,
-        EDIT_SHARED->MutateThreadsCount
-    );
-
-    for (u64 Index = 0; Index < EDIT_SHARED->MutateThreadsCount; ++Index) {
-        EDIT_SHARED->MutateThreads[Index].RingSize = KB(64);
-        EDIT_SHARED->MutateThreads[Index].RingBase = ArenaPushArray(
-            MemPool,
-            u8,
-            EDIT_SHARED->MutateThreads[Index].RingSize
-        );
-        EDIT_SHARED->MutateThreads[Index].CondVar = CondVarAlloc();
-        EDIT_SHARED->MutateThreads[Index].Mtx = MutexAlloc();
-        EDIT_SHARED->MutateThreads[Index].Thread = ThreadLaunch(
-            EditMutateThreadEntryPoint,
-            &EDIT_SHARED->MutateThreads[Index]
-        );
-    }
+    return Result;
 }
 
 void 
-EditPushOp(CKey BufferKey, EditOp Op)
-{
-    u64 BufferHash = Hash(Str8Struct(&BufferKey));
-    EditMutateThread* Thread = &EDIT_SHARED->MutateThreads[
-        BufferHash % EDIT_SHARED->MutateThreadsCount
-    ];
+EditPushOp(
+    CKey Key, 
+    EditOp Op, 
+    i64 Rollback, 
+    u128 BaseHash, 
+    Str8 BaseData
+) {
+    LOCK_SCOPE_W(EDIT_SHARED->RWMtx) {
+        EditNode* Node = EDIT_SHARED->Head;
+        EditOp* Source = NULL;
 
-    EditEnqueueOp(Thread, BufferKey, Op);
-}
+        // NOTE(nc): find our guy
+        for ( ; Node && Node->Key != Key; Node = Node->Next);
 
-void 
-EditEnqueueOp(EditMutateThread* Thread, CKey BufferKey, EditOp Op)
-{
-    LOCK_SCOPE(Thread->Mtx) {
-        for (;;) {
-            u64 UnconsumedSize = Thread->RingWritePosition - Thread->RingReadPosition;
-            u64 AvailableSize = Thread->RingSize - UnconsumedSize;
-            u64 RequiredSize = (
-                sizeof(BufferKey) + 
-                sizeof(Op.Range) + 
-                sizeof(Op.Replace.Size) + 
-                Op.Replace.Size
+        if (!Node && !Rollback) {
+            Node = ArenaPushArrayZero(
+                EDIT_SHARED->MemPool,
+                EditNode,
+                1
+            );
+            Node->Key = Key;
+            Node->MemPool = ArenaAlloc();
+            Node->OpsMemPool = ArenaAllocEx(GB(1));
+            Node->Ops = (EditOp*) ArenaExBase(Node->OpsMemPool);
+            Node->VersionHash = BaseHash;
+            Node->SavedHash = BaseHash;
+            SLL_STACK_PUSH(EDIT_SHARED->Head, Node);
+
+            if (CHashFromKey(Key, 0) != BaseHash)
+                CSubmitData(Key, NULL, BaseData);
+        }
+
+        if (
+            Node && 
+            Rollback > 0 && 
+            Node->HeadUndo
+        ) {
+            Source = &Node->Ops[Node->HeadUndo - 1];
+            Op.Range = Rng(
+                Source->Range.Min,
+                Source->Range.Min + Source->Replace.Size
+            );
+            Op.Replace = Source->Removed;
+            Op.Removed = Source->Replace;
+            Node->HeadUndo = Source->Prev;
+            Source->Prev = Node->HeadRedo;
+            Node->HeadRedo = (u64) (Source - Node->Ops) + 1;
+        }
+
+        if (
+            Node && 
+            Rollback < 0 && 
+            Node->HeadRedo
+        ) {
+            Source = &Node->Ops[Node->HeadRedo - 1];
+            Op =  *Source;
+            Node->HeadRedo = Source->Prev;
+        }
+
+        if (
+            Node && 
+            (
+                Source || 
+                !Rollback
+            )
+        ) {
+            EditOp* NewOp = ArenaPushArrayZero(
+                Node->OpsMemPool,
+                EditOp,
+                1
             );
 
-            if (AvailableSize >= RequiredSize) {
-                Thread->RingWritePosition += ByteRingWrappedWriteStruct(
-                    Thread->RingBase,
-                    Thread->RingSize,
-                    Thread->RingWritePosition,
-                    &BufferKey
+            if (!Rollback) {
+                Op.Replace = ArenaPushStrCpy(
+                    Node->MemPool,
+                    Op.Replace
                 );
-                Thread->RingWritePosition += ByteRingWrappedWriteStruct(
-                    Thread->RingBase,
-                    Thread->RingSize,
-                    Thread->RingWritePosition,
-                    &Op.Range
+                Op.Removed = ArenaPushStrCpy(
+                    Node->MemPool,
+                    Op.Removed
                 );
-                Thread->RingWritePosition += ByteRingWrappedWriteStruct(
-                    Thread->RingBase,
-                    Thread->RingSize,
-                    Thread->RingWritePosition,
-                    &Op.Replace.Size
-                );
-                Thread->RingWritePosition += ByteRingWrappedWrite(
-                    Thread->RingBase,
-                    Thread->RingSize,
-                    Thread->RingWritePosition,
-                    Op.Replace.Str,
-                    Op.Replace.Size
-                );
-                break;
+                Node->HeadRedo = 0;
             }
 
-            CondVarWait(Thread->CondVar, Thread->Mtx, U64_MAX);
+            if (Rollback <= 0) {
+                Op.Prev = Node->HeadUndo;
+                Node->HeadUndo = Node->Generation + 1;
+            }
+
+            *NewOp = Op;
+            ++Node->Generation;
         }
     }
 
-    CondVarBroadcast(Thread->CondVar);
-}
-
-void 
-EditDequeueOp(
-    Arena* MemPool, 
-    EditMutateThread* Thread, 
-    OUT CKey* BufferKey, 
-    OUT EditOp* Op
-) {
-    LOCK_SCOPE(Thread->Mtx) {
-        for (;;) {
-            u64 UnconsumedSize = Thread->RingWritePosition - Thread->RingReadPosition;
-
-            if (
-                UnconsumedSize >= (
-                    sizeof(*BufferKey) + 
-                    sizeof(Op->Range) + 
-                    sizeof(Op->Replace.Size)
-                )
-            ) {
-                Thread->RingReadPosition += ByteRingWrappedReadStruct(
-                    Thread->RingBase,
-                    Thread->RingSize,
-                    Thread->RingReadPosition,
-                    BufferKey
-                );
-                Thread->RingReadPosition += ByteRingWrappedReadStruct(
-                    Thread->RingBase,
-                    Thread->RingSize,
-                    Thread->RingReadPosition,
-                    &Op->Range
-                );
-                Thread->RingReadPosition += ByteRingWrappedReadStruct(
-                    Thread->RingBase,
-                    Thread->RingSize,
-                    Thread->RingReadPosition,
-                    &Op->Replace.Size
-                );
-                Op->Replace.Str = ArenaPushArray(
-                    MemPool,
-                    u8,
-                    Op->Replace.Size
-                );
-                Thread->RingReadPosition += ByteRingWrappedRead(
-                    Thread->RingBase,
-                    Thread->RingSize,
-                    Thread->RingReadPosition,
-                    Op->Replace.Str,
-                    Op->Replace.Size
-                );
-                break;
-            }
-
-            CondVarWait(Thread->CondVar, Thread->Mtx, U64_MAX);
-        }
-    }
-
-    CondVarBroadcast(Thread->CondVar);
+    CondVarBroadcast(EDIT_SHARED->CondVar);
 }
 
 void 
 EditMutateThreadEntryPoint(void* Params)
 {
-    EditMutateThread* MutateThread = (EditMutateThread*) Params;
+    UNUSED(Params);
 
-    ThreadSetName(
-        "[EDIT_MUTATE_THREAD_%llu]",
-        (u64) (MutateThread - EDIT_SHARED->MutateThreads)
-    );
+    ThreadSetName("[EDIT_MUTATE_THREAD]"_s8);
 
     for (;;) {
         TempArena Scratch = GetScratch(NULL, 0);
+        EditNode* Node = NULL;
+        u64 Generation = 0;
+        u64 Applied = 0;
+        u128 VersionHash = {};
+
+        LOCK_SCOPE_R(EDIT_SHARED->RWMtx) {
+            for (;;) {
+                for (
+                    Node = EDIT_SHARED->Head; 
+                    Node && Node->AppliedGeneration == Node->Generation; 
+                    Node = Node->Next
+                );
+
+                if (Node)
+                    break;
+
+                CondVarWaitR(
+                    EDIT_SHARED->CondVar,
+                    EDIT_SHARED->RWMtx,
+                    U64_MAX
+                );
+            }
+
+            Generation = Node->Generation;
+            Applied = Node->AppliedGeneration;
+            VersionHash = Node->VersionHash;
+        }
+
         Access* Acc = AccessOpen();
-        CKey BufferKey = {};
-        EditOp Op = {};
+        Str8 Data = CDataFromHash(Acc, VersionHash);
+        Arena* MemPool = NULL;
 
-        EditDequeueOp(Scratch.MemPool, MutateThread, &BufferKey, &Op);
-
-        u128 BufferHash = CHashFromKey(BufferKey, 0);
-        Str8 Data = CDataFromHash(Acc, BufferHash);
-
-        Op.Range.Min = MIN(Op.Range.Min, Data.Size);
-        Op.Range.Max = MIN(Op.Range.Max, Data.Size);
-
-        if (
-            Op.Range.Max != Op.Range.Min ||
-            Op.Replace.Size
-        ) {
-            u64 NewDataSize = Data.Size + Op.Replace.Size - Length(Op.Range);
-            Arena* MemPool = ArenaAlloc(
-                __Params.CommitSize = NewDataSize + ARENA_HEADER_SIZE,
-                __Params.ReserveSize = NewDataSize + ARENA_HEADER_SIZE
+        for (u64 Index = Applied; Index < Generation; ++Index) {
+            EditOp* Op = &Node->Ops[Index];
+            r1u64 Range = Rng(
+                MIN(Op->Range.Min, Data.Size),
+                MIN(Op->Range.Max, Data.Size)
             );
-            u8* NewDataBase = ArenaPushArray(
-                MemPool,
-                u8,
-                NewDataSize
-            );
-            Str8 PreReplaceData = StrSub(Data, Rng(0ULL, Op.Range.Min));
-            Str8 PostReplaceData = StrSub(Data, Rng(Op.Range.Max, Data.Size));
+            Arena* Dst = Scratch.MemPool;
+            Str8 Next = {};
 
-            if (PreReplaceData.Size) {
+            Next.Size = Data.Size + Op->Replace.Size - Length(Range);
+
+            if (Index + 1 == Generation) {
+                MemPool = ArenaAlloc(
+                    __Params.CommitSize = Next.Size + ARENA_HEADER_SIZE,
+                    __Params.ReserveSize = Next.Size + ARENA_HEADER_SIZE
+                );
+                Dst = MemPool;
+            }
+
+            Next.Str = ArenaPushArray(Dst, u8, Next.Size);
+
+            if (Range.Min)
+                MemCpy(Next.Str, Data.Str, Range.Min);
+
+            if (Op->Replace.Size) {
                 MemCpy(
-                    NewDataBase,
-                    PreReplaceData.Str,
-                    PreReplaceData.Size
+                    Next.Str + Range.Min,
+                    Op->Replace.Str,
+                    Op->Replace.Size
                 );
             }
 
-            if (Op.Replace.Size) {
+            if (Data.Size > Range.Max) {
                 MemCpy(
-                    NewDataBase + PreReplaceData.Size,
-                    Op.Replace.Str,
-                    Op.Replace.Size
+                    Next.Str + Range.Min + Op->Replace.Size,
+                    Data.Str + Range.Max,
+                    Data.Size - Range.Max
                 );
             }
 
-            if (PostReplaceData.Size) {
-                MemCpy(
-                    NewDataBase + PreReplaceData.Size + Op.Replace.Size,
-                    PostReplaceData.Str,
-                    PostReplaceData.Size
-                );
-            }
+            Data = Next;
+        }
 
-            Str8 NewData = Str(NewDataBase, NewDataSize);
+        u128 NewHash = CSubmitData(Node->Key, &MemPool, Data);
 
-            CSubmitData(BufferKey, &MemPool, NewData);
+        OCObjectFromKey(
+            Acc,
+            Str8Struct(&NewHash),
+            TEXTObjectCreate,
+            TEXTObjectDestroy,
+            U64_MAX,
+            __Params.Flags = OC_HIGH_PRIORITY
+        );
+
+        LOCK_SCOPE_W(EDIT_SHARED->RWMtx) {
+            Node->VersionHash = NewHash;
+            Node->AppliedGeneration = Generation;
         }
 
         AccessClose(Acc);

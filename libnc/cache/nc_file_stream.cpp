@@ -270,6 +270,11 @@ FSWriteFile(Str8 Path, Str8 Data)
             if (StrMatch(N->Path, Path, 0)) {
                 N->LastModifiedTimestamp = Props.Modified;
                 N->Size = Props.Size;
+                ++N->Generation;
+                AtomicIncFetchU64(
+                    &FS_SHARED->ChangeGeneration,
+                    MEM_ORDER_SEQ_CST
+                );
                 break;
             }
         }

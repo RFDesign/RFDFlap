@@ -987,8 +987,10 @@ AppCodeViewBuild(
     Arena* MemPool,
     AppCodeViewState* CV,
     r2f32 Rect,
+    u128 TextHash,
     Str8 TextData,
-    TEXTTextInfo* TextInfo
+    TEXTTextInfo* TextInfo,
+    TEXTPatchList* Patches
 ) {
     TempArena Scratch = GetScratch(&MemPool, 1);
     UIScrollPoint2D ScrollPosition = AppViewScrollPosition();
@@ -1081,7 +1083,7 @@ AppCodeViewBuild(
         Scratch.MemPool,
         TextInfo,
         TextData,
-        &CV->Patches
+        Patches
     );
     u64 TotalLineCount = Patched.LineMap.TotalLineCount;
     b32 Snap[AXIS_2D_COUNT] = {};
@@ -1286,38 +1288,28 @@ AppCodeViewBuild(
                         EditOp Edit = {};
 
                         Edit.Range = Range;
-                        Edit.Replace = ArenaPushStrCpy(
-                            CV->PatchesMemPool,
-                            Replace
+                        Edit.Replace = ArenaPushStrCpy(MemPool, Replace);
+                        Edit.Removed = MemMapStrFromRng(
+                            Scratch.MemPool,
+                            &Patched.MemoryMap,
+                            Range
                         );
-                        EditPushOp(Registers()->TextKey, Edit);
-                        ListPush(
-                            CV->PatchesMemPool,
-                            &CV->Patches,
-                            Edit.Range,
-                            Edit.Replace
+                        EditPushOp(
+                            Registers()->TextKey,
+                            Edit,
+                            0,
+                            TextHash,
+                            TextData
                         );
+                        ListPush(MemPool, Patches, Edit.Range, Edit.Replace);
+                        ++CV->SeenGeneration;
                         Patched = TEXTPatchedFromInfoDataPatches(
                             Scratch.MemPool,
                             TextInfo,
                             TextData,
-                            &CV->Patches
+                            Patches
                         );
                         TotalLineCount = Patched.LineMap.TotalLineCount;
-
-                        TempArena Temp = ArenaBeginTemp(Scratch.MemPool);
-
-                        CV->Patches.Tail->V.Hash = BigHash(
-                            MemMapStrFromRng(
-                                Temp.MemPool,
-                                &Patched.MemoryMap,
-                                Rng((u64) 0ULL, Patched.Size)
-                            )
-                        );
-                        ArenaEndTemp(Temp);
-
-                        CV->UndoDepth = 0;
-                        CV->UndoSubmitCount = 0;
                         *Cursor = NextCursor;
                         *Mark = *Cursor;
                         CV->PreferredColumn = (i64) (
@@ -1627,7 +1619,7 @@ AppCodeViewBuild(
         VisibleLineCount
     );
     SliceParams.TextInfo = TextInfo;
-    SliceParams.Patches = &CV->Patches;
+    SliceParams.Patches = Patches;
     SliceParams.TextData = TextData;
     SliceParams.Font = CodeFont;
     SliceParams.FontSize = CodeFontSize;
@@ -1640,7 +1632,7 @@ AppCodeViewBuild(
         (f32) ScrollPosition.X.Index + FloorF32(ScrollPosition.X.Offset)
     );
 
-    if (CV->Patches.Count) {
+    if (Patches->Count) {
         r1u64 VisibleByteRange = Rng(
             TEXTRangeFromLineNumber(
                 &Patched.LineMap,
@@ -2181,10 +2173,11 @@ APP_VIEW_UI_FUNC_DEF(Text)
     if (!CV->IsInitialised) {
         CV->IsInitialised = TRUE;
         CV->FindTextMemPool = AppPushViewMemPool();
-        CV->PatchesMemPool = AppPushViewMemPool();
         CV->InitialCentre = TRUE;
         CV->CentreCursor = TRUE;
     }
+
+    i64 Rollback = 0;
 
     for (AppCommand* Cmd = NULL; AppNextViewCommand(&Cmd); ) {
         AppCommandKind Kind = AppCommandKindFromStr(Cmd->Name);
@@ -2195,10 +2188,10 @@ APP_VIEW_UI_FUNC_DEF(Text)
             AppStoreViewExprStr(AppEvalStrFromFilePath(Scratch.MemPool, Dst));
 
         if (Kind == APP_COMMAND_KIND_UNDO)
-            ++CV->RollbackPending;
+            ++Rollback;
 
         if (Kind == APP_COMMAND_KIND_REDO)
-            --CV->RollbackPending;
+            --Rollback;
 
         if (Kind == APP_COMMAND_KIND_SAVE)
             CV->SavePending = TRUE;
@@ -2218,132 +2211,92 @@ APP_VIEW_UI_FUNC_DEF(Text)
         TextRange.Max = U64_MAX;
     }
 
-    Registers()->TextKey = AppKeyFromEvalSpaceRange(
-        Eval.Space,
-        TextRange,
-        TRUE
+    CKey FileKey = AppKeyFromEvalSpaceRange(Eval.Space, TextRange, TRUE);
+    b32 IsWholeFile = (
+        Eval.Space.Kind == EVAL_SPACE_KIND_FILE &&
+        !TextRange.Min &&
+        TextRange.Max == U64_MAX
     );
 
-    if (Registers()->TextKey != CV->TextKey) {
-        CV->TextKey = Registers()->TextKey;
-        CV->SavedHash = {};
-        CV->UndoDepth = 0;
-        CV->UndoSubmitCount = 0;
+    Registers()->TextKey = FileKey;
+
+    if (IsWholeFile) {
+        u128 PathHash = BigHash(Registers()->FilePath);
+
+        Registers()->TextKey = CKeyAlloc(
+            EDIT_SHARED->Root,
+            CIDAlloc(PathHash.U64[0], PathHash.U64[1])
+        );
     }
 
     u64 StoredCursor = Registers()->Cursor;
     u64 StoredMark = Registers()->Mark;
-    u128 Hash = {};
-    TEXTTextInfo Info = TEXTTextInfoFromKey(Acc, Registers()->TextKey, &Hash);
-    Str8 Data = CDataFromHash(Acc, Hash);
 
-    if (CV->SavedHash == u128{})
-        CV->SavedHash = Hash;
-
-    if (
-        CV->Patches.Count &&
-        (
-            Hash != CV->PatchesBaseHash ||
-            Hash == CV->Patches.Tail->V.Hash
-        )
-    ) {
-        TEXTPatchNode* Landed = CV->Patches.Tail;
-
-        if (Landed->V.Hash != Hash) {
-            for (
-                Landed = CV->Patches.Head;
-                Landed && Landed->V.Hash != Hash;
-                Landed = Landed->Next
-            );
-        }
-
-        for (b32 Done = FALSE; CV->Patches.Head && !Done; ) {
-            TEXTPatchNode* Node = CV->Patches.Head;
-
-            Done = (Node == Landed);
-            DLL_REMOVE(CV->Patches.Head, CV->Patches.Tail, Node);
-            --CV->Patches.Count;
-        }
-
-        CV->PatchesBaseHash = Hash;
-    }
-
-    if (!CV->Patches.Count) {
-        CV->PatchesBaseHash = Hash;
-        ArenaClear(CV->PatchesMemPool);
-    }
-
-    if (!CV->Patches.Count && CV->RollbackPending) {
-        i64 Depth = (i64) CV->UndoDepth + CV->RollbackPending;
-        u64 Rewind = CV->UndoSubmitCount + (u64) MAX((i64) 0, Depth);
-        u128 TargetHash = {};
-
-        if (Depth >= 0 && Rewind < C_KEY_HASH_HISTORY_COUNT)
-            TargetHash = CHashFromKey(Registers()->TextKey, Rewind);
-
-        Str8 Target = CDataFromHash(Acc, TargetHash);
-        Str8 Current = CDataFromHash(
-            Acc,
-            CHashFromKey(Registers()->TextKey, 0)
+    for ( ; Rollback; Rollback -= (Rollback > 0) ? 1 : -1) {
+        CV->ContainCursor = TRUE;
+        EditPushOp(
+            Registers()->TextKey, 
+            EditOp{}, 
+            Rollback, 
+            u128{}, 
+            ""_s8
         );
-
-        if (Target.Size) {
-            u64 Prefix = 0;
-
-            for (
-                ;
-                Prefix < Current.Size &&
-                Prefix < Target.Size &&
-                Current.Str[Prefix] == Target.Str[Prefix];
-                ++Prefix
-            );
-
-            Registers()->Cursor = Prefix;
-
-            if (Target.Size > Current.Size)
-                Registers()->Cursor += Target.Size - Current.Size;
-
-            Registers()->Mark = Registers()->Cursor;
-
-            Arena* MemPool = ArenaAlloc(
-                __Params.CommitSize = Target.Size + ARENA_HEADER_SIZE,
-                __Params.ReserveSize = Target.Size + ARENA_HEADER_SIZE
-            );
-            u8* Base = ArenaPushArray(MemPool, u8, Target.Size);
-
-            MemCpy(Base, Target.Str, Target.Size);
-            CSubmitData(
-                Registers()->TextKey,
-                &MemPool,
-                Str(Base, Target.Size)
-            );
-            CV->UndoDepth = (u64) Depth;
-            ++CV->UndoSubmitCount;
-            CV->ContainCursor = TRUE;
-            Info = TEXTTextInfoFromKey(Acc, Registers()->TextKey, &Hash);
-            Data = CDataFromHash(Acc, Hash);
-            CV->PatchesBaseHash = Hash;
-            AppRequestFrame();
-        }
-
-        CV->RollbackPending = 0;
     }
 
-    if (!CV->Patches.Count && CV->SavePending) {
-        u128 NewestHash = CHashFromKey(Registers()->TextKey, 0);
+    u128 Hash = {};
+    u64 Applied = 0;
+    EditNode* Buffer = EditNodeFromKey(Registers()->TextKey, &Hash, &Applied);
+    TEXTTextInfo Info = Buffer
+        ? TEXTTextInfoFromHash(Acc, Hash)
+        : TEXTTextInfoFromKey(Acc, FileKey, &Hash);
+    Str8 Data = CDataFromHash(Acc, Hash);
+    TEXTPatchList Patches = {};
 
-        if (
-            Registers()->FilePath.Size &&
-            !TextRange.Min &&
-            TextRange.Max == U64_MAX
+    if (Registers()->TextKey != CV->TextKey) {
+        CV->TextKey = Registers()->TextKey;
+        CV->SeenGeneration = Buffer ? Buffer->Generation : 0;
+    }
+
+    if (Buffer) {
+        for (
+            u64 Index = CV->SeenGeneration;
+            Index < Buffer->Generation;
+            ++Index
         ) {
-            if (
-                FSWriteFile(
-                    Registers()->FilePath,
-                    CDataFromHash(Acc, NewestHash)
-                )
-            ) {
-                CV->SavedHash = NewestHash;
+            EditOp* Op = &Buffer->Ops[Index];
+            u64* Points[2] = {
+                &Registers()->Cursor,
+                &Registers()->Mark
+            };
+
+            for (u64 Point = 0; Point < ARRAY_COUNT(Points); ++Point) {
+                u64* Offset = Points[Point];
+
+                if (*Offset >= Op->Range.Max)
+                    *Offset += Op->Replace.Size - Length(Op->Range);
+                else if (*Offset > Op->Range.Min)
+                    *Offset = Op->Range.Min + Op->Replace.Size;
+            }
+        }
+
+        CV->SeenGeneration = Buffer->Generation;
+
+        for (u64 Index = Applied; Index < Buffer->Generation; ++Index) {
+            ListPush(
+                Scratch.MemPool,
+                &Patches,
+                Buffer->Ops[Index].Range,
+                Buffer->Ops[Index].Replace
+            );
+        }
+    }
+
+    if (CV->SavePending && Patches.Count) {
+        AppRequestFrame();
+    } else if (CV->SavePending) {
+        if (Buffer && IsWholeFile) {
+            if (FSWriteFile(Registers()->FilePath, Data)) {
+                Buffer->SavedHash = Hash;
             } else {
                 LogError(
                     "Could not save `%S`",
@@ -2354,9 +2307,6 @@ APP_VIEW_UI_FUNC_DEF(Text)
 
         CV->SavePending = FALSE;
     }
-
-    if (CV->Patches.Count && (CV->SavePending || CV->RollbackPending))
-        AppRequestFrame();
 
     b32 KeyHasData = (
         Hash != u128{} && 
@@ -2451,8 +2401,10 @@ APP_VIEW_UI_FUNC_DEF(Text)
                 Scratch.MemPool, 
                 CV, 
                 CodeAreaRect, 
+                Hash,
                 Data, 
-                &Info
+                &Info,
+                &Patches
             );
         }
     }
@@ -2481,11 +2433,8 @@ APP_VIEW_UI_FUNC_DEF(Text)
                                 UISpacer(UI_PERCENT(1.0f, 0.0f));
                                 UILabel(
                                     (
-                                        CV->Patches.Count ||
-                                        CHashFromKey(
-                                            Registers()->TextKey,
-                                            0
-                                        ) != CV->SavedHash
+                                        Patches.Count ||
+                                        (Buffer && Hash != Buffer->SavedHash)
                                     )
                                         ? "(modified)"_s8
                                         : "(saved)"_s8
