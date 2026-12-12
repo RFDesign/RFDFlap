@@ -1751,7 +1751,7 @@ RendInit(CommandLine* CLI)
 }
 
 RendHandle 
-RendEquipWindow(Handle WindowHandle)
+RendEquipWindow(Handle WindowHandle, b32 IsSimple)
 {
     RendHandle Result = {};
 
@@ -1770,10 +1770,15 @@ RendEquipWindow(Handle WindowHandle)
 
         ++RendWindow->Generation;
 
-        HWND Win32WindowHandle = NULL;
-        WinWindow* Win32Window = WindowFromHandle(WindowHandle);
+        HWND Win32WindowHandle = (HWND) PTR_FROM_INT(*WindowHandle.V);
 
-        Win32WindowHandle = HWNDFromWindow(Win32Window);
+        if (!IsSimple) {
+            Win32WindowHandle = HWNDFromWindow(
+                WindowFromHandle(WindowHandle)
+            );
+        }
+
+        RendWindow->IsSimple = IsSimple;
 
         DXGI_SWAP_CHAIN_DESC1 SwapChainDescription = {};
 
@@ -2300,7 +2305,9 @@ RendBeginWindowFrame(Handle WindowHandle, RendHandle Renderer)
         LOCK_SCOPE_W(DX11_STATE->RWMtx) {
             DX11Window* Wnd = DX11WindowFromRendHandle(Renderer);
             ID3D11DeviceContext1* DevCtx = DX11_STATE->DeviceContext;
-            r2f32 ClientRect = GetWindowClientRect(WindowHandle);
+            r2f32 ClientRect = Wnd->IsSimple
+                ? GetSimpleWindowRect(WindowHandle)
+                : GetWindowClientRect(WindowHandle);
             v2i32 Resolution = {
                 (i32) (ClientRect.X1 - ClientRect.X0),
                 (i32) (ClientRect.Y1 - ClientRect.Y0)
@@ -2645,7 +2652,7 @@ RendEndWindowFrame(Handle WindowHandle, RendHandle Renderer)
 
             HRESULT HRes = Wnd->SwapChain->Vtbl->Present(
                 Wnd->SwapChain,
-                1,
+                !Wnd->IsSimple,
                 0
             );
 

@@ -14,6 +14,8 @@
     #define NC_DATA_DIR "flap_gui"
 #endif
 
+union RendHandle;
+
 // @defines____________________________________________________________________
 typedef u64 AppEvalSpaceKind;
 enum : u64 {
@@ -777,6 +779,11 @@ struct AppWindowState {
     f32                       ErrorT;
     UIEventList               UIEvents;
     DBucket*                  DrawBucket;
+    Handle                    OverhangSurfaces[5];
+    union RendHandle          OverhangRends[5];
+    r2f32                     OverhangRects[5];
+    DBucket*                  OverhangBuckets[5];
+    u64                       OverhangCount;
     u64                       AutoCompletePrevFrameIndex;
     Arena*                    AutoCompleteMemPool;
     AppRegisters*             AutoCompleteRegs;
@@ -859,7 +866,6 @@ struct AppState {
     AppRegisters*       DragDropRegisters;
     AppRegistersSlot    DragDropRegistersSlot;
     AppDragDropState    DragDropState;
-    // AppNameChunkNode*   FreeNameChunks[ARRAY_COUNT(CFG_STRING_BUCKET_CHUNK_SIZES)];
     ConfigState*        Config;
     ConfigSchemaTable*  CfgSchemaTable;
     ConfigNode*         RootConfig;
@@ -887,13 +893,6 @@ struct BindingTableEntry {
     Str8          String;
     ConfigBinding Binding;
 };
-
-// struct AppQueryExpression {
-//     AppQueryExpressionKind Kind;
-//     ConfigID               ConfigID;
-//     Str8                   ChildPath;
-//     Str8                   RawExpression;
-// };
 
 struct AppQueryResult {
     Str8                 String;

@@ -6,6 +6,7 @@
 #include "opengl_glx.h"
 
 GLXContext OGLContext = NULL;
+GLXFBConfig OGLFramebufferConfig = NULL;
 
 vproc* 
 OGLLoadProcedure(char* Name)
@@ -88,6 +89,8 @@ OGLInit(CommandLine* CLI)
 
     GLXFBConfig FramebufferConfig = *FramebufferConfigs;
 
+    OGLFramebufferConfig = FramebufferConfig;
+
     XFree(FramebufferConfigs);
 
     {
@@ -149,9 +152,17 @@ OGLInit(CommandLine* CLI)
 }
 
 RendHandle 
-OGLEquipWindow(Handle WindowHandle)
+OGLEquipWindow(Handle WindowHandle, b32 IsSimple)
 {
-    LinuxWindow* Window = (LinuxWindow*) PTR_FROM_INT(WindowHandle.V[0]);
+    XID XWindow = IsSimple
+        ? ((LinuxSimpleWindow*) PTR_FROM_INT(WindowHandle.V[0]))->Win
+        : ((LinuxWindow*) PTR_FROM_INT(WindowHandle.V[0]))->Win;
+    GLXWindow Drawable = glXCreateWindow(
+        GRAPHICS_STATE->Disp,
+        OGLFramebufferConfig,
+        XWindow,
+        NULL
+    );
     char const* ExtensionsCStr = glXQueryExtensionsString(
         GRAPHICS_STATE->Disp,
         DefaultScreen(GRAPHICS_STATE->Disp)
@@ -163,32 +174,50 @@ OGLEquipWindow(Handle WindowHandle)
         (u8*) "glXSwapIntervalEXT"
     );
 
-    glXMakeCurrent(GRAPHICS_STATE->Disp, Window->Win, OGLContext);
+    if (!glXMakeCurrent(GRAPHICS_STATE->Disp, Drawable, OGLContext)) {
+        LogError(
+            "[OPENGL] glXMakeCurrent failed for glx window 0x%llx",
+            (u64) Drawable
+        );
+    }
 
     if (
         GLXSwapIntervalEXTFunc &&
-        StrFindSubStr(Extensions, "GLX_EXT_swap_control"_s8, 0, 0) < Extensions.Size
+        StrFindSubStr(
+            Extensions, 
+            "GLX_EXT_swap_control"_s8, 
+            0, 
+            0
+        ) < Extensions.Size
     ) {
-        GLXSwapIntervalEXTFunc(GRAPHICS_STATE->Disp, Window->Win, 1);
+        GLXSwapIntervalEXTFunc(
+            GRAPHICS_STATE->Disp, 
+            Drawable, 
+            !IsSimple
+        );
     }
 
-    RendHandle Result = {};
+    RendHandle Result = {
+        (u64) Drawable
+    };
 
     return Result;
 }
 
 void 
 OGLUnequipWindow(Handle WindowHandle, RendHandle Renderer)
-{}
+{
+    glXDestroyWindow(GRAPHICS_STATE->Disp, (GLXWindow) Renderer.U64[0]);
+}
 
 void 
 OGLSelectWindow(Handle WindowHandle, RendHandle Renderer)
 {
-    LinuxWindow* Window = (LinuxWindow*) PTR_FROM_INT(WindowHandle.V[0]);
+    OGLWindow* RendWindow = (OGLWindow*) PTR_FROM_INT(Renderer.U64[0]);
 
     glXMakeCurrent(
         GRAPHICS_STATE->Disp,
-        Window->Win,
+        (XID) RendWindow->Handle.U64[0],
         OGLContext
     );
     glDrawBuffer(GL_BACK);
@@ -197,7 +226,10 @@ OGLSelectWindow(Handle WindowHandle, RendHandle Renderer)
 void 
 OGLSwapWindow(Handle WindowHandle, RendHandle Renderer)
 {
-    LinuxWindow* Window = (LinuxWindow*) PTR_FROM_INT(WindowHandle.V[0]);
+    OGLWindow* RendWindow = (OGLWindow*) PTR_FROM_INT(Renderer.U64[0]);
 
-    glXSwapBuffers(GRAPHICS_STATE->Disp, Window->Win);
+    glXSwapBuffers(
+        GRAPHICS_STATE->Disp, 
+        (XID) RendWindow->Handle.U64[0]
+    );
 }

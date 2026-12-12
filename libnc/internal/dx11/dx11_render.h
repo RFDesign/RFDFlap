@@ -118,6 +118,7 @@ struct DX11Window {
     ID3D11Texture2D*          Capture;
     r2i32                     CaptureRect;
     b32                       IsCapturePending;
+    b32                       IsSimple;
 };
 
 struct DX11FlushBuffer {

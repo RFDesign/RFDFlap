@@ -980,6 +980,90 @@ WinWindowFunc(HWND WindowHandle, UINT Message, WPARAM WParam, LPARAM LParam)
     return Result;
 }
 
+LRESULT 
+WinSimpleWindowFunc(HWND WindowHandle, UINT Message, WPARAM WParam, LPARAM LParam)
+{
+    LRESULT Result = 0;
+    InputEvent* Event = NULL;
+
+    if (!GRAPHICS_MEMPOOL) {
+        Result = DefWindowProcW(WindowHandle, Message, WParam, LParam);
+
+        return Result;
+    }
+
+    switch (Message) {
+        default: {
+            Result = DefWindowProcW(WindowHandle, Message, WParam, LParam);
+        } break;
+
+        case WM_MOUSEACTIVATE: {
+            Result = MA_NOACTIVATE;
+        } break;
+
+        case WM_SETCURSOR: {
+            SetCursor(GRAPHICS_STATE->Cursor);
+            Result = TRUE;
+        } break;
+
+        case WM_MOUSEMOVE: {
+            Event = ListPush(GRAPHICS_MEMPOOL, &EVENT_LIST, EVENT_KIND_MOUSE_MOVE);
+            Event->Position.X = (f32) (i16) LOWORD(LParam);
+            Event->Position.Y = (f32) (i16) HIWORD(LParam);
+        } break;
+
+        case WM_LBUTTONDOWN:
+        case WM_MBUTTONDOWN:
+        case WM_RBUTTONDOWN: {
+            Event = ListPush(GRAPHICS_MEMPOOL, &EVENT_LIST, EVENT_KIND_PRESS);
+            Event->Input = (Message == WM_LBUTTONDOWN)
+                ? INPUT_KIND_LEFT_MOUSE_BTN
+                : (Message == WM_MBUTTONDOWN)
+                    ? INPUT_KIND_MIDDLE_MOUSE_BTN
+                    : INPUT_KIND_RIGHT_MOUSE_BTN;
+            Event->Position.X = (f32) (i16) LOWORD(LParam);
+            Event->Position.Y = (f32) (i16) HIWORD(LParam);
+            SetCapture(GetWindow(WindowHandle, GW_OWNER));
+        } break;
+
+        case WM_LBUTTONUP:
+        case WM_MBUTTONUP:
+        case WM_RBUTTONUP: {
+            Event = ListPush(GRAPHICS_MEMPOOL, &EVENT_LIST, EVENT_KIND_RELEASE);
+            Event->Input = (Message == WM_LBUTTONUP)
+                ? INPUT_KIND_LEFT_MOUSE_BTN
+                : (Message == WM_MBUTTONUP)
+                    ? INPUT_KIND_MIDDLE_MOUSE_BTN
+                    : INPUT_KIND_RIGHT_MOUSE_BTN;
+            Event->Position.X = (f32) (i16) LOWORD(LParam);
+            Event->Position.Y = (f32) (i16) HIWORD(LParam);
+        } break;
+
+        case WM_MOUSEWHEEL: {
+            i16 WheelDelta = HIWORD(WParam);
+            POINT Point = {};
+
+            Point.x = (i32)(i16) LOWORD(LParam);
+            Point.y = (i32)(i16) HIWORD(LParam);
+            ScreenToClient(WindowHandle, &Point);
+            Event = ListPush(GRAPHICS_MEMPOOL, &EVENT_LIST, EVENT_KIND_SCROLL);
+            Event->Position.X = (f32) Point.x;
+            Event->Position.Y = (f32) Point.y;
+            Event->PositionDelta = Vec(0.0f, -(f32) WheelDelta);
+            Event->Input = (WheelDelta > 0)
+                ? INPUT_KIND_SCROLL_UP
+                : INPUT_KIND_SCROLL_DOWN;
+        } break;
+    }
+
+    if (Event) {
+        *Event->WindowHandle.V = INT_FROM_PTR(WindowHandle);
+        Event->Modifier = GetModifiers();
+    }
+
+    return Result;
+}
+
 BOOL 
 WinGatherMonitorsFunc(HMONITOR MonitorHandle, HDC MonitorDescriptor, LPRECT Rect, LPARAM BundlePtr)
 {
@@ -1111,6 +1195,15 @@ GraphicsInit(void)
     ATOM WindowAtom = RegisterClassExW(&WindowClass);
 
     UNUSED(WindowAtom);
+
+    WNDCLASSEXW SimpleWindowClass = {};
+
+    SimpleWindowClass.cbSize = sizeof(SimpleWindowClass);
+    SimpleWindowClass.lpfnWndProc = WinSimpleWindowFunc;
+    SimpleWindowClass.hInstance = GRAPHICS_STATE->Instance;
+    SimpleWindowClass.lpszClassName = TEXT("SimpleGraphicalWindow");
+    SimpleWindowClass.hCursor = LoadCursorW(NULL, IDC_ARROW);
+    RegisterClassExW(&SimpleWindowClass);
     GRAPHICS_STATE->Properties.DoubleClickTime = GetDoubleClickTime() / 1000.0f;
     GRAPHICS_STATE->Properties.CaretBlinkTime = GetCaretBlinkTime() / 1000.0f;
 
@@ -1749,6 +1842,75 @@ GetWindowDPI(Handle WindowHandle)
     return Result;
 }
 
+Handle 
+SimpleWindowOpen(Handle Above)
+{
+    WinWindow* AboveWindow = WindowFromHandle(Above);
+    HWND WindowHandle = CreateWindowExW(
+        WS_EX_TOOLWINDOW | WS_EX_NOACTIVATE | WS_EX_NOREDIRECTIONBITMAP,
+        TEXT("SimpleGraphicalWindow"),
+        NULL,
+        WS_POPUP,
+        0,
+        0,
+        1,
+        1,
+        AboveWindow 
+            ? AboveWindow->WindowHandle 
+            : NULL,
+        NULL,
+        GRAPHICS_STATE->Instance,
+        NULL
+    );
+    Handle Result = {};
+
+    *Result.V = INT_FROM_PTR(WindowHandle);
+
+    return Result;
+}
+
+void 
+SimpleWindowClose(Handle SimpleWindowHandle)
+{
+    HWND WindowHandle = (HWND) PTR_FROM_INT(*SimpleWindowHandle.V);
+
+    DestroyWindow(WindowHandle);
+}
+
+void 
+SimpleWindowSetRect(Handle SimpleWindowHandle, r2f32 ScreenRect)
+{
+    HWND WindowHandle = (HWND) PTR_FROM_INT(*SimpleWindowHandle.V);
+    v2f32 Size = Length(ScreenRect);
+
+    if (Size.X > 0.0f && Size.Y > 0.0f) {
+        SetWindowPos(
+            WindowHandle,
+            NULL,
+            (i32) ScreenRect.X0,
+            (i32) ScreenRect.Y0,
+            (i32) Size.X,
+            (i32) Size.Y,
+            SWP_NOACTIVATE | SWP_NOZORDER | SWP_NOOWNERZORDER | SWP_SHOWWINDOW
+        );
+    } else {
+        ShowWindow(WindowHandle, SW_HIDE);
+    }
+}
+
+r2f32 
+GetSimpleWindowRect(Handle SimpleWindowHandle)
+{
+    r2f32 Result = {};
+    HWND WindowHandle = (HWND) PTR_FROM_INT(*SimpleWindowHandle.V);
+    RECT Rect = {};
+
+    if (IsWindowVisible(WindowHandle) && GetWindowRect(WindowHandle, &Rect))
+        Result = Rng(Rect);
+
+    return Result;
+}
+
 HandleArray 
 ArenaPushMonitorArray(Arena* MemPool)
 {
@@ -1832,6 +1994,22 @@ GetMonitorDimensions(Handle MonitorHandle)
         Result.X = Info.rcWork.right - Info.rcWork.left;
         Result.Y = Info.rcWork.bottom - Info.rcWork.top;
     }
+
+    return Result;
+}
+
+
+r2f32 
+GetMonitorRect(Handle MonitorHandle)
+{
+    r2f32 Result = {};
+    HMONITOR Monitor = (HMONITOR) *MonitorHandle.V;
+    MONITORINFO Info = {};
+
+    Info.cbSize = sizeof(Info);
+
+    if (GetMonitorInfoW(Monitor, &Info))
+        Result = Rng(Info.rcWork);
 
     return Result;
 }

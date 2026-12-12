@@ -9388,6 +9388,28 @@ AppFrame(void)
         AppRegistersScope() {
             Next = Event->Next;
 
+            for (
+                AppWindowState* W = APP_STATE->HeadWindowState;
+                W != EMPTY_APP_WINDOW_STATE_VALUE;
+                W = W->OrderNext
+            ) {
+                for (
+                    u64 Index = 0;
+                    Index < ARRAY_COUNT(W->OverhangSurfaces);
+                    ++Index
+                ) {
+                    if (
+                        W->OverhangSurfaces[Index] != EMPTY_HANDLE_VALUE &&
+                        W->OverhangSurfaces[Index] == Event->WindowHandle
+                    ) {
+                        Event->WindowHandle = W->WinHandle;
+                        Event->Position.X += W->OverhangRects[Index].X0;
+                        Event->Position.Y += W->OverhangRects[Index].Y0;
+                        break;
+                    }
+                }
+            }
+
             AppWindowState* WS = AppWindowStateFromHandle(Event->WindowHandle);
 
             if (
@@ -14497,6 +14519,54 @@ AppFrame(void)
         RendBeginWindowFrame(W->WinHandle, W->RendHandle);
         DSubmitBucket(W->WinHandle, W->RendHandle, W->DrawBucket);
         RendEndWindowFrame(W->WinHandle, W->RendHandle);
+
+        for (
+            u64 Index = 0;
+            Index < ARRAY_COUNT(W->OverhangSurfaces);
+            ++Index
+        ) {
+            if (W->OverhangSurfaces[Index] == EMPTY_HANDLE_VALUE)
+                continue;
+
+            r2f32 SurfaceScreenRect = {};
+            b32 IsShown = (
+                Index < W->OverhangCount &&
+                WindowIsFocused(W->WinHandle)
+            );
+
+            if (IsShown) {
+                SurfaceScreenRect = Rng(
+                    WindowClientPositionToScreen(
+                        W->WinHandle,
+                        W->OverhangRects[Index].Point0
+                    ),
+                    WindowClientPositionToScreen(
+                        W->WinHandle,
+                        W->OverhangRects[Index].Point1
+                    )
+                );
+            }
+
+            SimpleWindowSetRect(W->OverhangSurfaces[Index], SurfaceScreenRect);
+
+            if (IsShown && W->OverhangBuckets[Index]) {
+                RendBeginWindowFrame(
+                    W->OverhangSurfaces[Index],
+                    W->OverhangRends[Index]
+                );
+                DSubmitBucket(
+                    W->OverhangSurfaces[Index],
+                    W->OverhangRends[Index],
+                    W->OverhangBuckets[Index]
+                );
+                RendEndWindowFrame(
+                    W->OverhangSurfaces[Index],
+                    W->OverhangRends[Index]
+                );
+            }
+
+            W->OverhangBuckets[Index] = NULL;
+        }
     }
 
     RendEndFrame();
@@ -14661,7 +14731,10 @@ AppWindowStateFromConfig(ConfigNode* Config)
             (!HasPosition * WINDOW_KIND_USE_DEFAULT_POSITION) | WINDOW_KIND_CUSTOM_BORDER,
             Title
         );
-        WindowState->RendHandle = RendEquipWindow(WindowState->WinHandle);
+        WindowState->RendHandle = RendEquipWindow(
+            WindowState->WinHandle, 
+            FALSE
+        );
         WindowState->UI = UIStateAlloc();
         WindowState->DropCompletionMemPool = ArenaAlloc();
         WindowState->QueryMemPool = ArenaAlloc();
@@ -17531,7 +17604,7 @@ AppWindowFrame(void)
                             T->ForceInsideWindowX, 
                             T->ForceInsideWindowY
                         };
-                        r2f32 WindowRect = GetWindowClientRect(WS->WinHandle);
+                        r2f32 WindowRect = GetTLS()->UI_STATE->FloatRect;
 
                         for (Axis2D Axis = 0; Axis < AXIS_2D_COUNT; ++Axis) {
                             if (!AxisMask[Axis])
@@ -20813,7 +20886,10 @@ AppWindowFrame(void)
 
                         if (B->Kind & UI_BOX_KIND_FLOATING) {
                             Rect = Widen(Rect, 1.0f);
-                            Rect = Intersect(WindowRect, Rect);
+                            Rect.X0 = MAX(Rect.X0, MIN(WindowRect.X0, B->Rect.X0));
+                            Rect.Y0 = MAX(Rect.Y0, MIN(WindowRect.Y0, B->Rect.Y0));
+                            Rect.X1 = MIN(Rect.X1, MAX(WindowRect.X1, B->Rect.X1));
+                            Rect.Y1 = MIN(Rect.Y1, MAX(WindowRect.Y1, B->Rect.Y1));
                         }
 
                         Str8 Extras[] = {
@@ -20963,6 +21039,86 @@ AppWindowFrame(void)
 
     // NOTE(nathan): Update per-window frame counters/info
     ++WS->FramesAlive;
+
+    {
+        r2f32 WindowRect = GetWindowClientRect(WS->WinHandle);
+        r2f32 FloatRects[8] = {};
+        u64 FloatRectCount = 2;
+
+        for (
+            UIBox* Child = WS->UI->TooltipRoot->Head;
+            !IsUIBoxEmpty(Child);
+            Child = Child->Next
+        ) {
+            if (FloatRects[0].X0 == FloatRects[0].X1) {
+                FloatRects[0] = Child->Rect;
+            } else {
+                FloatRects[0].X0 = MIN(FloatRects[0].X0, Child->Rect.X0);
+                FloatRects[0].Y0 = MIN(FloatRects[0].Y0, Child->Rect.Y0);
+                FloatRects[0].X1 = MAX(FloatRects[0].X1, Child->Rect.X1);
+                FloatRects[0].Y1 = MAX(FloatRects[0].Y1, Child->Rect.Y1);
+            }
+        }
+
+        FloatRects[1] = WS->UI->ContextMenuRoot->Rect;
+
+        for (
+            FloatingViewTask* T = HeadFloatingViewTask;
+            T && FloatRectCount < ARRAY_COUNT(FloatRects);
+            T = T->Next
+        ) {
+            if (!IsUIBoxEmpty(T->Signal.Box))
+                FloatRects[FloatRectCount++] = T->Signal.Box->Rect;
+        }
+
+        WS->OverhangCount = 0;
+
+        for (u64 Index = 0; Index < FloatRectCount; ++Index) {
+            r2f32 Rect = FloatRects[Index];
+            v2f32 Size = Length(Rect);
+
+            if (
+                WS->OverhangCount == ARRAY_COUNT(WS->OverhangSurfaces) ||
+                Size.X <= 0.0f ||
+                Size.Y <= 0.0f ||
+                (
+                    Rect.X0 >= WindowRect.X0 &&
+                    Rect.Y0 >= WindowRect.Y0 &&
+                    Rect.X1 <= WindowRect.X1 &&
+                    Rect.Y1 <= WindowRect.Y1
+                )
+            ) {
+                continue;
+            }
+
+            u64 Slot = WS->OverhangCount++;
+
+            if (WS->OverhangSurfaces[Slot] == EMPTY_HANDLE_VALUE) {
+                WS->OverhangSurfaces[Slot] = SimpleWindowOpen(WS->WinHandle);
+                WS->OverhangRends[Slot] = RendEquipWindow(
+                    WS->OverhangSurfaces[Slot],
+                    TRUE
+                );
+            }
+
+            WS->OverhangRects[Slot] = Rect;
+            WS->OverhangBuckets[Slot] = DBucketAlloc();
+
+            DBucketScope(WS->OverhangBuckets[Slot]) {
+                DrawRect(
+                    Rng(0.0f, 0.0f, Size.X, Size.Y),
+                    UIColourFromName("background"_s8),
+                    0.0f,
+                    0.0f,
+                    0.0f
+                );
+                DPushXForm2D(Translation(Vec(-Rect.X0, -Rect.Y0)));
+                DrawSubBucket(WS->DrawBucket);
+                DPopXForm2D();
+            }
+        }
+    }
+
     WS->LastWindowRect = GetWindowClientRect(WS->WinHandle);
     ReleaseScratch(Scratch);
 }

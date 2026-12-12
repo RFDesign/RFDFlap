@@ -27,7 +27,6 @@ struct LinuxWindow {
     XID                    CounterXID;
     u64                    CounterValue;
     r2f32                  Rect;
-    v2f32                  MousePosition;
     b32                    IsFullScreen;
     b32                    IsMaximised;
     b32                    IsMinimised;
@@ -39,6 +38,12 @@ struct LinuxWindow {
     LinuxWindowClientArea* TailClientArea;
     CursorKind             EdgeCursor;
     CursorKind             ShownCursor;
+};
+
+struct LinuxSimpleWindow {
+    LinuxSimpleWindow* Next;
+    Window             Win;
+    r2f32              Rect;
 };
 
 struct LinuxMonitor {
@@ -65,6 +70,9 @@ struct GraphicsState {
     LinuxWindow*           HeadWindow;
     LinuxWindow*           TailWindow;
     LinuxWindow*           FreeWindow;
+    LinuxSimpleWindow*     FreeSimpleWindow;
+    LinuxSimpleWindow*     HeadSimpleWindow;
+    v2f32                  PointerPosition;
     Atom                   DeleteWindowAtom;
     Atom                   SyncRequestAtom;
     Atom                   SyncRequestCounterAtom;
@@ -1497,7 +1505,6 @@ WindowOpen(r2f32 Rect, WindowPropertyKind Properties, Str8 Title)
         GRAPHICS_STATE->Cursors[SystemWindow->ShownCursor]
     );
     SystemWindow->Rect = Rng(0.0f, 0.0f, Resolution.X, Resolution.Y);
-    SystemWindow->MousePosition = Vec(-1.0f, -1.0f);
 
     Atom Protocols[] = {
         GRAPHICS_STATE->DeleteWindowAtom,
@@ -1716,6 +1723,38 @@ WindowIsFocused(Handle WindowHandle)
     LinuxWindow* SystemWindow = (LinuxWindow*) PTR_FROM_INT(WindowHandle.V[0]);
 
     Result = (SystemWindow->Win == GRAPHICS_STATE->FocusedWindow);
+
+    return Result;
+}
+
+v2f32
+WindowClientPositionToScreen(Handle WindowHandle, v2f32 ClientPosition)
+{
+    v2f32 Result = ClientPosition;
+
+    if (WindowHandle == EMPTY_HANDLE_VALUE)
+        return Result;
+
+    LinuxWindow* SystemWindow = (LinuxWindow*) PTR_FROM_INT(WindowHandle.V[0]);
+
+    Result.X += SystemWindow->Rect.X0;
+    Result.Y += SystemWindow->Rect.Y0;
+
+    return Result;
+}
+
+v2f32
+WindowScreenPositionToClient(Handle WindowHandle, v2f32 ScreenPosition)
+{
+    v2f32 Result = ScreenPosition;
+
+    if (WindowHandle == EMPTY_HANDLE_VALUE)
+        return Result;
+
+    LinuxWindow* SystemWindow = (LinuxWindow*) PTR_FROM_INT(WindowHandle.V[0]);
+
+    Result.X -= SystemWindow->Rect.X0;
+    Result.Y -= SystemWindow->Rect.Y0;
 
     return Result;
 }
@@ -1994,6 +2033,175 @@ GetWindowDPI(Handle WindowHandle)
     return 96.0f;
 }
 
+Handle 
+SimpleWindowOpen(Handle WindowAbove)
+{
+    LinuxSimpleWindow* SimpleWindow = GRAPHICS_STATE->FreeSimpleWindow;
+
+    if (SimpleWindow) {
+        SLL_STACK_POP(GRAPHICS_STATE->FreeSimpleWindow);
+    } else {
+        SimpleWindow = ArenaPushArray(
+            GRAPHICS_STATE->MemPool,
+            LinuxSimpleWindow,
+            1
+        );
+    }
+
+    MemSet(SimpleWindow, 0, sizeof(*SimpleWindow));
+
+    Visual* Vis = GRAPHICS_STATE->WindowVisual;
+    int Depth = GRAPHICS_STATE->WindowDepth;
+    unsigned long AttrMask = CWOverrideRedirect;
+    XSetWindowAttributes WindowAttributes = {};
+
+    WindowAttributes.override_redirect = TRUE;
+
+    if (!Vis) {
+        Vis = (Visual*) CopyFromParent;
+        Depth = CopyFromParent;
+    } else {
+        WindowAttributes.background_pixmap = None;
+        WindowAttributes.border_pixel = 0;
+        WindowAttributes.colormap = GRAPHICS_STATE->WindowColourMap;
+        AttrMask |= (CWBackPixmap | CWBorderPixel | CWColormap);
+    }
+
+    SimpleWindow->Win = XCreateWindow(
+        GRAPHICS_STATE->Disp,
+        XDefaultRootWindow(GRAPHICS_STATE->Disp),
+        0,
+        0,
+        1,
+        1,
+        0,
+        Depth,
+        InputOutput,
+        Vis,
+        AttrMask,
+        &WindowAttributes
+    );
+
+    XSelectInput(
+        GRAPHICS_STATE->Disp,
+        SimpleWindow->Win,
+        (
+            PointerMotionMask |
+            ButtonPressMask |
+            ButtonReleaseMask |
+            EnterWindowMask |
+            LeaveWindowMask
+        )
+    );
+    XDefineCursor(
+        GRAPHICS_STATE->Disp,
+        SimpleWindow->Win,
+        GRAPHICS_STATE->Cursors[GRAPHICS_STATE->PrevSetCursor]
+    );
+    SLL_STACK_PUSH(GRAPHICS_STATE->HeadSimpleWindow, SimpleWindow);
+
+    if (WindowAbove != EMPTY_HANDLE_VALUE) {
+        LinuxWindow* AboveWindow = (LinuxWindow*) PTR_FROM_INT(WindowAbove.V[0]);
+
+        XSetTransientForHint(
+            GRAPHICS_STATE->Disp,
+            SimpleWindow->Win,
+            AboveWindow->Win
+        );
+    }
+
+    Handle Result = {
+        INT_FROM_PTR(SimpleWindow)
+    };
+
+    return Result;
+}
+
+void 
+SimpleWindowClose(Handle SimpleWindowHandle)
+{
+    if (SimpleWindowHandle == EMPTY_HANDLE_VALUE)
+        return;
+
+    LinuxSimpleWindow* SimpleWindow = (LinuxSimpleWindow*) PTR_FROM_INT(
+        SimpleWindowHandle.V[0]
+    );
+
+    XDestroyWindow(GRAPHICS_STATE->Disp, SimpleWindow->Win);
+    XFlush(GRAPHICS_STATE->Disp);
+
+    for (
+        LinuxSimpleWindow** Link = &GRAPHICS_STATE->HeadSimpleWindow;
+        *Link;
+        Link = &(*Link)->Next
+    ) {
+        if (*Link == SimpleWindow) {
+            *Link = SimpleWindow->Next;
+            break;
+        }
+    }
+
+    SLL_STACK_PUSH(GRAPHICS_STATE->FreeSimpleWindow, SimpleWindow);
+}
+
+void 
+SimpleWindowSetRect(Handle SimpleWindowHandle, r2f32 ScreenRect)
+{
+    if (SimpleWindowHandle == EMPTY_HANDLE_VALUE)
+        return;
+
+    LinuxSimpleWindow* SimpleWindow = (LinuxSimpleWindow*) PTR_FROM_INT(
+        SimpleWindowHandle.V[0]
+    );
+    v2f32 OldSize = Length(SimpleWindow->Rect);
+    v2f32 Size = Length(ScreenRect);
+    b32 WasShown = (OldSize.X > 0.0f && OldSize.Y > 0.0f);
+    b32 IsShown = (Size.X > 0.0f && Size.Y > 0.0f);
+
+    if (!IsShown)
+        MemZero(&ScreenRect, sizeof(ScreenRect));
+
+    if (MemCmpStruct(&SimpleWindow->Rect, &ScreenRect))
+        return;
+
+    if (IsShown) {
+        XMoveResizeWindow(
+            GRAPHICS_STATE->Disp,
+            SimpleWindow->Win,
+            (int) ScreenRect.X0,
+            (int) ScreenRect.Y0,
+            (unsigned int) Size.X,
+            (unsigned int) Size.Y
+        );
+    }
+
+    if (IsShown && !WasShown)
+        XMapRaised(GRAPHICS_STATE->Disp, SimpleWindow->Win);
+
+    if (!IsShown && WasShown)
+        XUnmapWindow(GRAPHICS_STATE->Disp, SimpleWindow->Win);
+
+    SimpleWindow->Rect = ScreenRect;
+    XFlush(GRAPHICS_STATE->Disp);
+}
+
+r2f32 
+GetSimpleWindowRect(Handle SimpleWindowHandle)
+{
+    r2f32 Result = {};
+
+    if (SimpleWindowHandle == EMPTY_HANDLE_VALUE)
+        return Result;
+
+    LinuxSimpleWindow* SimpleWindow = (LinuxSimpleWindow*) PTR_FROM_INT(
+        SimpleWindowHandle.V[0]
+    );
+
+    Result = SimpleWindow->Rect;
+
+    return Result;
+}
+
 HandleArray 
 ArenaPushMonitorArray(Arena* MemPool)
 {
@@ -2077,6 +2285,18 @@ GetMonitorDimensions(Handle MonitorHandle)
     return Result;
 }
 
+r2f32
+GetMonitorRect(Handle MonitorHandle)
+{
+    r2f32 Result = {};
+    LinuxMonitor* Monitor = LinuxMonitorFromHandle(MonitorHandle);
+
+    if (Monitor)
+        Result = Monitor->Rect;
+
+    return Result;
+}
+
 f32 
 GetMonitorDPI(Handle MonitorHandle)
 {
@@ -2136,6 +2356,19 @@ GetEvents(Arena* MemPool, b32 Wait)
             XEvent Event = {};
 
             XNextEvent(GRAPHICS_STATE->Disp, &Event);
+
+            LinuxSimpleWindow* SimpleWin = NULL;
+
+            for (
+                LinuxSimpleWindow* Simple = GRAPHICS_STATE->HeadSimpleWindow;
+                Simple;
+                Simple = Simple->Next
+            ) {
+                if (Simple->Win == Event.xany.window) {
+                    SimpleWin = Simple;
+                    break;
+                }
+            }
 
             switch (Event.type) {
                 default: {
@@ -2598,22 +2831,84 @@ GetEvents(Arena* MemPool, b32 Wait)
                         Event.xbutton.window
                     );
 
-                    if (!Win)
+                    if (!Win && !SimpleWin)
                         break;
 
+                    u64 EventWindow = Win
+                        ? INT_FROM_PTR(Win)
+                        : INT_FROM_PTR(SimpleWin);
                     v2f32 Position = Vec(
                         (f32) Event.xbutton.x, 
                         (f32) Event.xbutton.y
                     );
 
-                    Win->MousePosition = Position;
-
-                    b32 InClientArea = FALSE;
-                    int MoveResizeCode = LinuxWindowMoveResizeCodeFromPos(
-                        Win, 
-                        Position, 
-                        &InClientArea
+                    GRAPHICS_STATE->PointerPosition = Vec(
+                        (f32) Event.xbutton.x_root,
+                        (f32) Event.xbutton.y_root
                     );
+
+                    b32 InClientArea = TRUE;
+                    int MoveResizeCode = 0;
+
+                    if (Win) {
+                        MoveResizeCode = LinuxWindowMoveResizeCodeFromPos(
+                            Win, 
+                            Position, 
+                            &InClientArea
+                        );
+                    }
+
+                    if (
+                        Event.type == ButtonRelease &&
+                        !(
+                            Event.xbutton.state &
+                            (
+                                Button1Mask |
+                                Button2Mask |
+                                Button3Mask |
+                                Button4Mask |
+                                Button5Mask
+                            ) &
+                            ~(Button1Mask << (Event.xbutton.button - 1))
+                        )
+                    ) {
+                        XUngrabPointer(
+                            GRAPHICS_STATE->Disp,
+                            Event.xbutton.time
+                        );
+                    }
+
+                    if (
+                        SimpleWin &&
+                        Event.type == ButtonPress &&
+                        Event.xbutton.button <= Button3
+                    ) {
+                        Window WinAbove = None;
+
+                        XGetTransientForHint(
+                            GRAPHICS_STATE->Disp,
+                            SimpleWin->Win,
+                            &WinAbove
+                        );
+
+                        if (WinAbove != None) {
+                            XGrabPointer(
+                                GRAPHICS_STATE->Disp,
+                                Above,
+                                FALSE,
+                                (
+                                    ButtonPressMask |
+                                    ButtonReleaseMask |
+                                    PointerMotionMask
+                                ),
+                                GrabModeAsync,
+                                GrabModeAsync,
+                                None,
+                                None,
+                                Event.xbutton.time
+                            );
+                        }
+                    }
 
                     if (!InClientArea) {
                         if (
@@ -2728,7 +3023,7 @@ GetEvents(Arena* MemPool, b32 Wait)
                                     : EVENT_KIND_RELEASE
                             );
 
-                            Evt->WindowHandle.V[0] = INT_FROM_PTR(Win);
+                            Evt->WindowHandle.V[0] = EventWindow;
                             Evt->Modifier = Modifiers;
                             Evt->Input = Input;
                             Evt->Position = Position;
@@ -2783,7 +3078,7 @@ GetEvents(Arena* MemPool, b32 Wait)
                         Event.xmotion.window
                     );
 
-                    if (!Win)
+                    if (!Win && !SimpleWin)
                         break;
 
                     InputEvent* Evt = ListPush(
@@ -2792,10 +3087,19 @@ GetEvents(Arena* MemPool, b32 Wait)
                         EVENT_KIND_MOUSE_MOVE
                     );
 
-                    Evt->WindowHandle.V[0] = INT_FROM_PTR(Win);
+                    Evt->WindowHandle.V[0] = Win
+                        ? INT_FROM_PTR(Win)
+                        : INT_FROM_PTR(SimpleWin);
                     Evt->Position.X = (f32) Event.xmotion.x;
                     Evt->Position.Y = (f32) Event.xmotion.y;
-                    Win->MousePosition = Evt->Position;
+                    GRAPHICS_STATE->PointerPosition = Vec(
+                        (f32) Event.xmotion.x_root,
+                        (f32) Event.xmotion.y_root
+                    );
+
+                    if (!Win)
+                        break;
+
                     Win->EdgeCursor = CURSOR_KIND_COUNT;
 
                     if (Win->CustomBorder) {
@@ -2853,7 +3157,7 @@ GetEvents(Arena* MemPool, b32 Wait)
                         Event.xcrossing.window
                     );
 
-                    if (!Win)
+                    if (!Win && !SimpleWin)
                         break;
 
                     InputEvent* Evt = ListPush(
@@ -2862,12 +3166,17 @@ GetEvents(Arena* MemPool, b32 Wait)
                         EVENT_KIND_MOUSE_MOVE
                     );
 
-                    Evt->WindowHandle.V[0] = INT_FROM_PTR(Win);
+                    Evt->WindowHandle.V[0] = Win
+                        ? INT_FROM_PTR(Win)
+                        : INT_FROM_PTR(SimpleWin);
                     Evt->Position = Vec(
                         (f32) Event.xcrossing.x,
                         (f32) Event.xcrossing.y
                     );
-                    Win->MousePosition = Evt->Position;
+                    GRAPHICS_STATE->PointerPosition = Vec(
+                        (f32) Event.xcrossing.x_root,
+                        (f32) Event.xcrossing.y_root
+                    );
                 } break;
 
                 case FocusIn: {
@@ -3048,7 +3357,10 @@ GetMousePosition(Handle WindowHandle)
 
     LinuxWindow* SystemWindow = (LinuxWindow*) PTR_FROM_INT(WindowHandle.V[0]);
 
-    Result = SystemWindow->MousePosition;
+    Result = Vec(
+        GRAPHICS_STATE->PointerPosition.X - SystemWindow->Rect.X0,
+        GRAPHICS_STATE->PointerPosition.Y - SystemWindow->Rect.Y0
+    );
 
     return Result;
 }
@@ -3058,6 +3370,20 @@ SetCursorKind(CursorKind Cursor)
 {
     if (Cursor >= CURSOR_KIND_COUNT)
         return;
+
+    if (Cursor != GRAPHICS_STATE->PrevSetCursor) {
+        for (
+            LinuxSimpleWindow* Simple = GRAPHICS_STATE->HeadSimpleWindow;
+            Simple;
+            Simple = Simple->Next
+        ) {
+            XDefineCursor(
+                GRAPHICS_STATE->Disp,
+                Simple->Win,
+                GRAPHICS_STATE->Cursors[Cursor]
+            );
+        }
+    }
 
     GRAPHICS_STATE->PrevSetCursor = Cursor;
 

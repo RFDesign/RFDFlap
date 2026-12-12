@@ -248,9 +248,11 @@ OGLInit(CommandLine* CLI)
 }
 
 RendHandle 
-OGLEquipWindow(Handle WindowHandle)
+OGLEquipWindow(Handle WindowHandle, b32 IsSimple)
 {
-    LinuxWindow* Window = (LinuxWindow*) PTR_FROM_INT(WindowHandle.V[0]);
+    XID Drawable = IsSimple
+        ? ((LinuxSimpleWindow*) PTR_FROM_INT(WindowHandle.V[0]))->Win
+        : ((LinuxWindow*) PTR_FROM_INT(WindowHandle.V[0]))->Win;
     OGLEGLWindow* RendWindow = OGL_EGL_STATE->FreeWindow;
 
     if (RendWindow) {
@@ -272,7 +274,7 @@ OGLEquipWindow(Handle WindowHandle)
         RendWindow->Surface = eglCreateWindowSurface(
             OGL_EGL_STATE->DisplayHandle,
             OGL_EGL_STATE->Config,
-            Window->Win,
+            Drawable,
             SurfaceOptions
         );
 
@@ -284,7 +286,7 @@ OGLEquipWindow(Handle WindowHandle)
             RendWindow->Surface = eglCreateWindowSurface(
                 OGL_EGL_STATE->DisplayHandle,
                 OGL_EGL_STATE->Config,
-                Window->Win,
+                Drawable,
                 SurfaceOptionsLinear
             );
         }
@@ -305,7 +307,7 @@ OGLEquipWindow(Handle WindowHandle)
         RendWindow->Surface,
         OGL_EGL_STATE->Context
     );
-    eglSwapInterval(OGL_EGL_STATE->DisplayHandle, 1);
+    eglSwapInterval(OGL_EGL_STATE->DisplayHandle, !IsSimple);
 
     RendHandle Result = {
         INT_FROM_PTR(RendWindow)

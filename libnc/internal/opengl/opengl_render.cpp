@@ -1032,7 +1032,7 @@ RendInit(CommandLine* CLI)
 }
 
 RendHandle 
-RendEquipWindow(Handle WindowHandle)
+RendEquipWindow(Handle WindowHandle, b32 IsSimple)
 {
     OGLWindow* Window = OGL_STATE->FreeWindow;
 
@@ -1042,7 +1042,8 @@ RendEquipWindow(Handle WindowHandle)
         Window = ArenaPushArray(OGL_STATE->MemPool, OGLWindow, 1);
 
     MemZero(Window, sizeof(*Window));
-    Window->Handle = OGLEquipWindow(WindowHandle);
+    Window->IsSimple = IsSimple;
+    Window->Handle = OGLEquipWindow(WindowHandle, IsSimple);
 
     RendHandle Result = {
         INT_FROM_PTR(Window)
@@ -1353,7 +1354,9 @@ RendBeginWindowFrame(Handle WindowHandle, RendHandle Renderer)
     OGLSelectWindow(WindowHandle, Renderer);
 
     OGLWindow* Window = (OGLWindow*) PTR_FROM_INT(Renderer.U64[0]);
-    r2f32 ClientRect = GetWindowClientRect(WindowHandle);
+    r2f32 ClientRect = Window->IsSimple
+        ? GetSimpleWindowRect(WindowHandle)
+        : GetWindowClientRect(WindowHandle);
     v2f32 ClientRectLength = Length(ClientRect);
 
     if (
@@ -1509,8 +1512,7 @@ RendSubmitWindow(
     RendPassList* Passes
 ) {
     OGLWindow* Window = (OGLWindow*) PTR_FROM_INT(Renderer.U64[0]);
-    r2f32 ViewPortRect = GetWindowClientRect(WindowHandle);
-    v2f32 ViewPortRectLength = Length(ViewPortRect);
+    v2f32 ViewPortRectLength = Window->PrevClientRectLength;
 
     for (
         RendPassNode* Node = Passes->Head;

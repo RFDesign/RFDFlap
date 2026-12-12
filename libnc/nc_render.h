@@ -320,7 +320,7 @@ RendPass* RendPassFromKind(Arena* MemPool, RendPassList* List, RendPassKind Kind
 
 EXTERN_C_LINK_BEGIN
 void RendInit(CommandLine* CLI);
-RendHandle RendEquipWindow(Handle WindowHandle);
+RendHandle RendEquipWindow(Handle WindowHandle, b32 IsSimple);
 void RendUnequipWindow(Handle WindowHandle, RendHandle Renderer);
 RendHandle Tex2DAlloc(RendResourceKind Kind, v2i32 Size, RendTex2DFmt Format, void* Data);
 void Tex2DRelease(RendHandle Texture);
