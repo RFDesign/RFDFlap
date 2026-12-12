@@ -909,7 +909,7 @@ UIStringHoverActive(void)
     b32 Result = (
         UI_STATE->BuildIndex > 0 &&
         UI_STATE->StringHoverBuildIndex >= UI_STATE->BuildIndex - 1 &&
-        TimeGetTimestamp() >= UI_STATE->StringHoverBeginUSecs + MILLISECONDS(50)
+        TimeNow() >= UI_STATE->StringHoverBeginUSecs + MILLISECONDS(50)
     );
 
     return Result;
@@ -1187,7 +1187,7 @@ UIBeginBuild(
 
     for (UIEventNode* Node = Events->Head; Node; Node = Node->Next)
         if (Node->V.Kind == UI_EVENT_KIND_MOUSE_MOVE)
-            UI_STATE->LastTimeMouseMovedUSecs = TimeGetTimestamp();
+            UI_STATE->LastTimeMouseMovedUSecs = TimeNow();
 
     for (
         UIMouseButtonKind MouseBtnKind = (UIMouseButtonKind) 0;
@@ -1939,7 +1939,7 @@ UIEndBuild(void)
                                 &B->DisplayFancyStrings
                             );
 
-                            UI_STATE->StringHoverBeginUSecs = TimeGetTimestamp();
+                            UI_STATE->StringHoverBeginUSecs = TimeNow();
                         }
 
                         UI_STATE->StringHoverBuildIndex = UI_STATE->BuildIndex;

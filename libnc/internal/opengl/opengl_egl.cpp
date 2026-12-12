@@ -1,4 +1,19 @@
+#include "../../nc_system.h"
+#include "../../nc_render.h"
+#include "../../nc_string.h"
+
+#include "opengl_egl_platform.h"
+#include "opengl_egl.h"
+
 OGLEGLState* OGL_EGL_STATE = NULL;
+
+b32
+OGLIsContextCurrent(void)
+{
+    b32 Result = (eglGetCurrentContext() != NULL);
+
+    return Result;
+}
 
 vproc* 
 OGLLoadProcedure(char* Name)
@@ -283,6 +298,14 @@ OGLEquipWindow(Handle WindowHandle)
             Abort(1);
         }
     }
+
+    eglMakeCurrent(
+        OGL_EGL_STATE->DisplayHandle,
+        RendWindow->Surface,
+        RendWindow->Surface,
+        OGL_EGL_STATE->Context
+    );
+    eglSwapInterval(OGL_EGL_STATE->DisplayHandle, 1);
 
     RendHandle Result = {
         INT_FROM_PTR(RendWindow)
