@@ -9,7 +9,7 @@
 #define ARENA_DEFAULT_RESERVE_SIZE MB(64)
 #define ARENA_DEFAULT_COMMIT_SIZE  KB(32)
 #define ARENA_DEFAULT_FLAGS        0
-#define ARENA_SCRATCH_COUNT        2LLU
+#define ARENA_SCRATCH_COUNT        2ULL
 
 #define ARENA_EX_RESERVE_SIZE GB(4)
 #define ARENA_EX_COMMIT_SIZE  KB(256)
@@ -90,23 +90,23 @@ struct TempArena {
 };
 
 #if defined(NC_ARENA_STATS)
-struct ArenaSiteStats {
-    u8* File;
-    u64 Committed;
-    u64 Reserved;
-    u64 Used;
-    u32 Blocks;
-    i32 Line;
-};
+    struct ArenaSiteStats {
+        u8* File;
+        u64 Committed;
+        u64 Reserved;
+        u64 Used;
+        u32 Blocks;
+        i32 Line;
+    };
 
-struct ArenaSiteStatsArray {
-    ArenaSiteStats* V;
-    u64             Count;
-    u64             Committed;
-    u64             Reserved;
-    u64             Used;
-    u64             Blocks;
-};
+    struct ArenaSiteStatsArray {
+        ArenaSiteStats* V;
+        u64             Count;
+        u64             Committed;
+        u64             Reserved;
+        u64             Used;
+        u64             Blocks;
+    };
 #endif
 
 // @functions__________________________________________________________________
@@ -126,8 +126,8 @@ INTERNAL u8* ArenaExBase(Arena* Stream);
 INTERNAL void ArenaReleaseFreeBlocks(Arena* MemPool);
 
 #if defined(NC_ARENA_STATS)
-INTERNAL ArenaSiteStatsArray ArenaStatsFromSites(Arena* MemPool);
-INTERNAL u8* ArenaStatsFileName(u8* File);
+    INTERNAL ArenaSiteStatsArray ArenaStatsFromSites(Arena* MemPool);
+    INTERNAL u8* ArenaStatsFileName(u8* File);
 #endif
 
 #endif // __NC_ARENA_H__

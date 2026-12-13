@@ -648,6 +648,7 @@ DrawSubBucket(DBucket* Bucket)
     Arena* MemPool = TLS->D_THREAD_CTX->MemPool;
     DBucket* Source = Bucket;
     DBucket* Destination = DTopBucket();
+    m3f32 XForm = DTopXForm2D();
     r2f32 DestinationClip = DTopClip();
     b32 DestinationClipIsSet = !(
         DestinationClip.X0 == 0.0f &&
@@ -663,10 +664,34 @@ DrawSubBucket(DBucket* Bucket)
             &Destination->Passes, 
             SourcePass->Kind
         );
+        r2f32* Rects[2] = {};
+        r2f32* PassClip = NULL;
 
         switch (DestinationPass->Kind) {
             default: {
                 DestinationPass->Params = SourcePass->Params;
+            } break;
+
+            case PASS_KIND_BLUR: {
+                MemCpy(
+                    DestinationPass->BlurParams,
+                    SourcePass->BlurParams,
+                    sizeof(*DestinationPass->BlurParams)
+                );
+                Rects[0] = &DestinationPass->BlurParams->Rect;
+                Rects[1] = &DestinationPass->BlurParams->Clip;
+                PassClip = &DestinationPass->BlurParams->Clip;
+            } break;
+
+            case PASS_KIND_CAD: {
+                MemCpy(
+                    DestinationPass->CADParams,
+                    SourcePass->CADParams,
+                    sizeof(*DestinationPass->CADParams)
+                );
+                DestinationPass->CADParams->XForm = XForm * SourcePass->CADParams->XForm;
+                Rects[0] = &DestinationPass->CADParams->Clip;
+                PassClip = &DestinationPass->CADParams->Clip;
             } break;
 
             case PASS_KIND_UI: {
@@ -696,27 +721,62 @@ DrawSubBucket(DBucket* Bucket)
                         sizeof(DestinationGroupNode->Params)
                     );
                     DestinationGroupNode->Batches = SourceGroupNode->Batches;
-                    DestinationGroupNode->Params.XForm = DTopXForm2D();
+                    DestinationGroupNode->Params.XForm = XForm * SourceGroupNode->Params.XForm;
+
+                    r2f32* Clip = &DestinationGroupNode->Params.Clip;
+                    b32 ClipIsSet = !(
+                        Clip->X0 == 0.0f &&
+                        Clip->X1 == 0.0f &&
+                        Clip->Y0 == 0.0f &&
+                        Clip->Y1 == 0.0f
+                    );
+
+                    if (ClipIsSet) {
+                        Clip->X0 = Clip->X0 * XForm.V[0][0] + XForm.V[2][0];
+                        Clip->Y0 = Clip->Y0 * XForm.V[1][1] + XForm.V[2][1];
+                        Clip->X1 = Clip->X1 * XForm.V[0][0] + XForm.V[2][0];
+                        Clip->Y1 = Clip->Y1 * XForm.V[1][1] + XForm.V[2][1];
+                    }
 
                     if (DestinationClipIsSet) {
-                        b32 ClipIsSet = !(
-                            DestinationGroupNode->Params.Clip.X0 == 0.0f &&
-                            DestinationGroupNode->Params.Clip.X1 == 0.0f &&
-                            DestinationGroupNode->Params.Clip.Y0 == 0.0f &&
-                            DestinationGroupNode->Params.Clip.Y1 == 0.0f
-                        );
-
-                        if (ClipIsSet) {
-                            DestinationGroupNode->Params.Clip = Intersect(
-                                DestinationClip, 
-                                DestinationGroupNode->Params.Clip
-                            );
-                        } else {
-                            DestinationGroupNode->Params.Clip = DestinationClip;
-                        }
+                        *Clip = ClipIsSet
+                            ? Intersect(DestinationClip, *Clip)
+                            : DestinationClip;
                     }
                 }
             } break;
+        }
+
+        for (u64 Index = 0; Index < ARRAY_COUNT(Rects); ++Index) {
+            r2f32* Rect = Rects[Index];
+
+            if (
+                Rect &&
+                !(
+                    Rect->X0 == 0.0f &&
+                    Rect->X1 == 0.0f &&
+                    Rect->Y0 == 0.0f &&
+                    Rect->Y1 == 0.0f
+                )
+            ) {
+                Rect->X0 = Rect->X0 * XForm.V[0][0] + XForm.V[2][0];
+                Rect->Y0 = Rect->Y0 * XForm.V[1][1] + XForm.V[2][1];
+                Rect->X1 = Rect->X1 * XForm.V[0][0] + XForm.V[2][0];
+                Rect->Y1 = Rect->Y1 * XForm.V[1][1] + XForm.V[2][1];
+            }
+        }
+
+        if (PassClip && DestinationClipIsSet) {
+            b32 PassClipIsSet = !(
+                PassClip->X0 == 0.0f &&
+                PassClip->X1 == 0.0f &&
+                PassClip->Y0 == 0.0f &&
+                PassClip->Y1 == 0.0f
+            );
+
+            *PassClip = PassClipIsSet
+                ? Intersect(DestinationClip, *PassClip)
+                : DestinationClip;
         }
     }
 }

@@ -742,6 +742,7 @@ struct UIState {
     b32                      IsInOpenContextMenu;
     Str8                     AutoCompleteString;
     b32                      TooltipCanOverflowWindow;
+    r2f32                    FloatRect;
     UIKey                    TooltipAnchorKey;
     Str8Array                CurrentGenerationTags;
     u64                      CurrentGenerationTagsGeneration;

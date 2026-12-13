@@ -909,7 +909,7 @@ UIStringHoverActive(void)
     b32 Result = (
         UI_STATE->BuildIndex > 0 &&
         UI_STATE->StringHoverBuildIndex >= UI_STATE->BuildIndex - 1 &&
-        TimeGetTimestamp() >= UI_STATE->StringHoverBeginUSecs + MILLISECONDS(50)
+        TimeNow() >= UI_STATE->StringHoverBeginUSecs + MILLISECONDS(50)
     );
 
     return Result;
@@ -1187,7 +1187,7 @@ UIBeginBuild(
 
     for (UIEventNode* Node = Events->Head; Node; Node = Node->Next)
         if (Node->V.Kind == UI_EVENT_KIND_MOUSE_MOVE)
-            UI_STATE->LastTimeMouseMovedUSecs = TimeGetTimestamp();
+            UI_STATE->LastTimeMouseMovedUSecs = TimeNow();
 
     for (
         UIMouseButtonKind MouseBtnKind = (UIMouseButtonKind) 0;
@@ -1211,6 +1211,28 @@ UIBeginBuild(
     UI_STATE->Events = Events;
     UI_STATE->WindowHandle = WindowHandle;
     UI_STATE->Mouse = GetMousePosition(WindowHandle);
+
+    r2f32 MonitorRect = GetMonitorRect(MonitorFromWindow(WindowHandle));
+
+    if (
+        MonitorRect.X1 > MonitorRect.X0 && 
+        MonitorRect.Y1 > MonitorRect.Y0
+    ) {
+        v2f32 MonitorMin = WindowScreenPositionToClient(
+            WindowHandle,
+            MonitorRect.Point0
+        );
+        v2f32 MonitorMax = WindowScreenPositionToClient(
+            WindowHandle,
+            MonitorRect.Point1
+        );
+
+        UI_STATE->FloatRect.X0 = MIN(UI_STATE->FloatRect.X0, MonitorMin.X);
+        UI_STATE->FloatRect.Y0 = MIN(UI_STATE->FloatRect.Y0, MonitorMin.Y);
+        UI_STATE->FloatRect.X1 = MAX(UI_STATE->FloatRect.X1, MonitorMax.X);
+        UI_STATE->FloatRect.Y1 = MAX(UI_STATE->FloatRect.Y1, MonitorMax.Y);
+    }
+
     UI_STATE->AnimationDelta = AnimationDeltaTime;
     MemSet(&UI_STATE->IconInfo, 0, sizeof(UI_STATE->IconInfo));
     UI_STATE->IconInfo.IconFont = IconInfo->IconFont;
@@ -1599,7 +1621,7 @@ UIEndBuild(void)
         UIBox* Root = FloatingRoots[Index];
 
         if (!IsUIBoxEmpty(Root)) {
-            r2f32 WindowRect = GetWindowClientRect(UIWindow());
+            r2f32 WindowRect = UI_STATE->FloatRect;
             r2f32 RootRect = Root->Rect;
             v2f32 ShiftDown = {};
             
@@ -1616,7 +1638,7 @@ UIEndBuild(void)
             Root->FixedSize = Length(NewRootRect);
             Root->Rect = NewRootRect;
 
-            for (Axis2D Axis = (Axis2D) 0; Axis < AXIS_2D_COUNT; Axis = (Axis2D) (Axis + 1)) {
+            for EACH_ENUM(Axis2D, Axis, AXIS_2D_COUNT) {
                 UICalcSizesStandalone(Root, Axis);
                 UICalcSizesUpwardsDependent(Root, Axis);
                 UICalcSizesDownwardsDependent(Root, Axis);
@@ -1633,18 +1655,38 @@ UIEndBuild(void)
             Box = Box->HashNext
         ) {
             if (Box->Kind & UI_BOX_KIND_ROUND_CHILDREN_BY_PARENT) {
-                for (UIBox* B = Box; !IsUIBoxEmpty(B); B = UIBoxRecordDFPre(B, Box).Next) {
-                    if (FloorF32(B->Rect.X0) <= FloorF32(Box->Rect.X0) && FloorF32(B->Rect.Y0) <= FloorF32(Box->Rect.Y0))
+                for (
+                    UIBox* B = Box; 
+                    !IsUIBoxEmpty(B); 
+                    B = UIBoxRecordDFPre(B, Box).Next
+                ) {
+                    if (
+                        FloorF32(B->Rect.X0) <= FloorF32(Box->Rect.X0) && 
+                        FloorF32(B->Rect.Y0) <= FloorF32(Box->Rect.Y0)
+                    ) {
                         B->CornerRadii[CORNER_00] = Box->CornerRadii[CORNER_00];
+                    }
 
-                    if (FloorF32(B->Rect.X1) >= FloorF32(Box->Rect.X1) && FloorF32(B->Rect.Y0) <= FloorF32(Box->Rect.Y0))
+                    if (
+                        FloorF32(B->Rect.X1) >= FloorF32(Box->Rect.X1) && 
+                        FloorF32(B->Rect.Y0) <= FloorF32(Box->Rect.Y0)
+                    ) {
                         B->CornerRadii[CORNER_10] = Box->CornerRadii[CORNER_10];
+                    }
 
-                    if (FloorF32(B->Rect.X0) <= FloorF32(Box->Rect.X0) && FloorF32(B->Rect.Y1) >= FloorF32(Box->Rect.Y1))
+                    if (
+                        FloorF32(B->Rect.X0) <= FloorF32(Box->Rect.X0) && 
+                        FloorF32(B->Rect.Y1) >= FloorF32(Box->Rect.Y1)
+                    ) {
                         B->CornerRadii[CORNER_01] = Box->CornerRadii[CORNER_01];
+                    }
 
-                    if (FloorF32(B->Rect.X1) >= FloorF32(Box->Rect.X1) && FloorF32(B->Rect.Y1) >= FloorF32(Box->Rect.Y1))
+                    if (
+                        FloorF32(B->Rect.X1) >= FloorF32(Box->Rect.X1) && 
+                        FloorF32(B->Rect.Y1) >= FloorF32(Box->Rect.Y1)
+                    ) {
                         B->CornerRadii[CORNER_11] = Box->CornerRadii[CORNER_11];
+                    }
                 }
 
                 Box->Head->CornerRadii[CORNER_00] = Box->CornerRadii[CORNER_00];
@@ -1939,7 +1981,7 @@ UIEndBuild(void)
                                 &B->DisplayFancyStrings
                             );
 
-                            UI_STATE->StringHoverBeginUSecs = TimeGetTimestamp();
+                            UI_STATE->StringHoverBeginUSecs = TimeNow();
                         }
 
                         UI_STATE->StringHoverBuildIndex = UI_STATE->BuildIndex;
