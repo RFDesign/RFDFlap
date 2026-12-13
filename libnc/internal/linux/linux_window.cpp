@@ -53,9 +53,6 @@ struct LinuxMonitor {
     Str8   Name;
 };
 
-// NOTE(nc): an image that is above the size of one request goes to the
-//         : requestor in parts (INCR). a transfer is the place in the
-//         : image that one requestor is at.
 struct LinuxClipboardTransfer {
     Window Requestor;
     Atom   Property;
@@ -2636,8 +2633,6 @@ GetEvents(Arena* MemPool, b32 Wait)
                             continue;
                         }
 
-                        // NOTE(nc): a part with no bytes tells the
-                        //         : requestor that it has all of them
                         u64 PartSize = MIN(
                             GRAPHICS_STATE->ClipboardChunkSize,
                             GRAPHICS_STATE->ClipboardImageSize - Transfer->Offset
@@ -2789,8 +2784,6 @@ GetEvents(Arena* MemPool, b32 Wait)
                         Evt->RightSided = IsRightSided;
                     }
 
-                    // NOTE(nc): no text with Alt held, as on Windows, where
-                    //         : Alt and a key is WM_SYSCHAR.
                     if (
                         Event.type == KeyPress && 
                         TextSize &&
@@ -2894,7 +2887,7 @@ GetEvents(Arena* MemPool, b32 Wait)
                         if (WinAbove != None) {
                             XGrabPointer(
                                 GRAPHICS_STATE->Disp,
-                                Above,
+                                WinAbove,
                                 FALSE,
                                 (
                                     ButtonPressMask |
@@ -3047,7 +3040,7 @@ GetEvents(Arena* MemPool, b32 Wait)
                                 EVENT_KIND_SCROLL
                             );
 
-                            Evt->WindowHandle.V[0] = INT_FROM_PTR(Win);
+                            Evt->WindowHandle.V[0] = EventWindow;
                             Evt->Modifier = Modifiers;
                             Evt->Input = (Event.xbutton.button == Button4)
                                 ? INPUT_KIND_SCROLL_UP

@@ -14473,6 +14473,24 @@ AppFrame(void)
                 APP_STATE->Quit
             ) {
                 UIStateRelease(WS->UI);
+
+                for (
+                    u64 Index = 0; 
+                    Index < ARRAY_COUNT(WS->OverhangSurfaces); 
+                    ++Index
+                ) {
+                    if (WS->OverhangSurfaces[Index] == EMPTY_HANDLE_VALUE)
+                        continue;
+
+                    RendUnequipWindow(
+                        WS->OverhangSurfaces[Index],
+                        WS->OverhangRends[Index]
+                    );
+                    SimpleWindowClose(WS->OverhangSurfaces[Index]);
+                    WS->OverhangSurfaces[Index] = EMPTY_HANDLE_VALUE;
+                    WS->OverhangRends[Index] = EMPTY_REND_HANDLE_VALUE;
+                }
+
                 RendUnequipWindow(WS->WinHandle, WS->RendHandle);
                 WindowClose(WS->WinHandle);
                 ArenaRelease(WS->DropCompletionMemPool);
@@ -14527,6 +14545,18 @@ AppFrame(void)
         ) {
             if (W->OverhangSurfaces[Index] == EMPTY_HANDLE_VALUE)
                 continue;
+
+            if (TimeNow() - W->OverhangLastUsedTimeUSecs > 2 * MILLION(1)) {
+                RendUnequipWindow(
+                    W->OverhangSurfaces[Index],
+                    W->OverhangRends[Index]
+                );
+                SimpleWindowClose(W->OverhangSurfaces[Index]);
+                W->OverhangSurfaces[Index] = EMPTY_HANDLE_VALUE;
+                W->OverhangRends[Index] = EMPTY_REND_HANDLE_VALUE;
+                W->OverhangBuckets[Index] = NULL;
+                continue;
+            }
 
             r2f32 SurfaceScreenRect = {};
             b32 IsShown = (
@@ -16071,8 +16101,13 @@ AppWindowFrame(void)
 {
     TempArena Scratch = GetScratch(NULL, 0);
     ConfigNode* Window = ConfigNodeFromID(Registers()->Window);
-    AppWindowState* WS = AppWindowStateFromConfig(ConfigNodeFromID(Registers()->Window));
-    ConfigPanelTree PanelTree = ConfigPanelTreeFromConfig(Scratch.MemPool, Window);
+    AppWindowState* WS = AppWindowStateFromConfig(
+        ConfigNodeFromID(Registers()->Window)
+    );
+    ConfigPanelTree PanelTree = ConfigPanelTreeFromConfig(
+        Scratch.MemPool, 
+        Window
+    );
 
     for (
         ConfigPanelNode* Panel = PanelTree.Root;
@@ -21093,6 +21128,8 @@ AppWindowFrame(void)
 
             u64 Slot = WS->OverhangCount++;
 
+            WS->OverhangLastUsedTimeUSecs = TimeNow();
+
             if (WS->OverhangSurfaces[Slot] == EMPTY_HANDLE_VALUE) {
                 WS->OverhangSurfaces[Slot] = SimpleWindowOpen(WS->WinHandle);
                 WS->OverhangRends[Slot] = RendEquipWindow(
@@ -21113,7 +21150,9 @@ AppWindowFrame(void)
                     0.0f
                 );
                 DPushXForm2D(Translation(Vec(-Rect.X0, -Rect.Y0)));
+                DPushClip(Rng(0.0f, 0.0f, Size.X, Size.Y));
                 DrawSubBucket(WS->DrawBucket);
+                DPopClip();
                 DPopXForm2D();
             }
         }

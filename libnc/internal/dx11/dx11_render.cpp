@@ -1,8 +1,9 @@
 #include "../nc_types.h"
 #include "../nc_string.h"
+#include "../nc_render.h"
+
 #include "dx11_platform.h"
 #include "dx11_render.h"
-#include "../nc_render.h"
 
 EXTERN_C_LINK_BEGIN
 global readonly Str8 DX11_RECT_SHADER_SOURCE = Str8Lit(
@@ -1848,11 +1849,6 @@ RendEquipWindow(Handle WindowHandle, b32 IsSimple)
         }
 
         Result = RendHandleFromDX11Window(RendWindow);
-        ++DX11_STATE->WindowCount;
-        DX11_STATE->DXGIDevice->Vtbl->SetMaximumFrameLatency(
-            DX11_STATE->DXGIDevice,
-            CLAMP(1, DX11_STATE->WindowCount, 16)
-        );
     }
 
     return Result;
@@ -1914,22 +1910,6 @@ RendUnequipWindow(Handle WindowHandle, RendHandle Renderer)
 
         ++RendWindow->Generation;
         SLL_STACK_PUSH(DX11_STATE->FreeWindow, RendWindow);
-        --DX11_STATE->WindowCount;
-
-        HRESULT HRes = DX11_STATE->DXGIDevice->Vtbl->SetMaximumFrameLatency(
-            DX11_STATE->DXGIDevice,
-            CLAMP(1, DX11_STATE->WindowCount, 7)
-        );
-
-        if (FAILED(HRes)) {
-            LogError("unable to set maximum frame latency"_s8);
-            GraphicalMessage(
-                TRUE, 
-                "Fatal Exception"_s8, 
-                "Unable to set Direct3D 11 MaximumFrameLatency"_s8
-            );
-            Abort(1);
-        }
     }
 }
 
@@ -2248,6 +2228,16 @@ void
 RendEndFrame(void)
 {
     LOCK_SCOPE_W(DX11_STATE->RWMtx) {
+        if (DX11_STATE->PresentCount != DX11_STATE->PrevPresentCount) {
+            DX11_STATE->DXGIDevice->Vtbl->SetMaximumFrameLatency(
+                DX11_STATE->DXGIDevice,
+                (UINT) CLAMP(1, DX11_STATE->PresentCount, 16)
+            );
+        }
+
+        DX11_STATE->PrevPresentCount = DX11_STATE->PresentCount;
+        DX11_STATE->PresentCount = 0;
+
         for (
             DX11FlushBuffer* Buffer = DX11_STATE->HeadFlushBuffer;
             Buffer;
@@ -2314,6 +2304,17 @@ RendBeginWindowFrame(Handle WindowHandle, RendHandle Renderer)
             };
             b32 Resized = FALSE;
 
+            if (Wnd->IsSimple) {
+                Resolution.X = MAX(
+                    Wnd->PrevResolution.X,
+                    ALIGNTO(Resolution.X, 128)
+                );
+                Resolution.Y = MAX(
+                    Wnd->PrevResolution.Y,
+                    ALIGNTO(Resolution.Y, 128)
+                );
+            }
+
             if (
                 Wnd->PrevResolution.X != Resolution.X || 
                 Wnd->PrevResolution.Y != Resolution.Y
@@ -2367,8 +2368,12 @@ RendBeginWindowFrame(Handle WindowHandle, RendHandle Renderer)
                 Wnd->SwapChain->Vtbl->ResizeBuffers(
                     Wnd->SwapChain,
                     0,
-                    0,
-                    0,
+                    Wnd->IsSimple
+                        ? (UINT) Resolution.X
+                        : 0,
+                    Wnd->IsSimple
+                        ? (UINT) Resolution.Y
+                        : 0,
                     DXGI_FORMAT_UNKNOWN,
                     0
                 );
@@ -2669,6 +2674,7 @@ RendEndWindowFrame(Handle WindowHandle, RendHandle Renderer)
                 Abort(1);
             }
 
+            ++DX11_STATE->PresentCount;
             DevCtx->Vtbl->ClearState(DevCtx);
         }
     }
@@ -2718,12 +2724,40 @@ RendSubmitWindow(Handle WindowHandle, RendHandle Renderer, RendPassList* Passes)
                         ) {
                             RendBatchList* Batches = &GroupNode->Batches;
                             RendBatch2DParams* GroupParams = &GroupNode->Params;
-                            ID3D11SamplerState* Sampler = DX11_STATE->Samplers[GroupParams->SampleKind];
-                            ID3D11VertexShader* VertShader = DX11_STATE->VertShaders[VERT_SHADER_RECT];
-                            ID3D11InputLayout* InputLayout = DX11_STATE->InputLayouts[VERT_SHADER_RECT];
-                            ID3D11PixelShader* PixelShader = DX11_STATE->PixelShaders[PIXEL_SHADER_RECT];
-                            ID3D11Buffer* UniformsBuffer = DX11_STATE->UniformBuffers[UNIFORM_KIND_RECT];
-                            ID3D11Buffer* Buffer = DX11BufferFromSize(Batches->ByteCount);
+
+                            if (
+                                (
+                                    GroupParams->Clip.X1 <= GroupParams->Clip.X0 ||
+                                    GroupParams->Clip.Y1 <= GroupParams->Clip.Y0
+                                ) &&
+                                (
+                                    GroupParams->Clip.X0 != 0.0f ||
+                                    GroupParams->Clip.Y0 != 0.0f ||
+                                    GroupParams->Clip.X1 != 0.0f ||
+                                    GroupParams->Clip.Y1 != 0.0f
+                                )
+                            ) {
+                                continue;
+                            }
+
+                            ID3D11SamplerState* Sampler = DX11_STATE->Samplers[
+                                GroupParams->SampleKind
+                            ];
+                            ID3D11VertexShader* VertShader = DX11_STATE->VertShaders[
+                                VERT_SHADER_RECT
+                            ];
+                            ID3D11InputLayout* InputLayout = DX11_STATE->InputLayouts[
+                                VERT_SHADER_RECT
+                            ];
+                            ID3D11PixelShader* PixelShader = DX11_STATE->PixelShaders[
+                                PIXEL_SHADER_RECT
+                            ];
+                            ID3D11Buffer* UniformsBuffer = DX11_STATE->UniformBuffers[
+                                UNIFORM_KIND_RECT
+                            ];
+                            ID3D11Buffer* Buffer = DX11BufferFromSize(
+                                Batches->ByteCount
+                            );
 
                             {
                                 D3D11_MAPPED_SUBRESOURCE SubResource = {};
@@ -3551,6 +3585,22 @@ RendSubmitWindow(Handle WindowHandle, RendHandle Renderer, RendPassList* Passes)
 
                     case PASS_KIND_CAD: {
                         RendPassCADParams* Params = Pass->CADParams;
+
+                        if (
+                            (
+                                Params->Clip.X1 <= Params->Clip.X0 ||
+                                Params->Clip.Y1 <= Params->Clip.Y0
+                            ) &&
+                            (
+                                Params->Clip.X0 != 0.0f ||
+                                Params->Clip.Y0 != 0.0f ||
+                                Params->Clip.X1 != 0.0f ||
+                                Params->Clip.Y1 != 0.0f
+                            )
+                        ) {
+                            break;
+                        }
+
                         v2i32 Resolution = Wnd->PrevResolution;
                         D3D11_VIEWPORT ViewPort = {
                             0.0f,

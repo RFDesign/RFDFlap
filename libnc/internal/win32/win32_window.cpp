@@ -1882,18 +1882,35 @@ SimpleWindowSetRect(Handle SimpleWindowHandle, r2f32 ScreenRect)
 {
     HWND WindowHandle = (HWND) PTR_FROM_INT(*SimpleWindowHandle.V);
     v2f32 Size = Length(ScreenRect);
+    b32 IsVisible = IsWindowVisible(WindowHandle);
+    RECT Current = {};
+
+    GetWindowRect(WindowHandle, &Current);
 
     if (Size.X > 0.0f && Size.Y > 0.0f) {
-        SetWindowPos(
-            WindowHandle,
-            NULL,
-            (i32) ScreenRect.X0,
-            (i32) ScreenRect.Y0,
-            (i32) Size.X,
-            (i32) Size.Y,
-            SWP_NOACTIVATE | SWP_NOZORDER | SWP_NOOWNERZORDER | SWP_SHOWWINDOW
-        );
-    } else {
+        if (
+            !IsVisible ||
+            Current.left != (LONG) ScreenRect.X0 ||
+            Current.top != (LONG) ScreenRect.Y0 ||
+            Current.right - Current.left != (LONG) Size.X ||
+            Current.bottom - Current.top != (LONG) Size.Y
+        ) {
+            SetWindowPos(
+                WindowHandle,
+                NULL,
+                (i32) ScreenRect.X0,
+                (i32) ScreenRect.Y0,
+                (i32) Size.X,
+                (i32) Size.Y,
+                (
+                    SWP_NOACTIVATE | 
+                    SWP_NOZORDER | 
+                    SWP_NOOWNERZORDER | 
+                    SWP_SHOWWINDOW
+                )
+            );
+        }
+    } else if (IsVisible) {
         ShowWindow(WindowHandle, SW_HIDE);
     }
 }

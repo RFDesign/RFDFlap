@@ -128,7 +128,8 @@ struct DX11FlushBuffer {
 
 struct DX11State {
     Arena*                   MemPool;
-    u64                      WindowCount;
+    u64                      PresentCount;
+    u64                      PrevPresentCount;
     DX11Window*              FreeWindow;
     DX11Tex2D*               FreeTex2D;
     DX11Buffer*              FreeBuffer;

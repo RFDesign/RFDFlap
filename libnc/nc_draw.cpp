@@ -665,6 +665,7 @@ DrawSubBucket(DBucket* Bucket)
             SourcePass->Kind
         );
         r2f32* Rects[2] = {};
+        r2f32* PassClip = NULL;
 
         switch (DestinationPass->Kind) {
             default: {
@@ -679,6 +680,7 @@ DrawSubBucket(DBucket* Bucket)
                 );
                 Rects[0] = &DestinationPass->BlurParams->Rect;
                 Rects[1] = &DestinationPass->BlurParams->Clip;
+                PassClip = &DestinationPass->BlurParams->Clip;
             } break;
 
             case PASS_KIND_CAD: {
@@ -689,6 +691,7 @@ DrawSubBucket(DBucket* Bucket)
                 );
                 DestinationPass->CADParams->XForm = XForm * SourcePass->CADParams->XForm;
                 Rects[0] = &DestinationPass->CADParams->Clip;
+                PassClip = &DestinationPass->CADParams->Clip;
             } break;
 
             case PASS_KIND_UI: {
@@ -761,6 +764,19 @@ DrawSubBucket(DBucket* Bucket)
                 Rect->X1 = Rect->X1 * XForm.V[0][0] + XForm.V[2][0];
                 Rect->Y1 = Rect->Y1 * XForm.V[1][1] + XForm.V[2][1];
             }
+        }
+
+        if (PassClip && DestinationClipIsSet) {
+            b32 PassClipIsSet = !(
+                PassClip->X0 == 0.0f &&
+                PassClip->X1 == 0.0f &&
+                PassClip->Y0 == 0.0f &&
+                PassClip->Y1 == 0.0f
+            );
+
+            *PassClip = PassClipIsSet
+                ? Intersect(DestinationClip, *PassClip)
+                : DestinationClip;
         }
     }
 }

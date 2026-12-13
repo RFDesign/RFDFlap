@@ -784,6 +784,7 @@ struct AppWindowState {
     r2f32                     OverhangRects[5];
     DBucket*                  OverhangBuckets[5];
     u64                       OverhangCount;
+    u64                       OverhangLastUsedTimeUSecs;
     u64                       AutoCompletePrevFrameIndex;
     Arena*                    AutoCompleteMemPool;
     AppRegisters*             AutoCompleteRegs;

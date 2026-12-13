@@ -215,11 +215,16 @@ OGLSelectWindow(Handle WindowHandle, RendHandle Renderer)
 {
     OGLWindow* RendWindow = (OGLWindow*) PTR_FROM_INT(Renderer.U64[0]);
 
-    glXMakeCurrent(
-        GRAPHICS_STATE->Disp,
-        (XID) RendWindow->Handle.U64[0],
-        OGLContext
-    );
+    if (
+        glXGetCurrentDrawable() != (GLXDrawable) RendWindow->Handle.U64[0]
+    ) {
+        glXMakeCurrent(
+            GRAPHICS_STATE->Disp,
+            (XID) RendWindow->Handle.U64[0],
+            OGLContext
+        );
+    }
+
     glDrawBuffer(GL_BACK);
 }
 

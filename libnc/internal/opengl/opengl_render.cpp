@@ -1359,6 +1359,17 @@ RendBeginWindowFrame(Handle WindowHandle, RendHandle Renderer)
         : GetWindowClientRect(WindowHandle);
     v2f32 ClientRectLength = Length(ClientRect);
 
+    if (Window->IsSimple) {
+        ClientRectLength.X = MAX(
+            Window->PrevClientRectLength.X,
+            (f32) ALIGNTO((i32) ClientRectLength.X, 128)
+        );
+        ClientRectLength.Y = MAX(
+            Window->PrevClientRectLength.Y,
+            (f32) ALIGNTO((i32) ClientRectLength.Y, 128)
+        );
+    }
+
     if (
         ClientRectLength.X != Window->PrevClientRectLength.X ||
         ClientRectLength.Y != Window->PrevClientRectLength.Y
@@ -1431,18 +1442,22 @@ void
 RendEndWindowFrame(Handle WindowHandle, RendHandle Renderer)
 {
     OGLWindow* Window = (OGLWindow*) PTR_FROM_INT(Renderer.U64[0]);
+    v2f32 Size = Window->IsSimple
+        ? Length(GetSimpleWindowRect(WindowHandle))
+        : Window->PrevClientRectLength;
+    i32 SrcY1 = (i32) Window->PrevClientRectLength.Y;
 
     GL_BIND_FRAME_BUFFER_SCOPE(GL_READ_FRAMEBUFFER, Window->StageTarget.FBO) {
         GL_BIND_FRAME_BUFFER_SCOPE(GL_DRAW_FRAMEBUFFER, 0) {
             glBlitFramebuffer(
                 0,
+                SrcY1 - (i32) Size.Y,
+                (i32) Size.X,
+                SrcY1,
                 0,
-                (i32) Window->PrevClientRectLength.X,
-                (i32) Window->PrevClientRectLength.Y,
                 0,
-                0,
-                (i32) Window->PrevClientRectLength.X,
-                (i32) Window->PrevClientRectLength.Y,
+                (i32) Size.X,
+                (i32) Size.Y,
                 GL_COLOR_BUFFER_BIT,
                 GL_NEAREST
             );
@@ -1542,6 +1557,22 @@ RendSubmitWindow(
                             ) {
                                 RendBatchList* Batches = &BatchNode->Batches;
                                 RendBatch2DParams* BatchParams = &BatchNode->Params;
+
+                                if (
+                                    (
+                                        BatchParams->Clip.X1 <= BatchParams->Clip.X0 ||
+                                        BatchParams->Clip.Y1 <= BatchParams->Clip.Y0
+                                    ) &&
+                                    (
+                                        BatchParams->Clip.X0 != 0.0f ||
+                                        BatchParams->Clip.Y0 != 0.0f ||
+                                        BatchParams->Clip.X1 != 0.0f ||
+                                        BatchParams->Clip.Y1 != 0.0f
+                                    )
+                                ) {
+                                    continue;
+                                }
+
                                 RendTex2DFmt TextureFmt = TEX2D_FMT_RGBA8;
                                 GLuint TextureID = OGL_STATE->WhiteTexture;
 
