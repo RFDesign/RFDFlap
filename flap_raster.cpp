@@ -704,6 +704,9 @@ FLAPRasterText(
     Str8 String,
     u32 Pixel
 ) {
+    if (!(AbsF32(Position.X) < 1.0e6f && AbsF32(Position.Y) < 1.0e6f))
+        return;
+
     FLAPRasterSource Source = FLAPRasterSourceFromPixel(Pixel);
     i32 Baseline = (i32) FloorF32(Position.Y + Font->Ascent);
     i32 Top = Baseline - (i32) (Font->Ascent + Font->Descent);
@@ -1117,8 +1120,12 @@ FLAPRasterGraphTicks(FLAPGraphDrawData const* Data)
             continue;
 
         r1f32 Range = Data->ValueRanges[Axis];
+        f32 Extent = Range.Max - Range.Min;
+
+        if (!(Extent > 0.0f) || Extent * 0.0f != 0.0f)
+            continue;
         f32 ValueStep = FLAPGraphTickStep(
-            Range.Max - Range.Min,
+            Extent,
             MAX(
                 (u32) ((f32) Data->Height / MAX(Metrics.ValueTick, 1.0f)),
                 (u32) 2
@@ -1550,17 +1557,32 @@ FLAPRasterMapImage(
         FLAPRasterGraphLegend(Image, Font, &Legend, Data->Width);
 
     for (u64 Index = 0; Index < Data->ImagesCount; ++Index) {
-        FLAPMapImage const* Tile = &Data->Images[Index];
+        FLAPMapImage Walk = Data->Images[Index];
+        FLAPMapImage const* Tile = &Walk;
         u64 Position = ArenaGetPosition(MemPool);
-        Str8 Blocks = ReadFileContents(
-            MemPool,
-            ArenaPushStrFmt(
+        Str8 Blocks = {};
+
+        for (u32 Up = 0; ; ++Up) {
+            Blocks = ReadFileContents(
                 MemPool,
-                "%S/%S.bc1",
-                PRINT_STR(FLAP_MAP_SHARED->CachePath),
-                PRINT_STR(FLAPMapTileName(MemPool, &Tile->Key))
-            )
-        );
+                ArenaPushStrFmt(
+                    MemPool,
+                    "%S/%S.bc1",
+                    PRINT_STR(FLAP_MAP_SHARED->CachePath),
+                    PRINT_STR(FLAPMapTileName(MemPool, &Walk.Key))
+                )
+            );
+
+            if (
+                Blocks.Size == FLAP_MAP_TILE_BYTES ||
+                Up == FLAP_MAP_TILE_PARENTS ||
+                !Walk.Key.Level
+            ) {
+                break;
+            }
+
+            FLAPMapTileParent(&Walk);
+        }
         r2i32 Dst = Intersect(
             Rng(
                 (i32) Tile->Dst.X0,
@@ -1759,6 +1781,107 @@ FLAPRasterMapImage(
     }
 
     return Canvas.Image;
+}
+
+INTERNAL FLAPRasterImage
+FLAPRasterMapFromEmit(
+    Arena* MemPool,
+    FLAPRasterOptions const* Options,
+    Access* Acc,
+    FLIKey Flight,
+    FLIParsed* FLI,
+    FLVProgram const* P,
+    FLVRenderItem* Items,
+    u32 Emit,
+    v2i32 Size
+) {
+    FLAPMapParams Params = {};
+    FLAPMapDrawData Data = {};
+    FLAPMapState State = {};
+    FLAPGraphDrawData Legend = {};
+    FLAPGraphMetrics Metrics = FLAPGraphMetricsFromFontSize(
+        FLAP_RASTER_FONT_SIZE
+    );
+    v4f32 Colours[FLAP_GRAPH_MODE_COLOURS] = {};
+    u32 Top = 0;
+
+    for (u32 Index = 0; Index < FLAP_GRAPH_MODE_COLOURS; ++Index) {
+        Colours[Index] = FLAPRasterVecFromColour(
+            FLAP_RASTER_CURVE_COLOUR_TABLE[Index % FLAP_RASTER_CURVE_COLOURS]
+        );
+    }
+
+    Params.MemPool = MemPool;
+    Params.Acc = Acc;
+    Params.FLI = FLI;
+    Params.Program = P;
+    Params.Items = Items;
+    Params.Map = &Items[Emit].Map;
+    Params.TimeRangeUSecs = (
+        Options->TimeRangeUSecs.Min < Options->TimeRangeUSecs.Max
+    )
+        ? Options->TimeRangeUSecs
+        : Rng((u64) 0, U64_MAX);
+    Params.State = &State;
+    Params.Colours = Colours;
+    Params.Flight = Flight;
+    Params.LineWidth = Metrics.LineWidth;
+
+    if (Options->HasFlags)
+        Params.Settings |= (1 << FLAP_GRAPH_SETTING_KIND_SHOW_FLAGS);
+
+    if (Options->HasModes)
+        Params.Settings |= (1 << FLAP_GRAPH_SETTING_KIND_SHOW_MODES);
+
+    FLAPMapLegend(&Params, &Data);
+    Legend.Labels = Data.Labels;
+    Legend.LabelsCount = Data.LabelsCount;
+
+    if (Options->Font && Data.LabelsCount) {
+        Top = (u32) FLAP_RASTER_ROW_HEIGHT * FLAPRasterGraphLegend(
+            NULL,
+            Options->Font,
+            &Legend,
+            (u32) Size.X
+        );
+    }
+
+    if (Top >= (u32) Size.Y) {
+        Data.LabelsCount = 0;
+        Top = 0;
+    }
+
+    Data.Width = (u32) Size.X;
+    Data.Height = (u32) Size.Y - Top;
+    Data.Colour = Colours[0];
+    Data.LabelColour = FLAPRasterVecFromColour(FLAP_RASTER_COLOUR_LABEL);
+    Data.MissionColour = Data.LabelColour;
+    Data.PlateColour = FLAPRasterVecFromColour(FLAP_RASTER_COLOUR_BACKGROUND);
+    Data.PlateColour.W = 0.75f;
+    Data.LineWidth = Metrics.LineWidth;
+    Data.WaypointRadius = 3.0f * Metrics.LineWidth;
+
+    r2f32 Local = Rng(0.0f, 0.0f, (f32) Data.Width, (f32) Data.Height);
+
+    FLAPMapTrack(&Params, &Data, Local);
+    FLAPMapMission(&Params, &Data, Local);
+
+    if (Options->HasTiles)
+        FLAPMapTiles(&Params, &Data, Local);
+
+    if (Options->TileRing)
+        FLAPMapTilesFetch(MemPool, Options->TileRing, &Data);
+
+    if (Data.ImagesCount)
+        Data.MissionColour = Vec(0.0f, 0.0f, 0.0f, 1.0f);
+
+    FLAPRasterImage Result = FLAPRasterMapImage(
+        MemPool,
+        Options->Font,
+        &Data
+    );
+
+    return Result;
 }
 
 INTERNAL r2i32*
@@ -2064,6 +2187,7 @@ FLAPRasterTabAnalysis(
     u32 LabelPixel = FLAPRasterPixelFromColour(FLAP_RASTER_COLOUR_LABEL);
     Str8 Title = Unit->LayoutNames[NodeIndex];
     u32 TableEmit = U32_MAX;
+    u32 MapEmit = U32_MAX;
     u32 FlagCount = 0;
     u32 CurveCount = 0;
 
@@ -2084,6 +2208,15 @@ FLAPRasterTabAnalysis(
 
         if (Kind == TOKEN_KIND_FLAG)
             ++FlagCount;
+
+        if (
+            Kind == TOKEN_KIND_MAP &&
+            MapEmit == U32_MAX &&
+            !Items[Index].IsMissing &&
+            Items[Index].Kind == FLV_RENDER_KIND_MAP
+        ) {
+            MapEmit = Index;
+        }
 
         if (FLAPGraphEmitIsCurve(P, Items, Index))
             ++CurveCount;
@@ -2143,14 +2276,22 @@ FLAPRasterTabAnalysis(
         }
     }
 
-    if (CurveCount) {
+    if (CurveCount || MapEmit != U32_MAX) {
+        r2i32 GraphBody = Body;
+        r2i32 MapBody = Body;
+
+        if (CurveCount && MapEmit != U32_MAX) {
+            MapBody.Y0 = (Body.Y0 + Body.Y1) / 2;
+            GraphBody.Y1 = MapBody.Y0;
+        }
+
         FLAPRasterTabBlit(Tab, &Cell, Vec(Rect.X0, Rect.Y0));
 
-        if (Body.Y1 > Body.Y0) {
+        if (CurveCount && GraphBody.Y1 > GraphBody.Y0) {
             FLAPRasterCanvas Canvas = FLAPRasterCanvasAlloc(
                 MemPool,
                 (u32) Width,
-                (u32) (Body.Y1 - Body.Y0)
+                (u32) (GraphBody.Y1 - GraphBody.Y0)
             );
 
             Result = FLAPRasterGraphImage(
@@ -2168,7 +2309,27 @@ FLAPRasterTabAnalysis(
             FLAPRasterTabBlit(
                 Tab,
                 &Canvas.Image,
-                Vec(Rect.X0, Rect.Y0 + Body.Y0)
+                Vec(Rect.X0, Rect.Y0 + GraphBody.Y0)
+            );
+        }
+
+        if (MapEmit != U32_MAX && MapBody.Y1 > MapBody.Y0) {
+            FLAPRasterImage Map = FLAPRasterMapFromEmit(
+                MemPool,
+                Options,
+                Acc,
+                Flight,
+                FLI,
+                P,
+                Items,
+                MapEmit,
+                Vec(Width, MapBody.Y1 - MapBody.Y0)
+            );
+
+            FLAPRasterTabBlit(
+                Tab,
+                &Map,
+                Vec(Rect.X0, Rect.Y0 + MapBody.Y0)
             );
         }
     } else {

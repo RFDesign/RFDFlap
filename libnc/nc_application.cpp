@@ -442,6 +442,18 @@ AppCommandKindInfo APP_COMMAND_KIND_INFO_TABLE[APP_COMMAND_KIND_COUNT] = {
         }
     },
     {
+        Str8Lit("new_flv"),
+        Str8Lit("Creates a new FLV file, and opens its text in a tab."),
+        Str8Lit("new,create,file,flv,view,script"),
+        Str8Lit(""),
+        APP_COMMAND_KIND_FLAG_LIST_IN_UI,
+        {
+            APP_QUERY_KIND_ALLOW_FILES | APP_QUERY_KIND_FLOATING | APP_QUERY_KIND_REQUIRED,
+            APP_REGISTERS_SLOT_FILE_PATH,
+            Str8Lit("folder:\"$input\"")
+        }
+    },
+    {
         Str8Lit("switch"),
         Str8Lit("Switches to a recent file."),
         Str8Lit("flv,view,file"),
@@ -2296,7 +2308,7 @@ Str8 APP_TAB_FAST_PATH_QUERY_NAME[APP_COMMAND_KIND_COUNT - APP_COMMAND_KIND_FIRS
     Str8Lit("")
 };
 
-AppVocabInfo APP_VOCAB_INFO_TABLE[192] = {
+AppVocabInfo APP_VOCAB_INFO_TABLE[193] = {
     { 
         Str8Lit("view"),
         Str8Lit("views"),
@@ -2779,6 +2791,13 @@ AppVocabInfo APP_VOCAB_INFO_TABLE[192] = {
         Str8Lit("Open"),
         Str8Lit(""),
         APP_ICON_KIND_FILE_OUTLINE
+    },
+    { 
+        Str8Lit("new_flv"),
+        Str8Lit(""),
+        Str8Lit("New FLV File"),
+        Str8Lit(""),
+        APP_ICON_KIND_ADD
     },
     { 
         Str8Lit("switch"),
@@ -12719,6 +12738,45 @@ AppFrame(void)
                         );
                     } break;
 
+                    case APP_COMMAND_KIND_NEW_FLV: {
+                        if (Registers()->FilePath.Size) {
+                            Str8 Path = StrTrimLastSlash(
+                                PathAbsoluteDstFromRelativeDstSrc(
+                                    Scratch.MemPool,
+                                    Registers()->FilePath,
+                                    GetCurrentPath(Scratch.MemPool)
+                                )
+                            );
+
+                            if (
+                                !StrMatch(
+                                    StrSkipLastDot(Path),
+                                    "flv"_s8,
+                                    STR_MATCH_ALL_CASES
+                                )
+                            ) {
+                                Path = ArenaPushStrFmt(
+                                    Scratch.MemPool,
+                                    "%S.flv",
+                                    PRINT_STR(Path)
+                                );
+                            }
+
+                            if (!SystemGetFileProperties(Path).Created)
+                                WriteFileContents(Path, Str8{});
+
+                            AppOpenPath(Path, FALSE);
+
+                            if (SystemGetFileProperties(Path).Created) {
+                                AppCmd(
+                                    APP_COMMAND_KIND_BUILD_TAB,
+                                    __Registers.String = "text"_s8,
+                                    __Registers.FilePath = Path
+                                );
+                            }
+                        }
+                    } break;
+
                     case APP_COMMAND_KIND_SWITCH: {} break;
 
                     case APP_COMMAND_KIND_SHOW_FILE_IN_EXPLORER: {
@@ -18057,6 +18115,7 @@ AppWindowFrame(void)
                                                                     UITag("implicit"_s8) {
                                                                         Str8 Commands[] = {
                                                                             APP_COMMAND_KIND_INFO_TABLE[APP_COMMAND_KIND_OPEN].String,
+                                                                            APP_COMMAND_KIND_INFO_TABLE[APP_COMMAND_KIND_NEW_FLV].String,
                                                                             APP_COMMAND_KIND_INFO_TABLE[APP_COMMAND_KIND_OPEN_PALETTE].String,
                                                                             {},
                                                                             APP_COMMAND_KIND_INFO_TABLE[APP_COMMAND_KIND_NEW_SESSION].String,
@@ -18070,6 +18129,7 @@ AppWindowFrame(void)
 
                                                                         u32 CodePoints[] = {
                                                                             'o',
+                                                                            'f',
                                                                             'n',
                                                                             0,
                                                                             'j',

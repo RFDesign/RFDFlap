@@ -3706,7 +3706,7 @@ ASYNC_THREAD_FUNC_SIG(EntryPoint)
         LogAsyncTick();
         FLIAsyncTick();
 
-    #if !defined(NC_CLI) && !defined(NC_FLI)
+    #if !defined(NC_FLI)
         HTTPAsyncTick();
     #endif
 
@@ -3731,6 +3731,9 @@ EntryPoint(CommandLine* CLI)
 #if defined(NC_FLI)
     FLIEntryPoint(CLI);
 #elif defined(NC_CLI)
+    SockInit();
+    HTTPInit();
+    FLAPMapInit();
     FLVCompilerInit();
     CLIEntryPoint(CLI);
 #else

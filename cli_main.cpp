@@ -611,13 +611,10 @@ CLIDirectiveTail(FLVProgram const* P, u32 Head)
     return Result;
 }
 
-// NOTE(nc): a write goes to the file of its program, and a map has no
-//         : file yet, so neither has a file of its own.
 INTERNAL b32
 CLIDirectiveHasFile(FLVProgram const* P, u32 Head)
 {
-    u8 Kind = P->Emits[Head].DisplayKind;
-    b32 Result = (Kind != TOKEN_KIND_WRITE && Kind != TOKEN_KIND_MAP);
+    b32 Result = (P->Emits[Head].DisplayKind != TOKEN_KIND_WRITE);
 
     return Result;
 }
@@ -640,12 +637,6 @@ CLIFileNameFromLabel(Arena* MemPool, Str8 Label)
     return Result;
 }
 
-// NOTE(nc): the names of the files of an FLV, made one time when it is
-//         : compiled. a program has the name of its analysis, as the title
-//         : of its view has it: the name, or its place in its scope. a
-//         : directive has the name of its program, its kind, and the
-//         : label of its first emit. a table has no label, and a write
-//         : has no name, since the writes go to the file of the program.
 INTERNAL void
 CLIScriptNames(Arena* MemPool, CLIScript* Script)
 {
@@ -720,7 +711,11 @@ CLIScriptNames(Arena* MemPool, CLIScript* Script)
             Names[Ordinal] = ArenaPushStrFmt(
                 MemPool,
                 "%s%s%S",
-                (Kind == TOKEN_KIND_FLAG) ? "flag" : "graph",
+                (Kind == TOKEN_KIND_FLAG)
+                    ? "flag"
+                    : (Kind == TOKEN_KIND_MAP)
+                        ? "map"
+                        : "graph",
                 Label.Size ? "." : "",
                 PRINT_STR(Label)
             );
@@ -813,8 +808,6 @@ CLICompileScripts(void)
 
 
 
-// NOTE(nc): the name is from CLIScriptNames. Ordinal is the place of the
-//         : directive in its program, with the writes counted.
 INTERNAL Str8
 CLIDirectivePath(
     Arena* MemPool,
@@ -825,15 +818,13 @@ CLIDirectivePath(
     u32 Head,
     u32 Ordinal
 ) {
+    u8 Kind = P->Emits[Head].DisplayKind;
     Str8 Dir = CLI_SHARED->OutputPath;
-    Str8 Ext = "csv"_s8;
-
-    if (
-        P->Emits[Head].DisplayKind == TOKEN_KIND_GRAPH &&
-        !CLI_SHARED->IsGraphCSV
-    ) {
-        Ext = "png"_s8;
-    }
+    Str8 Ext = (
+        Kind == TOKEN_KIND_MAP ||
+        (Kind == TOKEN_KIND_GRAPH && !CLI_SHARED->IsGraphCSV)
+    ) ? "png"_s8
+      : "csv"_s8;
 
     if (!Dir.Size) {
         Dir = StrChopLastSlash(Flight->FLIPath);
@@ -1244,6 +1235,8 @@ CLIRasterOptions(void)
     Result.HasGrid = CLI_SHARED->HasGraphGrid;
     Result.HasFlags = CLI_SHARED->HasGraphFlags;
     Result.HasModes = CLI_SHARED->HasGraphModes;
+    Result.HasTiles = CLI_SHARED->HasMapTiles;
+    Result.TileRing = CLI_SHARED->TileRings[LaneIndex()];
 
     return Result;
 }
@@ -1396,6 +1389,26 @@ CLIExportDirective(
             }
         } break;
 
+        case TOKEN_KIND_MAP: {
+            FLAPRasterOptions Options = CLIRasterOptions();
+            FLAPRasterImage Image = FLAPRasterMapFromEmit(
+                MemPool,
+                &Options,
+                Acc,
+                Flight->Key,
+                FLI,
+                P,
+                Items,
+                Head,
+                CLI_SHARED->GraphSize
+            );
+            FLAPExportSource Source = {};
+
+            Source.Pixels = (u8*) Image.Pixels;
+            Source.Size = Vec((i32) Image.Width, (i32) Image.Height);
+            Result = FLAP_EXPORT_FUNC_NAME(PNG)(MemPool, &Source, &Writer);
+        } break;
+
         case TOKEN_KIND_FLAG: {
             Result = CLIExportFlag(MemPool, &Writer, &Items[Head]);
         } break;
@@ -1493,10 +1506,6 @@ CLIFlightUnpack(Arena* MemPool, CLIFlight* Flight, u64 const* Needed)
     return Result;
 }
 
-// NOTE(nc): a lane takes one flight and one FLV at a time. it looks first
-//         : at which programs are fresh, and with none to run nothing is
-//         : unpacked. the sections that are unpacked are the ones that
-//         : FLV reads. the arena goes back to where it was after the task.
 INTERNAL void
 CLIRunFlights(Arena* MemPool)
 {
@@ -1621,6 +1630,66 @@ CLIRunFlights(Arena* MemPool)
 
         CLIMarkSections(Needed, &Flight->FLI, Bound, Unit->SlotsCount);
 
+        Str8 const* MapTables[2] = {
+            FLAP_MAP_SOURCE_TABLE,
+            FLAP_MAP_MISSION_TABLE
+        };
+        u64 MapTableCounts[2] = {
+            ARRAY_COUNT(FLAP_MAP_SOURCE_TABLE),
+            ARRAY_COUNT(FLAP_MAP_MISSION_TABLE)
+        };
+        Str8 MapFields[] = {
+            "N"_s8,
+            "E"_s8,
+            "CNum"_s8,
+            "CId"_s8,
+            "Lat"_s8,
+            "Lng"_s8
+        };
+        b32 HasMap = FALSE;
+
+        for (u32 Program = 0; Program < ProgramCount; ++Program) {
+            FLVProgram const* P = &Unit->Lowered.Program[Program];
+
+            for (u32 Index = 0; Index < P->EmitCount; ++Index) {
+                HasMap |= (
+                    !IsFresh[Program] &&
+                    P->Emits[Index].DisplayKind == TOKEN_KIND_MAP
+                );
+            }
+        }
+
+        for (u32 Table = 0; HasMap && Table < 2; ++Table) {
+            for (u64 Name = 0; Name < MapTableCounts[Table]; ++Name) {
+                for (u32 Field = 0; Field < ARRAY_COUNT(MapFields); ++Field) {
+                    FLVBoundSlot Slot = {};
+
+                    Slot.Column = FLIColumnIndexFromNames(
+                        &Flight->FLI,
+                        MapTables[Table][Name],
+                        MapFields[Field]
+                    );
+
+                    if (!Slot.Column)
+                        continue;
+
+                    Slot.TimeColumn = FLIElementFromNameIndex(
+                        &Flight->FLI,
+                        MessageTypes,
+                        MESSAGE_TYPES,
+                        FLIElementFromNameIndex(
+                            &Flight->FLI,
+                            Columns,
+                            COLUMNS,
+                            Slot.Column
+                        )->MessageTypeIndex
+                    )->TimeColumn;
+                    Slot.InstanceColumn = FLV_COLUMN_NONE;
+                    CLIMarkSections(Needed, &Flight->FLI, &Slot, 1);
+                }
+            }
+        }
+
         FLIParsed FLI = CLIFlightUnpack(MemPool, Flight, Needed);
         b32 IsTabReady = TRUE;
         r2i32* TabRects = NULL;
@@ -1674,8 +1743,6 @@ CLIRunFlights(Arena* MemPool)
             for (u32 Head = 0; Head < P->EmitCount; ++Ordinal) {
                 u32 Tail = CLIDirectiveTail(P, Head);
 
-                // NOTE(nc): the writes go to the file of the program,
-                //         : and a map has no file
                 if (!CLIDirectiveHasFile(P, Head)) {
                     Head = Tail;
                     continue;
@@ -1833,9 +1900,7 @@ CLIThreadEntryPoint(void* __Params)
 
         if (!LaneIndex()) {
             CLICompileScripts();
-
-            if (!CLI_SHARED->IsGraphCSV)
-                CLIGraphFontInit();
+            CLIGraphFontInit();
 
             if (
                 CLI_SHARED->OutputPath.Size &&
@@ -1885,13 +1950,15 @@ CLIEntryPoint(CommandLine* CLI)
             "--thread_count:<n>  The number of worker threads.\n\n"_s8
             "--no_compress       The FLI files are written with no compression.\n\n"
             "--import:<dir>      A folder that FLV imports are looked for in.\n\n"
-            "--graph_width:<n>   The width of a graph image, in pixels.\n\n"
-            "--graph_height:<n>  The height of a graph image, in pixels.\n\n"
+            "--graph_width:<n>   The width of a graph or map image, in pixels.\n\n"
+            "--graph_height:<n>  The height of a graph or map image, in pixels.\n\n"
             "--tab_width:<n>     The width of the image of all the\n"
             "                    analyses of an FLV, in pixels.\n\n"
             "--tab_height:<n>    The height of that image, in pixels. It is\n"
             "                    not written with --graph_csv.\n\n"
             "--graph_csv         A graph is written as CSV and not as PNG.\n\n"
+            "--no_map_tiles      A map image has no satellite tiles, and\n"
+            "                    none are downloaded.\n\n"
             "--graph_grid        A graph image has a line at each tick.\n\n"
             "--graph_font:<file> The font of the text of a graph image. It\n"
             "                    is the font of the app when this is not given.\n\n"
@@ -1951,6 +2018,23 @@ CLIEntryPoint(CommandLine* CLI)
     CLI_SHARED->HasGraphGrid = CommandLineHasFlag(CLI, "graph_grid"_s8);
     CLI_SHARED->HasGraphModes = CommandLineHasFlag(CLI, "graph_modes"_s8);
     CLI_SHARED->HasGraphFlags = CommandLineHasFlag(CLI, "graph_flags"_s8);
+    CLI_SHARED->HasMapTiles = !CommandLineHasFlag(CLI, "no_map_tiles"_s8);
+    CLI_SHARED->TileRings = ArenaPushArrayZero(
+        MemPool,
+        SafeByteRing*,
+        ThreadsCount
+    );
+
+    for (
+        u64 Index = 0;
+        CLI_SHARED->HasMapTiles && Index < ThreadsCount;
+        ++Index
+    ) {
+        CLI_SHARED->TileRings[Index] = SafeByteRingAlloc(
+            MemPool,
+            FLAP_MAP_FETCH_RING_SIZE
+        );
+    }
     CLI_SHARED->GraphFontPath = CommandLineString(CLI, "graph_font"_s8);
     CLI_SHARED->GraphSize = Vec(
         (i32) FLAP_RASTER_GRAPH_WIDTH,
