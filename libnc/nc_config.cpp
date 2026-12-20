@@ -1273,6 +1273,7 @@ ConfigPanelTreeFromConfig(Arena* MemPool, ConfigNode* CfgRoot)
     ConfigNode* SrcRoot = ConfigNodeChildFromStr(WindowCfg, "panels"_s8);
     ConfigPanelNode* DstRoot = EMPTY_CFG_PANEL_NODE_VALUE;
     ConfigPanelNode* DstFocused = EMPTY_CFG_PANEL_NODE_VALUE;
+    ConfigPanelNode* DstZoomRoot = EMPTY_CFG_PANEL_NODE_VALUE;
     Axis2D ActiveSplitAxis = ConfigNodeChildFromStr(WindowCfg, "split_x"_s8) != EMPTY_CFG_NODE_VALUE
         ? AXIS_2D_X 
         : AXIS_2D_Y;
@@ -1284,64 +1285,86 @@ ConfigPanelTreeFromConfig(Arena* MemPool, ConfigNode* CfgRoot)
         Src != EMPTY_CFG_NODE_VALUE; 
         Src = Rec.Next
     ) {
-        ConfigPanelNode* Dst = ArenaPushArrayZero(MemPool, ConfigPanelNode, 1);
-
-        MemCpy(Dst, EMPTY_CFG_PANEL_NODE_VALUE, sizeof(*Dst));
-        Dst->Parent = DstActiveParent;
-
-        if (DstActiveParent != EMPTY_CFG_PANEL_NODE_VALUE) {
-            DLL_PUSH_BACK_EX(
-                EMPTY_CFG_PANEL_NODE_VALUE,
-                DstActiveParent->Head,
-                DstActiveParent->Tail,
-                Dst,
-                Next,
-                Prev
-            );
-            ++DstActiveParent->ChildCount;
-        }
-
-        if (DstRoot == EMPTY_CFG_PANEL_NODE_VALUE)
-            DstRoot = Dst;
-
+        MDTokeniseResult Tokenise = MDTokeniseFromText(
+            Scratch.MemPool,
+            Src->String
+        );
+        ConfigPanelNode* Dst = EMPTY_CFG_PANEL_NODE_VALUE;
         b32 PanelHasChildren = FALSE;
 
-        Dst->Config = Src;
-        Dst->PercentOfParent = (Src == SrcRoot)
-            ? 1.0f
-            : (f32) F64FromStr(Src->String);
-        Dst->TabSide = (ConfigNodeChildFromStr(Src, "tabs_on_bottom"_s8) != EMPTY_CFG_NODE_VALUE)
-            ? SIDE_MAX
-            : SIDE_MIN;
-        Dst->SplitAxis = ActiveSplitAxis;
-
-        for (
-            ConfigNode* SrcChild = Src->Head; 
-            SrcChild != EMPTY_CFG_NODE_VALUE; 
-            SrcChild = SrcChild->Next
-        ) {
-            MDTokeniseResult Tokenise = MDTokeniseFromText(
-                Scratch.MemPool, 
-                SrcChild->String
-            );
-
-            if (
-                Tokenise.Tokens.Count == 1 && 
+        if (
+            Src == SrcRoot ||
+            (
+                Tokenise.Tokens.Count == 1 &&
                 Tokenise.Tokens.V[0].Kind & MD_TOKEN_KIND_NUMERIC
-            ) {
-                PanelHasChildren = TRUE;
-            } else if (StrMatch(SrcChild->String, "tabs_on_bottom"_s8, 0)) {
-                // NOTE(nathan): NO-OP: panel option
-            } else if (StrMatch(SrcChild->String, "selected"_s8, 0)) {
-                DstFocused = Dst;
-            } else if (
-                Tokenise.Tokens.Count == 1 && 
-                Tokenise.Tokens.V[0].Kind & MD_TOKEN_KIND_IDENT
-            ) {
-                ListPush(MemPool, &Dst->Tabs, SrcChild);
+            )
+        ) {
+            Dst = ArenaPushArray(MemPool, ConfigPanelNode, 1);
+            MemCpy(Dst, EMPTY_CFG_PANEL_NODE_VALUE, sizeof(*Dst));
+            Dst->Parent = DstActiveParent;
 
-                if (ConfigNodeChildFromStr(SrcChild, "selected"_s8) != EMPTY_CFG_NODE_VALUE) {
-                    Dst->SelectedTab = SrcChild;
+            if (DstActiveParent != EMPTY_CFG_PANEL_NODE_VALUE) {
+                DLL_PUSH_BACK_EX(
+                    EMPTY_CFG_PANEL_NODE_VALUE,
+                    DstActiveParent->Head,
+                    DstActiveParent->Tail,
+                    Dst,
+                    Next,
+                    Prev
+                );
+                ++DstActiveParent->ChildCount;
+            }
+
+            if (DstRoot == EMPTY_CFG_PANEL_NODE_VALUE)
+                DstRoot = Dst;
+
+            Dst->Config = Src;
+            Dst->PercentOfParent = (Src == SrcRoot)
+                ? 1.0f
+                : (f32) F64FromStr(Src->String);
+            Dst->TabSide = (
+                ConfigNodeChildFromStr(
+                    Src, 
+                    "tabs_on_bottom"_s8
+                ) != EMPTY_CFG_NODE_VALUE
+            ) ? SIDE_MAX
+              : SIDE_MIN;
+            Dst->SplitAxis = ActiveSplitAxis;
+
+            for (
+                ConfigNode* SrcChild = Src->Head;
+                SrcChild != EMPTY_CFG_NODE_VALUE;
+                SrcChild = SrcChild->Next
+            ) {
+                MDTokeniseResult Tokenise = MDTokeniseFromText(
+                    Scratch.MemPool,
+                    SrcChild->String
+                );
+
+                if (
+                    Tokenise.Tokens.Count == 1 && 
+                    Tokenise.Tokens.V[0].Kind == MD_TOKEN_KIND_NUMERIC
+                ) {
+                    PanelHasChildren = TRUE;
+                }
+
+                if (StrMatch(SrcChild->String, "tabs_on_bottom"_s8, 0)) {
+                    // NOTE(nc): no-op, panel option
+                } else if (StrMatch(SrcChild->String, "selected"_s8, 0)) {
+                    DstFocused = Dst;
+                } else if (StrMatch(SrcChild->String, "zoom_root"_s8, 0)) {
+                    DstZoomRoot = Dst;
+                } else if (
+                    Tokenise.Tokens.Count == 1 && 
+                    Tokenise.Tokens.V[0].Kind == MD_TOKEN_KIND_IDENT
+                ) {
+                    ListPush(MemPool, &Dst->Tabs, SrcChild);
+
+                    if (
+                        ConfigNodeChildFromStr(SrcChild, "selected"_s8) != EMPTY_CFG_NODE_VALUE
+                    ) {
+                        Dst->SelectedTab = SrcChild;
+                    }
                 }
             }
         }
@@ -1349,16 +1372,16 @@ ConfigPanelTreeFromConfig(Arena* MemPool, ConfigNode* CfgRoot)
         Rec = ConfigNodeRecDepthFirst(SrcRoot, Src);
 
         if (!PanelHasChildren) {
-            MemSet(&Rec, 0, sizeof(Rec));
+            MemZero(&Rec, sizeof(Rec));
             Rec.Next = EMPTY_CFG_NODE_VALUE;
 
             for (
-                ConfigNode* P = Src; 
-                P != SrcRoot && P != EMPTY_CFG_NODE_VALUE; 
-                P = P->Parent, ++Rec.PopCount
+                ConfigNode* Node = Src;
+                Node != SrcRoot && Node != EMPTY_CFG_NODE_VALUE;
+                Node = Node->Parent, ++Rec.PopCount
             ) {
-                if (P->Next != EMPTY_CFG_NODE_VALUE) {
-                    Rec.Next = P->Next;
+                if (Node->Next != EMPTY_CFG_NODE_VALUE) {
+                    Rec.Next = Node->Next;
                     break;
                 }
             }
@@ -1379,7 +1402,8 @@ ConfigPanelTreeFromConfig(Arena* MemPool, ConfigNode* CfgRoot)
 
     ConfigPanelTree Result = {
         DstRoot,
-        DstFocused
+        DstFocused,
+        DstZoomRoot
     };
 
     return Result;
@@ -1481,7 +1505,7 @@ ConfigTargetRectFromPanelNode(
 
     for (
         ConfigPanelNode* P = Panel->Parent; 
-        P != EMPTY_CFG_PANEL_NODE_VALUE; 
+        P != Root->Parent; 
         P = P->Parent
     ) {
         ++AncestorCount;
@@ -1496,7 +1520,7 @@ ConfigTargetRectFromPanelNode(
 
     for (
         ConfigPanelNode* P = Panel->Parent; 
-        P != EMPTY_CFG_PANEL_NODE_VALUE; 
+        P != Root->Parent;
         P = P->Parent
     ) {
         Ancestors[AncestorIndex++] = P;
@@ -1512,7 +1536,7 @@ ConfigTargetRectFromPanelNode(
         ConfigPanelNode* Ancestor = Ancestors[AncestorIndex];
         ConfigPanelNode* Parent = Ancestor->Parent;
 
-        if (Parent != EMPTY_CFG_PANEL_NODE_VALUE) {
+        if (Parent != Root->Parent) {
             ParentRect = ConfigTargetRectFromPanelNodeChild(
                 ParentRect, 
                 Parent, 

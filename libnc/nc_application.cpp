@@ -244,6 +244,13 @@ AppCommandKindInfo APP_COMMAND_KIND_INFO_TABLE[APP_COMMAND_KIND_COUNT] = {
         APP_COMMAND_KIND_FLAG_LIST_IN_UI
     },
     {
+        Str8Lit("parent_panel"),
+        Str8Lit("Focuses the parent of the currently selected panel"),
+        Str8Lit(""),
+        Str8Lit(""),
+        APP_COMMAND_KIND_FLAG_LIST_IN_UI
+    },
+    {
         Str8Lit("focus_panel"),
         Str8Lit("Focuses a new panel.")
     },
@@ -271,6 +278,27 @@ AppCommandKindInfo APP_COMMAND_KIND_INFO_TABLE[APP_COMMAND_KIND_COUNT] = {
     {
         Str8Lit("focus_panel_down"),
         Str8Lit("Focuses a panel downward of the currently focused panel."),
+        Str8Lit(""),
+        Str8Lit(""),
+        APP_COMMAND_KIND_FLAG_LIST_IN_UI
+    },
+    {
+        Str8Lit("zoom_panel"),
+        Str8Lit("Zooms a panel, making it occupy the entire window"),
+        Str8Lit(""),
+        Str8Lit(""),
+        APP_COMMAND_KIND_FLAG_LIST_IN_UI
+    },
+    {
+        Str8Lit("unzoom_panel"),
+        Str8Lit("Unzooms the currently zoomed panel"),
+        Str8Lit(""),
+        Str8Lit(""),
+        APP_COMMAND_KIND_FLAG_LIST_IN_UI
+    },
+    {
+        Str8Lit("toggle_zoom_panel"),
+        Str8Lit("Zooms a panel, making it occupy the entire window, or unzooms it, if already zoomed"),
         Str8Lit(""),
         Str8Lit(""),
         APP_COMMAND_KIND_FLAG_LIST_IN_UI
@@ -2308,7 +2336,7 @@ Str8 APP_TAB_FAST_PATH_QUERY_NAME[APP_COMMAND_KIND_COUNT - APP_COMMAND_KIND_FIRS
     Str8Lit("")
 };
 
-AppVocabInfo APP_VOCAB_INFO_TABLE[193] = {
+AppVocabInfo APP_VOCAB_INFO_TABLE[197] = {
     { 
         Str8Lit("view"),
         Str8Lit("views"),
@@ -2624,6 +2652,13 @@ AppVocabInfo APP_VOCAB_INFO_TABLE[193] = {
         Str8Lit(""),
         APP_ICON_KIND_LEFT_ARROW 
     },
+    {
+        Str8Lit("parent_panel"),
+        Str8Lit(""),
+        Str8Lit("Focus Parent Panel"),
+        Str8Lit(""),
+        APP_ICON_KIND_NULL
+    },
     { 
         Str8Lit("focus_panel"),
         Str8Lit(""),
@@ -2658,6 +2693,27 @@ AppVocabInfo APP_VOCAB_INFO_TABLE[193] = {
         Str8Lit("Focus Panel Down"),
         Str8Lit(""),
         APP_ICON_KIND_DOWN_ARROW 
+    },
+    {
+        Str8Lit("zoom_panel"),
+        Str8Lit(""),
+        Str8Lit("Zoom Panel"),
+        Str8Lit(""),
+        APP_ICON_KIND_WINDOW
+    },
+    {
+        Str8Lit("unzoom_panel"),
+        Str8Lit(""),
+        Str8Lit("Unzoom Panel"),
+        Str8Lit(""),
+        APP_ICON_KIND_WINDOW
+    },
+    {
+        Str8Lit("toggle_zoom_panel"),
+        Str8Lit(""),
+        Str8Lit("Toggle Panel Zoom"),
+        Str8Lit(""),
+        APP_ICON_KIND_WINDOW
     },
     { 
         Str8Lit("undo"),
@@ -11272,6 +11328,21 @@ AppFrame(void)
                                 ConfigNode* NewParent = ConfigNodeAlloc(APP_STATE->Config);
                                 ConfigNode* NewSibling = ConfigNodeAlloc(APP_STATE->Config);
 
+                                if (Panel == PanelTree.ZoomRoot) {
+                                    ConfigNode* ZoomPanel = ConfigNodeChildFromStrOrAlloc(
+                                        APP_STATE->Config,
+                                        SplitPanel,
+                                        "zoom_root"_s8
+                                    );
+
+                                    ConfigNodeInsertChild(
+                                        APP_STATE->Config,
+                                        NewParent,
+                                        EMPTY_CFG_NODE_VALUE,
+                                        ZoomPanel
+                                    );
+                                }
+
                                 ConfigNodeEquipStr(
                                     APP_STATE->Config, 
                                     NewParent, 
@@ -11892,6 +11963,47 @@ AppFrame(void)
                             AppCmd(
                                 APP_COMMAND_KIND_FOCUS_PANEL,
                                 __Registers.Panel = DestinationPanel->Config->ID
+                            );
+                        }
+                    } break;
+
+                    case APP_COMMAND_KIND_TOGGLE_ZOOM_PANEL:
+                    case APP_COMMAND_KIND_ZOOM_PANEL:
+                    case APP_COMMAND_KIND_UNZOOM_PANEL: {
+                        ConfigNode* Window = ConfigNodeFromID(Registers()->Window);
+                        ConfigNode* Panel = ConfigNodeFromID(Registers()->Panel);
+                        ConfigPanelTree PanelTree = ConfigPanelTreeFromConfig(
+                            Scratch.MemPool,
+                            Window
+                        );
+                        AppWindowState* WS = AppWindowStateFromConfig(
+                            Window
+                        );
+
+                        WS->PanelHoistConfigID = Registers()->Panel;
+
+                        b32 AlreadyZoomed = FALSE;
+
+                        {
+                            ConfigPanelNode* ZoomRoot = PanelTree.ZoomRoot;
+
+                            if (ZoomRoot->Config != EMPTY_CFG_NODE_VALUE) {
+                                AlreadyZoomed = TRUE;
+                                ConfigNodeRelease(
+                                    APP_STATE->Config,
+                                    ConfigNodeChildFromStr(
+                                        ZoomRoot->Config, 
+                                        "zoom_root"_s8
+                                    )
+                                );
+                            }
+                        }
+
+                        if (!AlreadyZoomed || Kind == APP_COMMAND_KIND_ZOOM_PANEL) {
+                            ConfigNodeChildFromStrOrAlloc(
+                                APP_STATE->Config,
+                                Panel,
+                                "zoom_root"_s8
                             );
                         }
                     } break;
@@ -18108,7 +18220,10 @@ AppWindowFrame(void)
                                                     UIPreferredWidth(UI_TEXT_DIM(20, 1)) {
                                                         UIGroupKey(MenuBarGroupKey) {
                                                             // NOTE(nathan): File Menu
-                                                            UIKey FileMenuKey = UIKeyFromStr({}, "_file_menu_key_"_s8);
+                                                            UIKey FileMenuKey = UIKeyFromStr(
+                                                                EMPTY_UI_KEY_VALUE, 
+                                                                "_file_menu_key_"_s8
+                                                            );
 
                                                             UIContextMenu(FileMenuKey) {
                                                                 UIPreferredWidth(UI_EM(50.0f, 1.0f)) {
@@ -18141,14 +18256,24 @@ AppWindowFrame(void)
                                                                             'x'
                                                                         };
 
-                                                                        STATIC_ASSERT(ARRAY_COUNT(CodePoints) == ARRAY_COUNT(Commands), FileMenuCommandsSizeCheck);
-                                                                        AppCommandListMenuButtons(Commands, ARRAY_COUNT(Commands), CodePoints);
+                                                                        STATIC_ASSERT(
+                                                                            ARRAY_COUNT(CodePoints) == ARRAY_COUNT(Commands), 
+                                                                            FileMenuCommandsSizeCheck
+                                                                        );
+                                                                        AppCommandListMenuButtons(
+                                                                            Commands, 
+                                                                            ARRAY_COUNT(Commands), 
+                                                                            CodePoints
+                                                                        );
                                                                     }
                                                                 }
                                                             }
 
                                                             // NOTE(nathan): Window Menu
-                                                            UIKey WindowMenuKey = UIKeyFromStr({}, "_window_menu_key_"_s8);
+                                                            UIKey WindowMenuKey = UIKeyFromStr(
+                                                                EMPTY_UI_KEY_VALUE, 
+                                                                "_window_menu_key_"_s8
+                                                            );
 
                                                             UIContextMenu(WindowMenuKey) {
                                                                 UIPreferredWidth(UI_EM(50.0f, 1.0f)) {
@@ -18169,14 +18294,24 @@ AppWindowFrame(void)
                                                                             's',
                                                                         };
 
-                                                                        STATIC_ASSERT(ARRAY_COUNT(Commands) == ARRAY_COUNT(CodePoints), WindowMenuCommandsSizeCheck);
-                                                                        AppCommandListMenuButtons(Commands, ARRAY_COUNT(Commands), CodePoints);
+                                                                        STATIC_ASSERT(
+                                                                            ARRAY_COUNT(Commands) == ARRAY_COUNT(CodePoints), 
+                                                                            WindowMenuCommandsSizeCheck
+                                                                        );
+                                                                        AppCommandListMenuButtons(
+                                                                            Commands, 
+                                                                            ARRAY_COUNT(Commands), 
+                                                                            CodePoints
+                                                                        );
                                                                     }
                                                                 }
                                                             }
 
                                                             // NOTE(nathan): Panel Menu
-                                                            UIKey PanelMenuKey = UIKeyFromStr({}, "_panel_menu_key_"_s8);
+                                                            UIKey PanelMenuKey = UIKeyFromStr(
+                                                                EMPTY_UI_KEY_VALUE, 
+                                                                "_panel_menu_key_"_s8
+                                                            );
 
                                                             UIContextMenu(PanelMenuKey) {
                                                                 UIPreferredWidth(UI_EM(50.0f, 1.0f)) {
@@ -18191,6 +18326,10 @@ AppWindowFrame(void)
                                                                             {},
                                                                             APP_COMMAND_KIND_INFO_TABLE[APP_COMMAND_KIND_NEXT_PANEL].String,
                                                                             APP_COMMAND_KIND_INFO_TABLE[APP_COMMAND_KIND_PREV_PANEL].String,
+                                                                            {},
+                                                                            APP_COMMAND_KIND_INFO_TABLE[APP_COMMAND_KIND_ZOOM_PANEL].String,
+                                                                            APP_COMMAND_KIND_INFO_TABLE[APP_COMMAND_KIND_UNZOOM_PANEL].String,
+                                                                            APP_COMMAND_KIND_INFO_TABLE[APP_COMMAND_KIND_TOGGLE_ZOOM_PANEL].String,
                                                                             {},
                                                                             APP_COMMAND_KIND_INFO_TABLE[APP_COMMAND_KIND_TAB_BAR_TOP].String,
                                                                             APP_COMMAND_KIND_INFO_TABLE[APP_COMMAND_KIND_TAB_BAR_BOTTOM].String,
@@ -18211,6 +18350,10 @@ AppWindowFrame(void)
                                                                             'n',
                                                                             'p',
                                                                             0,
+                                                                            'z',
+                                                                            'm',
+                                                                            't',
+                                                                            0,
                                                                             0,
                                                                             0,
                                                                             0,
@@ -18219,14 +18362,24 @@ AppWindowFrame(void)
                                                                             's'
                                                                         };
 
-                                                                        STATIC_ASSERT(ARRAY_COUNT(CodePoints) == ARRAY_COUNT(Commands), PanelMenuCommandsSizeCheck);
-                                                                        AppCommandListMenuButtons(Commands, ARRAY_COUNT(Commands), CodePoints);
+                                                                        STATIC_ASSERT(
+                                                                            ARRAY_COUNT(CodePoints) == ARRAY_COUNT(Commands), 
+                                                                            PanelMenuCommandsSizeCheck
+                                                                        );
+                                                                        AppCommandListMenuButtons(
+                                                                            Commands, 
+                                                                            ARRAY_COUNT(Commands), 
+                                                                            CodePoints
+                                                                        );
                                                                     }
                                                                 }
                                                             }
 
                                                             // NOTE(nathan): View Menu
-                                                            UIKey TabMenuKey = UIKeyFromStr({}, "_tab_menu_key_"_s8);
+                                                            UIKey TabMenuKey = UIKeyFromStr(
+                                                                EMPTY_UI_KEY_VALUE, 
+                                                                "_tab_menu_key_"_s8
+                                                            );
 
                                                             UIContextMenu(TabMenuKey) {
                                                                 UIPreferredWidth(UI_EM(50.0f, 1.0f)) {
@@ -18259,14 +18412,24 @@ AppWindowFrame(void)
                                                                             's'
                                                                         };
 
-                                                                        STATIC_ASSERT(ARRAY_COUNT(Commands) == ARRAY_COUNT(CodePoints), ViewMenuCommandsSizeCheck);
-                                                                        AppCommandListMenuButtons(Commands, ARRAY_COUNT(Commands), CodePoints);
+                                                                        STATIC_ASSERT(
+                                                                            ARRAY_COUNT(Commands) == ARRAY_COUNT(CodePoints), 
+                                                                            ViewMenuCommandsSizeCheck
+                                                                        );
+                                                                        AppCommandListMenuButtons(
+                                                                            Commands, 
+                                                                            ARRAY_COUNT(Commands), 
+                                                                            CodePoints
+                                                                        );
                                                                     }
                                                                 }
                                                             }
 
                                                             // NOTE(nathan): Help Menu
-                                                            UIKey HelpMenuKey = UIKeyFromStr({}, "_help_menu_key_"_s8);
+                                                            UIKey HelpMenuKey = UIKeyFromStr(
+                                                                EMPTY_UI_KEY_VALUE, 
+                                                                "_help_menu_key_"_s8
+                                                            );
 
                                                             UIContextMenu(HelpMenuKey) {
                                                                 UIPreferredWidth(UI_EM(50.0f, 1.0f)) {
@@ -18348,7 +18511,9 @@ AppWindowFrame(void)
 
                                                                             if (Evt->DeltaI32.X < 0) {
                                                                                 Taken = TRUE;
-                                                                                OpenMenuIndexPrime = OpenMenuIndexPrime > 0 ? OpenMenuIndexPrime - 1 : (ARRAY_COUNT(Items) - 1);
+                                                                                OpenMenuIndexPrime = OpenMenuIndexPrime > 0 
+                                                                                    ? OpenMenuIndexPrime - 1 
+                                                                                    : (ARRAY_COUNT(Items) - 1);
                                                                             }
 
                                                                             if (Taken)
@@ -18361,29 +18526,69 @@ AppWindowFrame(void)
 
                                                                         b32 AltFastpathKey = FALSE;
 
-                                                                        if (AppSettingFromNameB32("focus_menu_bar_with_alt"_s8) && UIKeyPress(INPUT_MOD_KIND_ALT, Items[I].Input)) {
+                                                                        if (
+                                                                            AppSettingFromNameB32(
+                                                                                "focus_menu_bar_with_alt"_s8
+                                                                            ) && UIKeyPress(
+                                                                                INPUT_MOD_KIND_ALT, 
+                                                                                Items[I].Input)
+                                                                        ) {
                                                                             AltFastpathKey = TRUE;
                                                                         }
 
-                                                                        if ((WS->MenuBarKeyHeld || WS->MenuBarFocused) && !UIAnyContextMenuIsOpen())
-                                                                            UISetNextFlags(UI_BOX_KIND_DRAW_TEXT_FASTPATH_CODEPOINT);
+                                                                        if (
+                                                                            (
+                                                                                WS->MenuBarKeyHeld || 
+                                                                                WS->MenuBarFocused
+                                                                            ) && 
+                                                                            !UIAnyContextMenuIsOpen()
+                                                                        ) {
+                                                                            UISetNextFlags(
+                                                                                UI_BOX_KIND_DRAW_TEXT_FASTPATH_CODEPOINT
+                                                                            );
+                                                                        }
 
-                                                                        UISignal Sig = AppMenuBarButton(Items[I].Name);
+                                                                        UISignal Sig = AppMenuBarButton(
+                                                                            Items[I].Name
+                                                                        );
 
-                                                                        WindowPushCustomTitleBarClientArea(WS->WinHandle, Sig.Box->Rect);
+                                                                        WindowPushCustomTitleBarClientArea(
+                                                                            WS->WinHandle, 
+                                                                            Sig.Box->Rect
+                                                                        );
 
                                                                         if (MenuOpen) {
                                                                             if (
-                                                                                (UI_HOVERING(Sig) && !UIContextMenuIsOpen(Items[I].MenuKey)) ||
-                                                                                (OpenMenuIndexPrime == I && OpenMenuIndexPrime != OpenMenuIndex)
+                                                                                (
+                                                                                    UI_HOVERING(Sig) && 
+                                                                                    !UIContextMenuIsOpen(Items[I].MenuKey)
+                                                                                ) ||
+                                                                                (
+                                                                                    OpenMenuIndexPrime == I && 
+                                                                                    OpenMenuIndexPrime != OpenMenuIndex
+                                                                                )
                                                                             ) {
-                                                                                UIContextMenuOpen(Items[I].MenuKey, Sig.Box->Key, Vec(0.0f, Sig.Box->Rect.Y1 - Sig.Box->Rect.Y0));
+                                                                                UIContextMenuOpen(
+                                                                                    Items[I].MenuKey, 
+                                                                                    Sig.Box->Key, 
+                                                                                    Vec(
+                                                                                        0.0f, 
+                                                                                        Sig.Box->Rect.Y1 - Sig.Box->Rect.Y0
+                                                                                    )
+                                                                                );
                                                                             }
                                                                         } else if (UI_PRESSED(Sig) || AltFastpathKey) {
                                                                             if (UIContextMenuIsOpen(Items[I].MenuKey)) {
                                                                                 UIContextMenuClose();
                                                                             } else {
-                                                                                UIContextMenuOpen(Items[I].MenuKey, Sig.Box->Key, Vec(0.0f, Sig.Box->Rect.Y1 - Sig.Box->Rect.Y0));
+                                                                                UIContextMenuOpen(
+                                                                                    Items[I].MenuKey, 
+                                                                                    Sig.Box->Key, 
+                                                                                    Vec(
+                                                                                        0.0f, 
+                                                                                        Sig.Box->Rect.Y1 - Sig.Box->Rect.Y0
+                                                                                    )
+                                                                                );
                                                                             }
                                                                         }
                                                                     }
@@ -18483,7 +18688,9 @@ AppWindowFrame(void)
                                     UIPreferredWidth(UI_PX(ButtonDim, 1.0f)) {
                                         UIFontSize(UIHeadFontSize() * 0.75f) {
                                             MinimiseSignal = AppIconButton(APP_ICON_KIND_WINDOW_MINIMIZE, NULL, "##minimise"_s8);
-                                            MaximiseSignal = AppIconButton((WindowIsMaximised(WS->WinHandle)) ? APP_ICON_KIND_WINDOW_RESTORE : APP_ICON_KIND_WINDOW, NULL, "##maximise"_s8);
+                                            MaximiseSignal = AppIconButton((WindowIsMaximised(WS->WinHandle)) 
+                                                ? APP_ICON_KIND_WINDOW_RESTORE 
+                                                : APP_ICON_KIND_WINDOW, NULL, "##maximise"_s8);
                                         }
                                     }
 
@@ -18534,20 +18741,32 @@ AppWindowFrame(void)
 
     // NOTE(nathan): Panel non-leaf UI (drag boundaries, drag+drop sites)
     b32 IsChangingPanelBoundaries = FALSE;
+    ConfigPanelNode* PanelTreeRoot = (PanelTree.ZoomRoot != EMPTY_CFG_PANEL_NODE_VALUE)
+        ? PanelTree.ZoomRoot
+        : PanelTree.Root;
 
     for (
-        ConfigPanelNode* Panel = PanelTree.Root;
+        ConfigPanelNode* Panel = PanelTreeRoot;
         Panel != EMPTY_CFG_PANEL_NODE_VALUE;
-        Panel = ConfigPanelNodeRecDepthFirstPre(PanelTree.Root, Panel).Next
+        Panel = ConfigPanelNodeRecDepthFirstPre(PanelTreeRoot, Panel).Next
     ) {
         if (Panel->Head == EMPTY_CFG_PANEL_NODE_VALUE)
             continue;
 
         Axis2D SplitAxis = Panel->SplitAxis;
-        r2f32 PanelRect = ConfigTargetRectFromPanelNode(ContentRect, PanelTree.Root, Panel);
+        r2f32 PanelRect = ConfigTargetRectFromPanelNode(
+            ContentRect, 
+            PanelTreeRoot, 
+            Panel
+        );
+
+        if (Panel == PanelTree.ZoomRoot)
+            PanelRect = ContentRect;
 
         {
-            ConfigNode* DragView = ConfigNodeFromID(APP_STATE->DragDropRegisters->View);
+            ConfigNode* DragView = ConfigNodeFromID(
+                APP_STATE->DragDropRegisters->View
+            );
 
             if (
                 AppDragIsActive() && 
@@ -18564,8 +18783,12 @@ AppWindowFrame(void)
                         v2f32 PanelRectCentre = Centre(PanelRect);
                         Axis2D Axis = FLIP_AXIS(PanelTree.Root->SplitAxis);
 
-                        for (SideKind Side = 0; Side < SIDE_COUNT; ++Side) {
-                            UIKey Key = UIKeyFromStrFmt({}, (char*) "root_extra_split_%i", Side);
+                        for EACH_ENUM(SideKind, Side, SIDE_COUNT) {
+                            UIKey Key = UIKeyFromStrFmt(
+                                EMPTY_UI_KEY_VALUE, 
+                                (char*) "root_extra_split_%i", 
+                                Side
+                            );
                             r2f32 SiteRect = PanelRect;
 
                             SiteRect.Point0.V[FLIP_AXIS(Axis)] = PanelRectCentre.V[FLIP_AXIS(Axis)] - DropSiteMajorDimPX / 2.0f;
@@ -18606,7 +18829,7 @@ AppWindowFrame(void)
                                                 UIColumn() {
                                                     UIPadding(UI_PX(Padding, 1.0f)) {
                                                         UIGroupKey(Key) {
-                                                            UISetNextChildLayoutAxis(FLIP_AXIS(Axis));
+                                                            UISetNextChildLayoutAxis(FLIP_AXIS(SplitAxis));
                                                             SiteBoxVisualisation = UIBuildBoxFromKey(
                                                                 (
                                                                     UI_BOX_KIND_DRAW_BACKGROUND |
@@ -18629,9 +18852,12 @@ AppWindowFrame(void)
                                     UIWidthFill() {
                                         UIHeightFill() {
                                             UIPadding(UI_PX(Padding, 1.0f)) {
-                                                UISetNextChildLayoutAxis(Axis);
+                                                UISetNextChildLayoutAxis(SplitAxis);
 
-                                                UIBox* RowOrColumn = UIBuildBoxFromKey(0, {});
+                                                UIBox* RowOrColumn = UIBuildBoxFromKey(
+                                                    0, 
+                                                    EMPTY_UI_KEY_VALUE
+                                                );
 
                                                 UIParent(RowOrColumn) {
                                                     UIPadding(UI_PX(Padding, 1.0f)) {
@@ -18713,7 +18939,10 @@ AppWindowFrame(void)
                                 }
                             }
 
-                            if (SiteBox->Key == UIDropHotKey() && AppDragDrop()) {
+                            if (
+                                SiteBox->Key == UIDropHotKey() && 
+                                AppDragDrop()
+                            ) {
                                 Direction2D Direction = (
                                     (Axis == AXIS_2D_Y)
                                         ? (Side == SIDE_MIN)
@@ -18756,7 +18985,12 @@ AppWindowFrame(void)
                             Child
                         );
                         v2f32 ChildRectCentre = Centre(ChildRect);
-                        UIKey Key = UIKeyFromStrFmt({}, (char*) "drop_boundary_%p_%p", Panel->Config, Child->Config);
+                        UIKey Key = UIKeyFromStrFmt(
+                            EMPTY_UI_KEY_VALUE, 
+                            (char*) "drop_boundary_%p_%p", 
+                            Panel->Config, 
+                            Child->Config
+                        );
                         r2f32 SiteRect = Rng(ChildRectCentre, ChildRectCentre);
 
                         SiteRect.Point0.V[SplitAxis] = ChildRect.Point0.V[SplitAxis] - DropSiteMinorDimPX / 2.0f;
@@ -19052,18 +19286,42 @@ AppWindowFrame(void)
                 Panel != EMPTY_CFG_PANEL_NODE_VALUE;
                 Panel = ConfigPanelNodeRecDepthFirstPre(PanelTree.Root, Panel).Next
             ) {
+                b32 IsInZoom = FALSE;
+
+                for (
+                    ConfigPanelNode* P = Panel;
+                    P != EMPTY_CFG_PANEL_NODE_VALUE;
+                    P = P->Parent
+                ) {
+                    if (P == PanelTree.ZoomRoot) {
+                        IsInZoom = TRUE;
+                        break;
+                    }
+                }
+
                 r2f32 TargetRectPX = ConfigTargetRectFromPanelNode(
                     ContentRect, 
-                    PanelTree.Root, 
+                    IsInZoom
+                        ? PanelTree.ZoomRoot
+                        : PanelTree.Root,
                     Panel
                 );
+
+                if (Panel == PanelTree.ZoomRoot)
+                    TargetRectPX = ContentRect;
+
                 r2f32 TargetRectPercent = Rng(
                     TargetRectPX.X0 / ContentRectDim.X,
                     TargetRectPX.Y0 / ContentRectDim.Y,
                     TargetRectPX.X1 / ContentRectDim.X,
                     TargetRectPX.Y1 / ContentRectDim.Y
                 );
-                b32 Reset = (WindowIsResizing || WS->WindowLayoutReset || WS->FramesAlive < 5 || IsChangingPanelBoundaries);
+                b32 Reset = (
+                    WindowIsResizing || 
+                    WS->WindowLayoutReset || 
+                    WS->FramesAlive < 5 || 
+                    IsChangingPanelBoundaries
+                );
 
                 UIAnimate(
                     UIKeyFromStrFmt(
@@ -19116,555 +19374,661 @@ AppWindowFrame(void)
     }
 
     // NOTE(nathan): Panel leaf UI
-    if (ContentRect.X1 > ContentRect.X0 && ContentRect.Y1 > ContentRect.Y0) {
-        for (
-            ConfigPanelNode* Panel = PanelTree.Root;
-            Panel != EMPTY_CFG_PANEL_NODE_VALUE;
-            Panel = ConfigPanelNodeRecDepthFirstPre(PanelTree.Root, Panel).Next
+    if (
+        ContentRect.X1 > ContentRect.X0 && 
+        ContentRect.Y1 > ContentRect.Y0
+    ) {
+        if (
+            WS->PanelHoistConfigID != PanelTree.ZoomRoot->Config->ID &&
+            PanelTree.ZoomRoot->Config->ID
         ) {
-            if (Panel->Head != EMPTY_CFG_PANEL_NODE_VALUE)
-                continue;
+            WS->PanelHoistConfigID = PanelTree.ZoomRoot->Config->ID;
+        }
 
-            b32 PanelIsFocused = (
-                IsWindowFocused &&
-                !WS->MenuBarFocused &&
-                !QueryIsOpen &&
-                !UIAnyContextMenuIsOpen() &&
-                PanelTree.Focused == Panel
-            );
-            ConfigNode* SelectedTab = Panel->SelectedTab;
-            AppViewState* SelectedTabViewState = AppViewStateFromConfig(SelectedTab);
+        ConfigPanelNode* FrontPanel = ConfigPanelNodeFromConfigTree(
+            PanelTree.Root,
+            ConfigNodeFromID(WS->PanelHoistConfigID)
+        );
+        ConfigPanelNode* PanelTrees[] = {
+            FrontPanel,
+            PanelTree.Root
+        };
+        f32 PanelZoomT = UIAnimate(
+            UIKeyFromStr(EMPTY_UI_KEY_VALUE, "panel_zoom_t"_s8),
+            (f32) (PanelTree.ZoomRoot != EMPTY_CFG_PANEL_NODE_VALUE),
+            __Params.Initial = (f32) (PanelTree.ZoomRoot != EMPTY_CFG_PANEL_NODE_VALUE)
+        );
 
-            UIFocus((PanelIsFocused) ? UI_FOCUS_KIND_NULL : UI_FOCUS_KIND_OFF) {
-                v2f32 ContentRectDim = Length(ContentRect);
-                r2f32 TargetRectPX = ConfigTargetRectFromPanelNode(ContentRect, PanelTree.Root, Panel);
-                r2f32 TargetRectPercent = Rng(
-                    TargetRectPX.X0 / ContentRectDim.X,
-                    TargetRectPX.Y0 / ContentRectDim.Y,
-                    TargetRectPX.X1 / ContentRectDim.X,
-                    TargetRectPX.Y1 / ContentRectDim.Y
-                );
-                r2f32 PanelRectPercent = Rng(
-                    UIAnimate(
-                        UIKeyFromStrFmt(
-                            {},
-                             "panel_%p_x0",
-                            Panel->Config
-                        ),
-                        TargetRectPercent.X0,
-                        __Params.Initial = TargetRectPercent.X0,
-                        __Params.Rate = APP_STATE->MenuAnimationRate
-                    ),
-                    UIAnimate(
-                        UIKeyFromStrFmt(
-                            {},
-                            "panel_%p_y0",
-                            Panel->Config
-                        ),
-                        TargetRectPercent.Y0,
-                        __Params.Initial = TargetRectPercent.Y0,
-                        __Params.Rate = APP_STATE->MenuAnimationRate
-                    ),
-                    UIAnimate(
-                        UIKeyFromStrFmt(
-                            {},
-                            "panel_%p_x1",
-                            Panel->Config
-                        ),
-                        TargetRectPercent.X1,
-                        __Params.Initial = TargetRectPercent.X1,
-                        __Params.Rate = APP_STATE->MenuAnimationRate
-                    ),
-                    UIAnimate(
-                        UIKeyFromStrFmt(
-                            {},
-                            "panel_%p_y1",
-                            Panel->Config
-                        ),
-                        TargetRectPercent.Y1,
-                        __Params.Initial = TargetRectPercent.Y1,
-                        __Params.Rate = APP_STATE->MenuAnimationRate
-                    )
-                );
-                r2f32 PanelRect = Rng(
-                    PanelRectPercent.X0 * ContentRectDim.X,
-                    PanelRectPercent.Y0 * ContentRectDim.Y,
-                    PanelRectPercent.X1 * ContentRectDim.X,
-                    PanelRectPercent.Y1 * ContentRectDim.Y
-                );
-
-                PanelRect = Widen(PanelRect, FloorF32(-UIHeadFontSize() * 0.15f));
-                PanelRect = Rng(
-                    RoundF32(PanelRect.X0),
-                    RoundF32(PanelRect.Y0),
-                    RoundF32(PanelRect.X1),
-                    RoundF32(PanelRect.Y1)
-                );
-
-                f32 TabBarRHeight = FloorF32(UIHeadFontSize() * 3.5f);
-                f32 TabBarVHeight = FloorF32(UIHeadFontSize() * AppSettingFromNameF32("tab_height"_s8));
-                f32 TabBarRVDiff = TabBarRHeight - TabBarVHeight;
-                f32 TabSpacing = FloorF32(UIHeadFontSize() * 0.4f);
-                r2f32 TabBarRect = Rng(
-                    PanelRect.X0, 
-                    PanelRect.Y0, 
-                    PanelRect.X1, 
-                    PanelRect.Y0 + TabBarVHeight
-                );
-                r2f32 ContentRect = Rng(
-                    PanelRect.X0, 
-                    PanelRect.Y0 + TabBarVHeight, 
-                    PanelRect.X1, 
-                    PanelRect.Y1
-                );
-
-                if (Panel->TabSide == SIDE_MAX) {
-                    TabBarRect.Y0 = PanelRect.Y1 - TabBarVHeight;
-                    TabBarRect.Y1 = PanelRect.Y1;
-                    ContentRect.Y0 = PanelRect.Y0;
-                    ContentRect.Y1 = PanelRect.Y1 - TabBarVHeight;
-                }
-
-                TabBarRect = Intersect(TabBarRect, PanelRect);
-                ContentRect = Intersect(ContentRect, PanelRect);
-
-                b32 BuildPanel = (
-                    ContentRect.X1 > ContentRect.X0 &&
-                    ContentRect.Y1 > ContentRect.Y0
-                );
-
-                if (BuildPanel) {
-                    ConfigNode* View = ConfigNodeFromID(APP_STATE->DragDropRegisters->View);
-
-                    if (
-                        AppDragIsActive() &&
-                        APP_STATE->DragDropRegistersSlot == APP_REGISTERS_SLOT_VIEW &&
-                        View != EMPTY_CFG_NODE_VALUE &&
-                        InRange(PanelRect, UIMouse()) &&
-                        UIDropHotKey() == EMPTY_UI_KEY_VALUE
-                    ) {
-                        f32 DropSiteDimPX = CeilF32(UIHeadFontSize() * 7.0f);
-
-                        DropSiteDimPX = MIN(DropSiteDimPX, Length(PanelRect).V[Panel->SplitAxis] / 4.0f);
-                        DropSiteDimPX = MAX(DropSiteDimPX, CeilF32(UIHeadFontSize() * 3.0f));
-
-                        v2f32 DropSiteHalfDim = Vec(DropSiteDimPX / 2.0f, DropSiteDimPX / 2.0f);
-                        v2f32 PanelCentre = Centre(PanelRect);
-                        f32 CornerRadius = UIHeadFontSize() * 0.5f;
-                        f32 Padding = CeilF32(UIHeadFontSize() * 0.5f);
-
-                        struct {
-                            UIKey       Key;
-                            Direction2D SplitDirection;
-                            r2f32       Rect;
-                        } Sites[] = {
-                            {
-                                UIKeyFromStrFmt({}, "drop_split_centre_%p", Panel->Config),
-                                DIR_2D_INVALID,
-                                Rng(
-                                    PanelCentre - DropSiteHalfDim, 
-                                    PanelCentre + DropSiteHalfDim
-                                )
-                            },
-                            {
-                                UIKeyFromStrFmt({}, "drop_split_up_%p", Panel->Config),
-                                DIR_2D_UP,
-                                Rng(
-                                    Vec(
-                                        PanelCentre.X - DropSiteHalfDim.X,
-                                        PanelCentre.Y - DropSiteHalfDim.Y - DropSiteHalfDim.Y * 2.0f
-                                    ),
-                                    Vec(
-                                        PanelCentre.X + DropSiteHalfDim.X,
-                                        PanelCentre.Y + DropSiteHalfDim.Y - DropSiteHalfDim.Y * 2.0f
-                                    )
-                                )
-                            },
-                            {
-                                UIKeyFromStrFmt({}, "drop_split_down_%p", Panel->Config),
-                                DIR_2D_DOWN,
-                                Rng(
-                                    Vec(
-                                        PanelCentre.X - DropSiteHalfDim.X,
-                                        PanelCentre.Y - DropSiteHalfDim.Y + DropSiteHalfDim.Y * 2.0f
-                                    ),
-                                    Vec(
-                                        PanelCentre.X + DropSiteHalfDim.X,
-                                        PanelCentre.Y + DropSiteHalfDim.Y + DropSiteHalfDim.Y * 2.0f
-                                    )
-                                )
-                            },
-                            {
-                                UIKeyFromStrFmt({}, "drop_split_left_%p", Panel->Config),
-                                DIR_2D_LEFT,
-                                Rng(
-                                    Vec(
-                                        PanelCentre.X - DropSiteHalfDim.X - DropSiteHalfDim.X * 2.0f,
-                                        PanelCentre.Y - DropSiteHalfDim.Y
-                                    ),
-                                    Vec(
-                                        PanelCentre.X + DropSiteHalfDim.X - DropSiteHalfDim.X * 2.0f,
-                                        PanelCentre.Y + DropSiteHalfDim.Y
-                                    )
-                                )
-                            },
-                            {
-                                UIKeyFromStrFmt({}, "drop_split_right_%p", Panel->Config),
-                                DIR_2D_RIGHT,
-                                Rng(
-                                    Vec(
-                                        PanelCentre.X - DropSiteHalfDim.X + DropSiteHalfDim.X * 2.0f,
-                                        PanelCentre.Y - DropSiteHalfDim.Y
-                                    ),
-                                    Vec(
-                                        PanelCentre.X + DropSiteHalfDim.X + DropSiteHalfDim.X * 2.0f,
-                                        PanelCentre.Y + DropSiteHalfDim.Y
-                                    )
-                                )
-                            }
-                        };
-
-                        UICornerRadius(CornerRadius) {
-                            for (u64 Index = 0; Index < ARRAY_COUNT(Sites); ++Index) {
-                                UIKey Key = Sites[Index].Key;
-                                Direction2D Direction = Sites[Index].SplitDirection;
-                                r2f32 Rect = Sites[Index].Rect;
-                                Axis2D SplitAxis = Axis2DFromDir2D(Direction);
-                                SideKind SplitSide = SideFromDir2D(Direction);
-
-                                if (Direction != DIR_2D_INVALID && SplitAxis == Panel->Parent->SplitAxis)
-                                    continue;
-
-                                UIBox* SiteBox = EMPTY_UI_BOX_VALUE;
-
-                                {
-                                    f32 SiteOpenT = UIAnimate(
-                                        UIKeyFromStr(Key, "open_t"_s8),
-                                        1.0f,
-                                        __Params.Rate = APP_STATE->MenuAnimationRate
-                                    );
-
-                                    UIRect(Rect) {
-                                        UISquish(0.1f - 0.1f * SiteOpenT) {
-                                            UITransparency(1.0f - SiteOpenT) {
-                                                SiteBox = UIBuildBoxFromKey(UI_BOX_KIND_DROP_SITE | UI_BOX_KIND_DRAW_HOT_EFFECTS, Key);
-                                                UISignalFromBox(SiteBox);
-                                            }
-                                        }
-                                    }
-
-                                    UIBox* SiteBoxVisualisation = EMPTY_UI_BOX_VALUE;
-
-                                    UIGroupKey(Key) {
-                                        UIParent(SiteBox) {
-                                            UIWidthFill() {
-                                                UIHeightFill() {
-                                                    UIPadding(UI_PX(Padding, 1.0f)) {
-                                                        UIColumn() {
-                                                            UIPadding(UI_PX(Padding, 1.0f)) {
-                                                                UISetNextChildLayoutAxis(SplitAxis);
-                                                                SiteBoxVisualisation = UIBuildBoxFromKey(
-                                                                    (
-                                                                        UI_BOX_KIND_DRAW_BACKGROUND |
-                                                                        UI_BOX_KIND_DRAW_BORDER |
-                                                                        UI_BOX_KIND_DRAW_DROP_SHADOW |
-                                                                        UI_BOX_KIND_DRAW_BACKGROUND_BLUR |
-                                                                        UI_BOX_KIND_DRAW_HOT_EFFECTS
-                                                                    ),
-                                                                    EMPTY_UI_KEY_VALUE
-                                                                );
-                                                            }
-                                                        }
-                                                    }
-                                                }
-                                            }
-                                        }
-                                    }
-
-                                    if (Direction != DIR_2D_INVALID) {
-                                        UIParent(SiteBoxVisualisation) {
-                                            UIWidthFill() {
-                                                UIHeightFill() {
-                                                    UIPadding(UI_PX(Padding, 1.0f)) {
-                                                        UISetNextChildLayoutAxis(SplitAxis);
-
-                                                        UIBox* RowOrColumn = UIBuildBoxFromKey(0, {});
-
-                                                        UIParent(RowOrColumn) {
-                                                            UIPadding(UI_PX(Padding, 1.0f)) {
-                                                                UITag("drop_site"_s8) {
-                                                                    if (SplitSide == SIDE_MIN)
-                                                                        UISetNextFlags(UI_BOX_KIND_DRAW_BACKGROUND);
-
-                                                                    UIBuildBoxFromKey(UI_BOX_KIND_DRAW_BORDER, EMPTY_UI_KEY_VALUE);
-                                                                    UISpacer(UI_PX(Padding, 1.0f));
-
-                                                                    if (SplitSide == SIDE_MAX)
-                                                                        UISetNextFlags(UI_BOX_KIND_DRAW_BACKGROUND);
-
-                                                                    UIBuildBoxFromKey(UI_BOX_KIND_DRAW_BORDER, EMPTY_UI_KEY_VALUE);
-                                                                }
-                                                            }
-                                                        }
-                                                    }
-                                                }
-                                            }
-                                        }
-                                    } else {
-                                        UIParent(SiteBoxVisualisation) {
-                                            UIWidthFill() {
-                                                UIHeightFill() {
-                                                    UIPadding(UI_PX(Padding, 1.0f)) {
-                                                        UISetNextChildLayoutAxis(SplitAxis);
-
-                                                        UIBox* RowOrColumn = UIBuildBoxFromKey(0, EMPTY_UI_KEY_VALUE);
-
-                                                        UIParent(RowOrColumn) {
-                                                            UIPadding(UI_PX(Padding, 1.0f)) {
-                                                                UITag("drop_site"_s8) {
-                                                                    UIBuildBoxFromKey(
-                                                                        UI_BOX_KIND_DRAW_BORDER | UI_BOX_KIND_DRAW_HOT_EFFECTS,
-                                                                        {}
-                                                                    );
-                                                                }
-                                                            }
-                                                        }
-                                                    }
-                                                }
-                                            }
-                                        }
-                                    }
-                                }
-
-                                if (SiteBox->Key == UIDropHotKey() && AppDragDrop()) {
-                                    if (Direction != DIR_2D_INVALID) {
-                                        AppCmd(
-                                            APP_COMMAND_KIND_SPLIT_PANEL,
-                                            __Registers.DstPanel = Panel->Config->ID,
-                                            __Registers.Panel = APP_STATE->DragDropRegisters->Panel,
-                                            __Registers.View = APP_STATE->DragDropRegisters->View,
-                                            __Registers.Direction = Direction
-                                        );
-                                    } else {
-                                        AppCmd(
-                                            APP_COMMAND_KIND_MOVE_VIEW,
-                                            __Registers.DstPanel = Panel->Config->ID,
-                                            __Registers.Panel = APP_STATE->DragDropRegisters->Panel,
-                                            __Registers.View = APP_STATE->DragDropRegisters->View,
-                                            __Registers.PrevTab = ConfigTailNode(&Panel->Tabs)->ID
-                                        );
-                                    }
-                                }
-                            }
-                        }
-
-                        for (u64 Index = 0; Index < ARRAY_COUNT(Sites); ++Index) {
-                            b32 IsDropHot = UIDropHotKey() == Sites[Index].Key;
-
-                            if (IsDropHot) {
-                                Axis2D SplitAxis = Axis2DFromDir2D(Sites[Index].SplitDirection);
-                                SideKind SplitSide = SideFromDir2D(Sites[Index].SplitDirection);
-                                r2f32 FutureSplitRectTarget = PanelRect;
-
-                                if (Sites[Index].SplitDirection != DIR_2D_INVALID) {
-                                    v2f32 PanelCentre = Centre(PanelRect);
-
-                                    FutureSplitRectTarget.V[FLIP_SIDE(SplitSide)].V[SplitAxis] = PanelCentre.V[SplitAxis];
-                                }
-
-                                FutureSplitRectTarget = Widen(FutureSplitRectTarget, -UIHeadFontSize() * 2.0f);
-
-                                v2f32 FutureSplitRectTargetCentre = Centre(FutureSplitRectTarget);
-                                r2f32 FutureSplitRect = {
-                                    UIAnimate(
-                                        UIKeyFromStr({}, "drop_site_v0"_s8),
-                                        FutureSplitRectTarget.X0,
-                                        __Params.Initial = FutureSplitRectTargetCentre.X,
-                                        __Params.Rate = APP_STATE->MenuAnimationRate
-                                    ),
-                                    UIAnimate(
-                                        UIKeyFromStr({}, "drop_site_v1"_s8),
-                                        FutureSplitRectTarget.Y0,
-                                        __Params.Initial = FutureSplitRectTargetCentre.Y,
-                                        __Params.Rate = APP_STATE->MenuAnimationRate
-                                    ),
-                                    UIAnimate(
-                                        UIKeyFromStr({}, "drop_site_v2"_s8),
-                                        FutureSplitRectTarget.X1,
-                                        __Params.Initial = FutureSplitRectTargetCentre.X,
-                                        __Params.Rate = APP_STATE->MenuAnimationRate
-                                    ),
-                                    UIAnimate(
-                                        UIKeyFromStr({}, "drop_site_v3"_s8),
-                                        FutureSplitRectTarget.Y1,
-                                        __Params.Initial = FutureSplitRectTargetCentre.Y,
-                                        __Params.Rate = APP_STATE->MenuAnimationRate
-                                    )
-                                };
-
-                                UIRect(FutureSplitRect) {
-                                    UITag("drop_site"_s8) {
-                                        UICornerRadius(UIHeadFontSize() * 2.0f) {
-                                            UIBuildBoxFromKey(
-                                                (
-                                                    UI_BOX_KIND_DRAW_BACKGROUND_BLUR |
-                                                    UI_BOX_KIND_DRAW_BORDER
-                                                ),
-                                                {}
-                                            );
-                                        }
-                                    }
-                                }
-                            }
-                        }
-                    }
-                }
-
-                UIKey CatchAllDropSiteKey = UIKeyFromStrFmt(
-                    {}, 
-                    "catchall_drop_site_%p", 
-                    Panel->Config
-                );
-
+        for (
+            u64 PanelTreeIndex = 0; 
+            PanelTreeIndex < ARRAY_COUNT(PanelTrees); 
+            ++PanelTreeIndex
+        ) {
+            for (
+                ConfigPanelNode* Panel = PanelTrees[PanelTreeIndex];
+                Panel != EMPTY_CFG_PANEL_NODE_VALUE;
+                Panel = ConfigPanelNodeRecDepthFirstPre(
+                    PanelTrees[PanelTreeIndex],
+                    Panel
+                ).Next
+            ) {
                 if (
-                    BuildPanel && 
-                    AppDragIsActive() && 
-                    APP_STATE->DragDropRegistersSlot == APP_REGISTERS_SLOT_VIEW
+                    PanelTrees[PanelTreeIndex] != FrontPanel && 
+                    Panel == FrontPanel
                 ) {
-                    UIRect(PanelRect) {
-                        UIBox* CatchAllDropSite = UIBuildBoxFromKey(
-                            UI_BOX_KIND_DROP_SITE, 
-                            CatchAllDropSiteKey
+                    continue;
+                }
+
+                b32 PanelIsFocused = (
+                    IsWindowFocused &&
+                    !APP_STATE->PopUpActive &&
+                    !WS->MenuBarFocused &&
+                    !QueryIsOpen &&
+                    !UIAnyContextMenuIsOpen() &&
+                    !WS->HoverEvalFocused &&
+                    PanelTree.Focused == Panel
+                );
+                ConfigNode* SelectedTab = Panel->SelectedTab;
+                AppViewState* SelectedTabViewState = AppViewStateFromConfig(
+                    SelectedTab
+                );
+
+                UIFocus(
+                    (PanelIsFocused) 
+                        ? UI_FOCUS_KIND_NULL 
+                        : UI_FOCUS_KIND_OFF
+                ) {
+                    UITransparency(
+                        (PanelTrees[PanelTreeIndex] != FrontPanel)
+                            ? PanelZoomT
+                            : 0
+                    ) {
+                        v2f32 ContentRectDim = Length(ContentRect);
+                        b32 IsInZoom = FALSE;
+
+                        for (
+                            ConfigPanelNode* P = Panel; 
+                            P != EMPTY_CFG_PANEL_NODE_VALUE; 
+                            P = P->Parent
+                        ) {
+                            if (P == PanelTree.ZoomRoot) {
+                                IsInZoom = TRUE;
+                                break;
+                            }
+                        }
+
+                        r2f32 TargetRectPX = ConfigTargetRectFromPanelNode(
+                            ContentRect,
+                            (IsInZoom)
+                                ? PanelTree.ZoomRoot
+                                : PanelTree.Root,
+                            Panel
                         );
 
-                        UISignalFromBox(CatchAllDropSite);
-                    }
-                }
+                        if (Panel == PanelTree.ZoomRoot)
+                            TargetRectPX = ContentRect;
 
-                if (BuildPanel) {
-                    if (Panel != PanelTree.Focused) {
-                        UIRect(ContentRect) {
-                            UITag("inactive"_s8) {
-                                UIBuildBoxFromKey(UI_BOX_KIND_DRAW_BACKGROUND, {});
-                            }
+                        r2f32 TargetRectPercent = Rng(
+                            TargetRectPX.X0 / ContentRectDim.X,
+                            TargetRectPX.Y0 / ContentRectDim.Y,
+                            TargetRectPX.X1 / ContentRectDim.X,
+                            TargetRectPX.Y1 / ContentRectDim.Y
+                        );
+                        r2f32 PanelRectPercent = Rng(
+                            UIAnimate(
+                                UIKeyFromStrFmt(
+                                    {},
+                                     "panel_%p_x0",
+                                    Panel->Config
+                                ),
+                                TargetRectPercent.X0,
+                                __Params.Initial = TargetRectPercent.X0,
+                                __Params.Rate = APP_STATE->MenuAnimationRate
+                            ),
+                            UIAnimate(
+                                UIKeyFromStrFmt(
+                                    {},
+                                    "panel_%p_y0",
+                                    Panel->Config
+                                ),
+                                TargetRectPercent.Y0,
+                                __Params.Initial = TargetRectPercent.Y0,
+                                __Params.Rate = APP_STATE->MenuAnimationRate
+                            ),
+                            UIAnimate(
+                                UIKeyFromStrFmt(
+                                    {},
+                                    "panel_%p_x1",
+                                    Panel->Config
+                                ),
+                                TargetRectPercent.X1,
+                                __Params.Initial = TargetRectPercent.X1,
+                                __Params.Rate = APP_STATE->MenuAnimationRate
+                            ),
+                            UIAnimate(
+                                UIKeyFromStrFmt(
+                                    {},
+                                    "panel_%p_y1",
+                                    Panel->Config
+                                ),
+                                TargetRectPercent.Y1,
+                                __Params.Initial = TargetRectPercent.Y1,
+                                __Params.Rate = APP_STATE->MenuAnimationRate
+                            )
+                        );
+                        r2f32 PanelRect = Rng(
+                            PanelRectPercent.X0 * ContentRectDim.X,
+                            PanelRectPercent.Y0 * ContentRectDim.Y,
+                            PanelRectPercent.X1 * ContentRectDim.X,
+                            PanelRectPercent.Y1 * ContentRectDim.Y
+                        );
+
+                        PanelRect = Widen(PanelRect, FloorF32(-UIHeadFontSize() * 0.15f));
+                        PanelRect = Rng(
+                            RoundF32(PanelRect.X0),
+                            RoundF32(PanelRect.Y0),
+                            RoundF32(PanelRect.X1),
+                            RoundF32(PanelRect.Y1)
+                        );
+
+                        f32 TabBarRHeight = FloorF32(UIHeadFontSize() * 3.5f);
+                        f32 TabBarVHeight = FloorF32(UIHeadFontSize() * AppSettingFromNameF32("tab_height"_s8));
+                        f32 TabBarRVDiff = TabBarRHeight - TabBarVHeight;
+                        f32 TabSpacing = FloorF32(UIHeadFontSize() * 0.4f);
+                        r2f32 TabBarRect = Rng(
+                            PanelRect.X0, 
+                            PanelRect.Y0, 
+                            PanelRect.X1, 
+                            PanelRect.Y0 + TabBarVHeight
+                        );
+                        r2f32 ContentRect = Rng(
+                            PanelRect.X0, 
+                            PanelRect.Y0 + TabBarVHeight, 
+                            PanelRect.X1, 
+                            PanelRect.Y1
+                        );
+
+                        if (Panel->TabSide == SIDE_MAX) {
+                            TabBarRect.Y0 = PanelRect.Y1 - TabBarVHeight;
+                            TabBarRect.Y1 = PanelRect.Y1;
+                            ContentRect.Y0 = PanelRect.Y0;
+                            ContentRect.Y1 = PanelRect.Y1 - TabBarVHeight;
                         }
-                    }
-                }
 
-                UIBox* PanelBox = EMPTY_UI_BOX_VALUE;
+                        TabBarRect = Intersect(TabBarRect, PanelRect);
+                        ContentRect = Intersect(ContentRect, PanelRect);
 
-                if (BuildPanel) {
-                    UIRect(ContentRect) {
-                        UIChildLayoutAxis(AXIS_2D_Y) {
-                            UICornerRadius(0) {
+                        if (
+                            Panel->Head != EMPTY_CFG_PANEL_NODE_VALUE &&
+                            Panel == PanelTree.Focused
+                        ) {
+                            UIRect(
+                                Widen(PanelRect, UIHeadFontSize() * 0.2f)
+                            ) {
                                 UIFocus(UI_FOCUS_KIND_ON) {
-                                    UIKey PanelKey = UIKeyFromStrFmt({}, "panel_box_%p", Panel->Config);
-
-                                    PanelBox = UIBuildBoxFromKey(
-                                        (
-                                            UI_BOX_KIND_MOUSE_CLICKABLE |
-                                            UI_BOX_KIND_CLIP |
-                                            UI_BOX_KIND_DRAW_BORDER |
-                                            UI_BOX_KIND_DISABLE_FOCUS_OVERLAY |
-                                            ((PanelTree.Focused != Panel) * UI_BOX_KIND_DISABLE_FOCUS_BORDER)
-                                        ),
-                                        PanelKey
+                                    UIBuildBoxFromStr(
+                                        UI_BOX_KIND_CLICKABLE | UI_BOX_KIND_DISABLE_FOCUS_OVERLAY,
+                                        "###"_s8
                                     );
                                 }
                             }
                         }
-                    }
-                }
 
-                UIBox* LoadingOverlayContainer = EMPTY_UI_BOX_VALUE;
+                        b32 BuildPanel = (
+                            Panel->Head == EMPTY_CFG_PANEL_NODE_VALUE &&
+                            ContentRect.X1 > ContentRect.X0 &&
+                            ContentRect.Y1 > ContentRect.Y0 &&
+                            UIHeadTransparency() < 0.99f
+                        );
 
-                if (BuildPanel) {
-                    UIParent(PanelBox) {
-                        UIWidthFill() {
-                            UIHeightFill() {
-                                LoadingOverlayContainer = UIBuildBoxFromKey(UI_BOX_KIND_FLOATING, {});
+                        if (BuildPanel) {
+                            ConfigNode* View = ConfigNodeFromID(
+                                APP_STATE->DragDropRegisters->View
+                            );
+
+                            if (
+                                AppDragIsActive() &&
+                                APP_STATE->DragDropRegistersSlot == APP_REGISTERS_SLOT_VIEW &&
+                                View != EMPTY_CFG_NODE_VALUE &&
+                                InRange(PanelRect, UIMouse()) &&
+                                UIDropHotKey() == EMPTY_UI_KEY_VALUE
+                            ) {
+                                f32 DropSiteDimPX = CeilF32(UIHeadFontSize() * 7.0f);
+
+                                DropSiteDimPX = MIN(DropSiteDimPX, Length(PanelRect).V[Panel->SplitAxis] / 4.0f);
+                                DropSiteDimPX = MAX(DropSiteDimPX, CeilF32(UIHeadFontSize() * 3.0f));
+
+                                v2f32 DropSiteHalfDim = Vec(DropSiteDimPX / 2.0f, DropSiteDimPX / 2.0f);
+                                v2f32 PanelCentre = Centre(PanelRect);
+                                f32 CornerRadius = UIHeadFontSize() * 0.5f;
+                                f32 Padding = CeilF32(UIHeadFontSize() * 0.5f);
+
+                                struct {
+                                    UIKey       Key;
+                                    Direction2D SplitDirection;
+                                    r2f32       Rect;
+                                } Sites[] = {
+                                    {
+                                        UIKeyFromStrFmt({}, "drop_split_centre_%p", Panel->Config),
+                                        DIR_2D_INVALID,
+                                        Rng(
+                                            PanelCentre - DropSiteHalfDim, 
+                                            PanelCentre + DropSiteHalfDim
+                                        )
+                                    },
+                                    {
+                                        UIKeyFromStrFmt({}, "drop_split_up_%p", Panel->Config),
+                                        DIR_2D_UP,
+                                        Rng(
+                                            Vec(
+                                                PanelCentre.X - DropSiteHalfDim.X,
+                                                PanelCentre.Y - DropSiteHalfDim.Y - DropSiteHalfDim.Y * 2.0f
+                                            ),
+                                            Vec(
+                                                PanelCentre.X + DropSiteHalfDim.X,
+                                                PanelCentre.Y + DropSiteHalfDim.Y - DropSiteHalfDim.Y * 2.0f
+                                            )
+                                        )
+                                    },
+                                    {
+                                        UIKeyFromStrFmt({}, "drop_split_down_%p", Panel->Config),
+                                        DIR_2D_DOWN,
+                                        Rng(
+                                            Vec(
+                                                PanelCentre.X - DropSiteHalfDim.X,
+                                                PanelCentre.Y - DropSiteHalfDim.Y + DropSiteHalfDim.Y * 2.0f
+                                            ),
+                                            Vec(
+                                                PanelCentre.X + DropSiteHalfDim.X,
+                                                PanelCentre.Y + DropSiteHalfDim.Y + DropSiteHalfDim.Y * 2.0f
+                                            )
+                                        )
+                                    },
+                                    {
+                                        UIKeyFromStrFmt({}, "drop_split_left_%p", Panel->Config),
+                                        DIR_2D_LEFT,
+                                        Rng(
+                                            Vec(
+                                                PanelCentre.X - DropSiteHalfDim.X - DropSiteHalfDim.X * 2.0f,
+                                                PanelCentre.Y - DropSiteHalfDim.Y
+                                            ),
+                                            Vec(
+                                                PanelCentre.X + DropSiteHalfDim.X - DropSiteHalfDim.X * 2.0f,
+                                                PanelCentre.Y + DropSiteHalfDim.Y
+                                            )
+                                        )
+                                    },
+                                    {
+                                        UIKeyFromStrFmt({}, "drop_split_right_%p", Panel->Config),
+                                        DIR_2D_RIGHT,
+                                        Rng(
+                                            Vec(
+                                                PanelCentre.X - DropSiteHalfDim.X + DropSiteHalfDim.X * 2.0f,
+                                                PanelCentre.Y - DropSiteHalfDim.Y
+                                            ),
+                                            Vec(
+                                                PanelCentre.X + DropSiteHalfDim.X + DropSiteHalfDim.X * 2.0f,
+                                                PanelCentre.Y + DropSiteHalfDim.Y
+                                            )
+                                        )
+                                    }
+                                };
+
+                                UICornerRadius(CornerRadius) {
+                                    for (u64 Index = 0; Index < ARRAY_COUNT(Sites); ++Index) {
+                                        UIKey Key = Sites[Index].Key;
+                                        Direction2D Direction = Sites[Index].SplitDirection;
+                                        r2f32 Rect = Sites[Index].Rect;
+                                        Axis2D SplitAxis = Axis2DFromDir2D(Direction);
+                                        SideKind SplitSide = SideFromDir2D(Direction);
+
+                                        if (Direction != DIR_2D_INVALID && SplitAxis == Panel->Parent->SplitAxis)
+                                            continue;
+
+                                        UIBox* SiteBox = EMPTY_UI_BOX_VALUE;
+
+                                        {
+                                            f32 SiteOpenT = UIAnimate(
+                                                UIKeyFromStr(Key, "open_t"_s8),
+                                                1.0f,
+                                                __Params.Rate = APP_STATE->MenuAnimationRate
+                                            );
+
+                                            UIRect(Rect) {
+                                                UISquish(0.1f - 0.1f * SiteOpenT) {
+                                                    UITransparency(1.0f - SiteOpenT) {
+                                                        SiteBox = UIBuildBoxFromKey(UI_BOX_KIND_DROP_SITE | UI_BOX_KIND_DRAW_HOT_EFFECTS, Key);
+                                                        UISignalFromBox(SiteBox);
+                                                    }
+                                                }
+                                            }
+
+                                            UIBox* SiteBoxVisualisation = EMPTY_UI_BOX_VALUE;
+
+                                            UIGroupKey(Key) {
+                                                UIParent(SiteBox) {
+                                                    UIWidthFill() {
+                                                        UIHeightFill() {
+                                                            UIPadding(UI_PX(Padding, 1.0f)) {
+                                                                UIColumn() {
+                                                                    UIPadding(UI_PX(Padding, 1.0f)) {
+                                                                        UISetNextChildLayoutAxis(SplitAxis);
+                                                                        SiteBoxVisualisation = UIBuildBoxFromKey(
+                                                                            (
+                                                                                UI_BOX_KIND_DRAW_BACKGROUND |
+                                                                                UI_BOX_KIND_DRAW_BORDER |
+                                                                                UI_BOX_KIND_DRAW_DROP_SHADOW |
+                                                                                UI_BOX_KIND_DRAW_BACKGROUND_BLUR |
+                                                                                UI_BOX_KIND_DRAW_HOT_EFFECTS
+                                                                            ),
+                                                                            EMPTY_UI_KEY_VALUE
+                                                                        );
+                                                                    }
+                                                                }
+                                                            }
+                                                        }
+                                                    }
+                                                }
+                                            }
+
+                                            if (Direction != DIR_2D_INVALID) {
+                                                UIParent(SiteBoxVisualisation) {
+                                                    UIWidthFill() {
+                                                        UIHeightFill() {
+                                                            UIPadding(UI_PX(Padding, 1.0f)) {
+                                                                UISetNextChildLayoutAxis(SplitAxis);
+
+                                                                UIBox* RowOrColumn = UIBuildBoxFromKey(0, {});
+
+                                                                UIParent(RowOrColumn) {
+                                                                    UIPadding(UI_PX(Padding, 1.0f)) {
+                                                                        UITag("drop_site"_s8) {
+                                                                            if (SplitSide == SIDE_MIN)
+                                                                                UISetNextFlags(UI_BOX_KIND_DRAW_BACKGROUND);
+
+                                                                            UIBuildBoxFromKey(UI_BOX_KIND_DRAW_BORDER, EMPTY_UI_KEY_VALUE);
+                                                                            UISpacer(UI_PX(Padding, 1.0f));
+
+                                                                            if (SplitSide == SIDE_MAX)
+                                                                                UISetNextFlags(UI_BOX_KIND_DRAW_BACKGROUND);
+
+                                                                            UIBuildBoxFromKey(UI_BOX_KIND_DRAW_BORDER, EMPTY_UI_KEY_VALUE);
+                                                                        }
+                                                                    }
+                                                                }
+                                                            }
+                                                        }
+                                                    }
+                                                }
+                                            } else {
+                                                UIParent(SiteBoxVisualisation) {
+                                                    UIWidthFill() {
+                                                        UIHeightFill() {
+                                                            UIPadding(UI_PX(Padding, 1.0f)) {
+                                                                UISetNextChildLayoutAxis(SplitAxis);
+
+                                                                UIBox* RowOrColumn = UIBuildBoxFromKey(0, EMPTY_UI_KEY_VALUE);
+
+                                                                UIParent(RowOrColumn) {
+                                                                    UIPadding(UI_PX(Padding, 1.0f)) {
+                                                                        UITag("drop_site"_s8) {
+                                                                            UIBuildBoxFromKey(
+                                                                                UI_BOX_KIND_DRAW_BORDER | UI_BOX_KIND_DRAW_HOT_EFFECTS,
+                                                                                {}
+                                                                            );
+                                                                        }
+                                                                    }
+                                                                }
+                                                            }
+                                                        }
+                                                    }
+                                                }
+                                            }
+                                        }
+
+                                        if (SiteBox->Key == UIDropHotKey() && AppDragDrop()) {
+                                            if (Direction != DIR_2D_INVALID) {
+                                                AppCmd(
+                                                    APP_COMMAND_KIND_SPLIT_PANEL,
+                                                    __Registers.DstPanel = Panel->Config->ID,
+                                                    __Registers.Panel = APP_STATE->DragDropRegisters->Panel,
+                                                    __Registers.View = APP_STATE->DragDropRegisters->View,
+                                                    __Registers.Direction = Direction
+                                                );
+                                            } else {
+                                                AppCmd(
+                                                    APP_COMMAND_KIND_MOVE_VIEW,
+                                                    __Registers.DstPanel = Panel->Config->ID,
+                                                    __Registers.Panel = APP_STATE->DragDropRegisters->Panel,
+                                                    __Registers.View = APP_STATE->DragDropRegisters->View,
+                                                    __Registers.PrevTab = ConfigTailNode(&Panel->Tabs)->ID
+                                                );
+                                            }
+                                        }
+                                    }
+                                }
+
+                                for (u64 Index = 0; Index < ARRAY_COUNT(Sites); ++Index) {
+                                    b32 IsDropHot = UIDropHotKey() == Sites[Index].Key;
+
+                                    if (IsDropHot) {
+                                        Axis2D SplitAxis = Axis2DFromDir2D(Sites[Index].SplitDirection);
+                                        SideKind SplitSide = SideFromDir2D(Sites[Index].SplitDirection);
+                                        r2f32 FutureSplitRectTarget = PanelRect;
+
+                                        if (Sites[Index].SplitDirection != DIR_2D_INVALID) {
+                                            v2f32 PanelCentre = Centre(PanelRect);
+
+                                            FutureSplitRectTarget.V[FLIP_SIDE(SplitSide)].V[SplitAxis] = PanelCentre.V[SplitAxis];
+                                        }
+
+                                        FutureSplitRectTarget = Widen(FutureSplitRectTarget, -UIHeadFontSize() * 2.0f);
+
+                                        v2f32 FutureSplitRectTargetCentre = Centre(FutureSplitRectTarget);
+                                        r2f32 FutureSplitRect = {
+                                            UIAnimate(
+                                                UIKeyFromStr({}, "drop_site_v0"_s8),
+                                                FutureSplitRectTarget.X0,
+                                                __Params.Initial = FutureSplitRectTargetCentre.X,
+                                                __Params.Rate = APP_STATE->MenuAnimationRate
+                                            ),
+                                            UIAnimate(
+                                                UIKeyFromStr({}, "drop_site_v1"_s8),
+                                                FutureSplitRectTarget.Y0,
+                                                __Params.Initial = FutureSplitRectTargetCentre.Y,
+                                                __Params.Rate = APP_STATE->MenuAnimationRate
+                                            ),
+                                            UIAnimate(
+                                                UIKeyFromStr({}, "drop_site_v2"_s8),
+                                                FutureSplitRectTarget.X1,
+                                                __Params.Initial = FutureSplitRectTargetCentre.X,
+                                                __Params.Rate = APP_STATE->MenuAnimationRate
+                                            ),
+                                            UIAnimate(
+                                                UIKeyFromStr({}, "drop_site_v3"_s8),
+                                                FutureSplitRectTarget.Y1,
+                                                __Params.Initial = FutureSplitRectTargetCentre.Y,
+                                                __Params.Rate = APP_STATE->MenuAnimationRate
+                                            )
+                                        };
+
+                                        UIRect(FutureSplitRect) {
+                                            UITag("drop_site"_s8) {
+                                                UICornerRadius(UIHeadFontSize() * 2.0f) {
+                                                    UIBuildBoxFromKey(
+                                                        (
+                                                            UI_BOX_KIND_DRAW_BACKGROUND_BLUR |
+                                                            UI_BOX_KIND_DRAW_BORDER
+                                                        ),
+                                                        {}
+                                                    );
+                                                }
+                                            }
+                                        }
+                                    }
+                                }
                             }
                         }
-                    }
-                }
 
-                if (BuildPanel) {
-                    UIParent(PanelBox) {
-                        UIFocus((PanelIsFocused) ? UI_FOCUS_KIND_NULL : UI_FOCUS_KIND_OFF) {
-                            UIWidthFill() {
-                                AppPushRegisters(
-                                    // __Registers.Window = Registers()->Window,
-                                    __Registers.Panel = Panel->Config->ID,
-                                    __Registers.Tab = SelectedTab->ID,
-                                    __Registers.View = SelectedTab->ID
+                        UIKey CatchAllDropSiteKey = UIKeyFromStrFmt(
+                            {}, 
+                            "catchall_drop_site_%p", 
+                            Panel->Config
+                        );
+
+                        if (
+                            BuildPanel && 
+                            AppDragIsActive() && 
+                            APP_STATE->DragDropRegistersSlot == APP_REGISTERS_SLOT_VIEW
+                        ) {
+                            UIRect(PanelRect) {
+                                UIBox* CatchAllDropSite = UIBuildBoxFromKey(
+                                    UI_BOX_KIND_DROP_SITE, 
+                                    CatchAllDropSiteKey
                                 );
 
-                                {
-                                    Str8 ViewExpr = AppExpressionFromConfig(SelectedTab);
-                                    Str8 ViewFilePath = AppFilePathFromEvalStr(
-                                        AppFrameMemPool(),
-                                        ViewExpr
-                                    );
+                                UISignalFromBox(CatchAllDropSite);
+                            }
+                        }
 
-                                    if (ViewFilePath.Size)
-                                        Registers()->FilePath = ViewFilePath;
+                        if (BuildPanel) {
+                            if (Panel != PanelTree.Focused) {
+                                UIRect(ContentRect) {
+                                    UITag("inactive"_s8) {
+                                        UIBuildBoxFromKey(UI_BOX_KIND_DRAW_BACKGROUND, {});
+                                    }
                                 }
+                            }
+                        }
 
-                                UIBox* ViewDropSite = EMPTY_UI_BOX_VALUE;
+                        b32 IsOccluding = FALSE;
 
-                                {
-                                    AppViewUIRule* ViewUIRule = AppViewUIRuleFromStr(
-                                        SelectedTab->String
-                                    );
+                        if (PanelTrees[PanelTreeIndex] == FrontPanel) {
+                            IsOccluding = (
+                                AbsF32(PanelRect.X0 - TargetRectPX.X0) > 2 ||
+                                AbsF32(PanelRect.Y0 - TargetRectPX.Y0) > 2
+                            );
+                        }
 
-                                    if (
-                                        ViewUIRule != EMPTY_APP_VIEW_UI_RULE_VALUE &&
-                                        AppDragIsActive() &&
-                                        APP_STATE->DragDropRegistersSlot == APP_REGISTERS_SLOT_EXPRESSION &&
-                                        !StrMatch(SelectedTab->String, "text"_s8, 0)
-                                    ) {
-                                        UIFixedSize(Length(ContentRect)) {
-                                            ViewDropSite = UIBuildBoxFromStrFmt(
-                                                UI_BOX_KIND_DROP_SITE | UI_BOX_KIND_FLOATING,
-                                                "drop_site_%llx",
-                                                SelectedTab->ID
+                        UIBox* PanelBox = EMPTY_UI_BOX_VALUE;
+
+                        if (BuildPanel) {
+                            UIRect(ContentRect) {
+                                UIChildLayoutAxis(AXIS_2D_Y) {
+                                    UICornerRadius(0) {
+                                        UIFocus(UI_FOCUS_KIND_ON) {
+                                            UIKey PanelKey = UIKeyFromStrFmt({}, "panel_box_%p", Panel->Config);
+
+                                            PanelBox = UIBuildBoxFromKey(
+                                                (
+                                                    UI_BOX_KIND_MOUSE_CLICKABLE |
+                                                    UI_BOX_KIND_CLIP |
+                                                    UI_BOX_KIND_DRAW_BORDER |
+                                                    UI_BOX_KIND_DISABLE_FOCUS_OVERLAY |
+                                                    (IsOccluding * UI_BOX_KIND_DRAW_BACKGROUND) |
+                                                    ((PanelTree.Focused != Panel) * UI_BOX_KIND_DISABLE_FOCUS_BORDER)
+                                                ),
+                                                PanelKey
                                             );
                                         }
                                     }
                                 }
+                            }
+                        }
 
-                                UIBox* ViewContainerBox = EMPTY_UI_BOX_VALUE;
+                        UIBox* LoadingOverlayContainer = EMPTY_UI_BOX_VALUE;
 
-                                UIFixedWidth(Length(ContentRect).X) {
-                                    UIFixedHeight(Length(ContentRect).Y) {
-                                        UIChildLayoutAxis(AXIS_2D_Y) {
-                                            ViewContainerBox = UIBuildBoxFromKey(0, EMPTY_UI_KEY_VALUE);
-                                        }
+                        if (BuildPanel) {
+                            UIParent(PanelBox) {
+                                UIWidthFill() {
+                                    UIHeightFill() {
+                                        LoadingOverlayContainer = UIBuildBoxFromKey(
+                                            UI_BOX_KIND_FLOATING, 
+                                            EMPTY_UI_KEY_VALUE
+                                        );
                                     }
                                 }
+                            }
+                        }
 
-                                UIParent(ViewContainerBox) {
-                                    if (
-                                        SelectedTab == EMPTY_CFG_NODE_VALUE &&
-                                        Panel->Parent != EMPTY_CFG_PANEL_NODE_VALUE
-                                    ) {
-                                        UISetNextFlags(UI_BOX_KIND_DEFAULT_FOCUS_NAV);
+                        if (BuildPanel) {
+                            UIParent(PanelBox) {
+                                UIFocus((PanelIsFocused) ? UI_FOCUS_KIND_NULL : UI_FOCUS_KIND_OFF) {
+                                    UIWidthFill() {
+                                        AppPushRegisters(
+                                            __Registers.Panel = Panel->Config->ID,
+                                            __Registers.Tab = SelectedTab->ID,
+                                            __Registers.View = SelectedTab->ID
+                                        );
 
-                                        UIFocus(UI_FOCUS_KIND_ON) {
-                                            UIWidthFill() {
-                                                UIHeightFill() {
-                                                    UINamedColumn("empty_view"_s8) {
-                                                        UITag("weak"_s8) {
-                                                            UIPadding(UI_PERCENT(1, 0)) {
-                                                                UIFocus(UI_FOCUS_KIND_NULL) {
-                                                                    UIPreferredHeight(UI_EM(3.0f, 1.0f)) {
-                                                                        UIRow() {
-                                                                            UIPadding(UI_PERCENT(1, 0)) {
-                                                                                UITextAlignment(UI_TEXT_ALIGN_CENTRE) {
-                                                                                    UIPreferredWidth(UI_EM(15.0f, 1.0f)) {
-                                                                                        UITag("bad_pop"_s8) {
-                                                                                            if (UI_CLICKED(AppIconButton(APP_ICON_KIND_X, NULL, "Close Panel"_s8)))
-                                                                                                AppCmd(APP_COMMAND_KIND_CLOSE_PANEL);
+                                        {
+                                            Str8 ViewExpr = AppExpressionFromConfig(SelectedTab);
+                                            Str8 ViewFilePath = AppFilePathFromEvalStr(
+                                                AppFrameMemPool(),
+                                                ViewExpr
+                                            );
+
+                                            if (ViewFilePath.Size)
+                                                Registers()->FilePath = ViewFilePath;
+                                        }
+
+                                        UIBox* ViewDropSite = EMPTY_UI_BOX_VALUE;
+
+                                        {
+                                            AppViewUIRule* ViewUIRule = AppViewUIRuleFromStr(
+                                                SelectedTab->String
+                                            );
+
+                                            if (
+                                                ViewUIRule != EMPTY_APP_VIEW_UI_RULE_VALUE &&
+                                                AppDragIsActive() &&
+                                                APP_STATE->DragDropRegistersSlot == APP_REGISTERS_SLOT_EXPRESSION &&
+                                                !StrMatch(SelectedTab->String, "text"_s8, 0)
+                                            ) {
+                                                UIFixedSize(Length(ContentRect)) {
+                                                    ViewDropSite = UIBuildBoxFromStrFmt(
+                                                        UI_BOX_KIND_DROP_SITE | UI_BOX_KIND_FLOATING,
+                                                        "drop_site_%llx",
+                                                        SelectedTab->ID
+                                                    );
+                                                }
+                                            }
+                                        }
+
+                                        UIBox* ViewContainerBox = EMPTY_UI_BOX_VALUE;
+
+                                        UIFixedWidth(Length(ContentRect).X) {
+                                            UIFixedHeight(Length(ContentRect).Y) {
+                                                UIChildLayoutAxis(AXIS_2D_Y) {
+                                                    ViewContainerBox = UIBuildBoxFromKey(0, EMPTY_UI_KEY_VALUE);
+                                                }
+                                            }
+                                        }
+
+                                        UIParent(ViewContainerBox) {
+                                            if (
+                                                SelectedTab == EMPTY_CFG_NODE_VALUE &&
+                                                Panel->Parent != EMPTY_CFG_PANEL_NODE_VALUE
+                                            ) {
+                                                UISetNextFlags(UI_BOX_KIND_DEFAULT_FOCUS_NAV);
+
+                                                UIFocus(UI_FOCUS_KIND_ON) {
+                                                    UIWidthFill() {
+                                                        UIHeightFill() {
+                                                            UINamedColumn("empty_view"_s8) {
+                                                                UITag("weak"_s8) {
+                                                                    UIPadding(UI_PERCENT(1, 0)) {
+                                                                        UIFocus(UI_FOCUS_KIND_NULL) {
+                                                                            UIPreferredHeight(UI_EM(3.0f, 1.0f)) {
+                                                                                UIRow() {
+                                                                                    UIPadding(UI_PERCENT(1, 0)) {
+                                                                                        UITextAlignment(UI_TEXT_ALIGN_CENTRE) {
+                                                                                            UIPreferredWidth(UI_EM(15.0f, 1.0f)) {
+                                                                                                UITag("bad_pop"_s8) {
+                                                                                                    if (UI_CLICKED(AppIconButton(APP_ICON_KIND_X, NULL, "Close Panel"_s8)))
+                                                                                                        AppCmd(APP_COMMAND_KIND_CLOSE_PANEL);
+                                                                                                }
+                                                                                            }
                                                                                         }
                                                                                     }
                                                                                 }
@@ -19678,307 +20042,482 @@ AppWindowFrame(void)
                                                 }
                                             }
                                         }
+
+                                        UIParent(ViewContainerBox) {
+                                            if (SelectedTab != EMPTY_CFG_NODE_VALUE) {
+                                                AppViewUI(ContentRect);
+                                            }
+                                        }
+
+                                        if (ViewDropSite != EMPTY_UI_BOX_VALUE) {
+                                            UISignal Sig = UISignalFromBox(ViewDropSite);
+
+                                            if (ViewDropSite->Key == UIDropHotKey()) {
+                                                UIParent(ViewDropSite) {
+                                                    UIWidthFill() {
+                                                        UIHeightFill() {
+                                                            UITag("drop_site"_s8) {
+                                                                UIBuildBoxFromKey(
+                                                                    (
+                                                                        UI_BOX_KIND_DRAW_BACKGROUND |
+                                                                        UI_BOX_KIND_DRAW_BORDER
+                                                                    ),
+                                                                    EMPTY_UI_KEY_VALUE
+                                                                );
+                                                            }
+                                                        }
+                                                    }
+                                                }
+
+                                                if (AppDragDrop()) {
+                                                    AppStoreViewExprStr(APP_STATE->DragDropRegisters->Expression);
+                                                }
+                                            }
+                                        }
+
+                                        AppRegisters* ViewRegs = AppPopRegisters();
+
+                                        if (PanelTree.Focused == Panel)
+                                            MemCpy(Registers(), ViewRegs, sizeof(AppRegisters));
                                     }
                                 }
+                            }
+                        }
 
-                                UIParent(ViewContainerBox) {
-                                    if (SelectedTab != EMPTY_CFG_NODE_VALUE) {
-                                        AppViewUI(ContentRect);
-                                    }
+                        if (BuildPanel) {
+                            f32 SelectedTabLoadingT = SelectedTabViewState->LoadingT;
+
+                            if (SelectedTabLoadingT > 0.01f) {
+                                UIParent(LoadingOverlayContainer) {
+                                    UILoadingOverlay(
+                                        ContentRect,
+                                        SelectedTabLoadingT,
+                                        SelectedTabViewState->LoadingProgressV,
+                                        SelectedTabViewState->LoadingProgressVTarget
+                                    );
                                 }
+                            }
+                        }
 
-                                if (ViewDropSite != EMPTY_UI_BOX_VALUE) {
-                                    UISignal Sig = UISignalFromBox(ViewDropSite);
+                        if (BuildPanel) {
+                            UISignal PanelSig = UISignalFromBox(PanelBox);
 
-                                    if (ViewDropSite->Key == UIDropHotKey()) {
-                                        UIParent(ViewDropSite) {
-                                            UIWidthFill() {
-                                                UIHeightFill() {
-                                                    UITag("drop_site"_s8) {
-                                                        UIBuildBoxFromKey(
-                                                            (
-                                                                UI_BOX_KIND_DRAW_BACKGROUND |
-                                                                UI_BOX_KIND_DRAW_BORDER
-                                                            ),
-                                                            EMPTY_UI_KEY_VALUE
+                            if (UI_PRESSED(PanelSig)) {
+                                AppCmd(
+                                    APP_COMMAND_KIND_FOCUS_PANEL, 
+                                    __Registers.Panel = Panel->Config->ID
+                                );
+                            }
+                        }
+
+                        if (PanelIsFocused) {
+                            UITextAlignment(UI_TEXT_ALIGN_CENTRE) {
+                                UITag("."_s8) {
+                                    UISetNextChildLayoutAxis(AXIS_2D_Y);
+
+                                    UIBox* Container = EMPTY_UI_BOX_VALUE;
+
+                                    UIRect(
+                                        Rng(
+                                            TabBarRect.X1 - TabBarVHeight,
+                                            TabBarRect.Y0,
+                                            TabBarRect.X1,
+                                            TabBarRect.Y1
+                                        )
+                                    ) {
+                                        Container = UIBuildBoxFromStr(
+                                            0,
+                                            "###zoom_panel"_s8
+                                        );
+                                    }
+
+                                    UIParent(Container) {
+                                        if (Panel->TabSide == SIDE_MAX) {
+                                            UISpacer(
+                                                UI_PX(
+                                                    TabBarRVDiff - 1.0f, 
+                                                    1.0f
+                                                )
+                                            );
+                                        } else {
+                                            UISpacer(UI_PX(1.0f, 1.0f));
+                                        }
+
+                                        {
+                                            UIBox* ZoomBox = EMPTY_UI_BOX_VALUE;
+
+                                            AppFont(APP_FONT_SLOT_ICONS) {
+                                                UICornerRadius((TabBarVHeight - TabBarVHeight / 4.0f) / 3.0f) {
+                                                    UITag("implicit"_s8) {
+                                                        UITag("weak"_s8) {
+                                                            UIFontSize(UIHeadFontSize() * 0.65f) {
+                                                                ZoomBox = UIBuildBoxFromStrFmt(
+                                                                    (
+                                                                        UI_BOX_KIND_DRAW_TEXT |
+                                                                        UI_BOX_KIND_DRAW_BORDER |
+                                                                        UI_BOX_KIND_DRAW_BACKGROUND |
+                                                                        UI_BOX_KIND_DRAW_HOT_EFFECTS |
+                                                                        UI_BOX_KIND_DRAW_ACTIVE_EFFECTS |
+                                                                        UI_BOX_KIND_CLICKABLE |
+                                                                        UI_BOX_KIND_DISABLE_TEXT_TRUNC
+                                                                    ),
+                                                                    "%S###zoom_panel_button_%p",
+                                                                    PRINT_STR(
+                                                                        APP_ICON_KIND_TEXT_TABLE[
+                                                                            PanelTree.ZoomRoot == Panel 
+                                                                                ? APP_ICON_KIND_WINDOW_RESTORE 
+                                                                                : APP_ICON_KIND_WINDOW
+                                                                        ]
+                                                                    ),
+                                                                    Panel->Config
+                                                                );
+                                                            }
+                                                        }
+                                                    }
+                                                }
+                                            }
+
+                                            UISignal Sig = UISignalFromBox(ZoomBox);
+
+                                            if (UI_PRESSED(Sig)) {
+                                                AppCmd(
+                                                    APP_COMMAND_KIND_TOGGLE_ZOOM_PANEL,
+                                                    __Registers.Panel = Panel->Config->ID
+                                                );
+                                            }
+
+                                            if (UI_HOVERING(Sig)) {
+                                                UITooltip() {
+                                                    GetTLS()->UI_STATE->TooltipAnchorKey = ZoomBox->Key;
+                                                    UISetNextPreferredWidth(UI_SUM_OF_CHILDREN(1));
+
+                                                    UIRow() {
+                                                        UILabel("Toggle Zoom Panel"_s8);
+                                                        AppCommandBindingButtons(
+                                                            APP_COMMAND_KIND_INFO_TABLE[APP_COMMAND_KIND_TOGGLE_ZOOM_PANEL].String,
+                                                            ""_s8,
+                                                            1,
+                                                            APP_COMMAND_BINDING_BTN_FLAG_NO_EDIT
                                                         );
                                                     }
                                                 }
                                             }
                                         }
-
-                                        if (AppDragDrop()) {
-                                            AppStoreViewExprStr(APP_STATE->DragDropRegisters->Expression);
-                                        }
                                     }
                                 }
-
-                                AppRegisters* ViewRegs = AppPopRegisters();
-
-                                if (PanelIsFocused)
-                                    MemCpy(Registers(), ViewRegs, sizeof(AppRegisters));
                             }
                         }
-                    }
-                }
 
-                if (BuildPanel) {
-                    f32 SelectedTabLoadingT = SelectedTabViewState->LoadingT;
+                        struct TabTask {
+                            TabTask*     Next;
+                            ConfigNode*  Tab;
+                            FancyStrList FancyStrings;
+                            f32          TabWidth;
+                        };
 
-                    if (SelectedTabLoadingT > 0.01f) {
-                        UIParent(LoadingOverlayContainer) {
-                            UILoadingOverlay(
-                                ContentRect,
-                                SelectedTabLoadingT,
-                                SelectedTabViewState->LoadingProgressV,
-                                SelectedTabViewState->LoadingProgressVTarget
+                        TabTask* HeadTabTask = NULL;
+                        TabTask* TailTabTask = NULL;
+                        u64 TabTaskCount = 0;
+                        f32 TabCloseWidthPX = UIHeadFontSize() * 2.5f;
+                        f32 MaxTabWidthPX = UIHeadFontSize() * 20.0f;
+
+                        UITag("tab"_s8) {
+                            b32 Reset = (
+                                WS->WindowLayoutReset ||
+                                WS->FramesAlive < 5 ||
+                                IsChangingPanelBoundaries
                             );
-                        }
-                    }
-                }
 
-                if (BuildPanel) {
-                    UISignal PanelSig = UISignalFromBox(PanelBox);
+                            for (
+                                ConfigNodePtrNode* N = Panel->Tabs.Head;
+                                N;
+                                N = N->Next
+                            ) {
+                                ConfigNode* Tab = N->V;
 
-                    if (UI_PRESSED(PanelSig))
-                        AppCmd(APP_COMMAND_KIND_FOCUS_PANEL, __Registers.Panel = Panel->Config->ID);
-                }
+                                if (AppIsProjectFiltered(Tab))
+                                    continue;
 
-                struct TabTask {
-                    TabTask*     Next;
-                    ConfigNode*  Tab;
-                    FancyStrList FancyStrings;
-                    f32          TabWidth;
-                };
+                                UITag(
+                                    Tab != Panel->SelectedTab
+                                        ? "inactive"_s8
+                                        : ""_s8
+                                ) {
+                                    FancyStrList TabTitleFStrings = AppTitleFStrFromConfig(
+                                        Scratch.MemPool,
+                                        Tab,
+                                        FALSE
+                                    );
+                                    f32 TabWidthTarget = (
+                                        DDimensionsFromFancyStrList(
+                                            UIHeadTabSize(),
+                                            &TabTitleFStrings
+                                        ).X +
+                                        TabCloseWidthPX +
+                                        UIHeadFontSize()
+                                    );
+                                    b32 TabIsSelected = (Tab == SelectedTab);
 
-                TabTask* HeadTabTask = NULL;
-                TabTask* TailTabTask = NULL;
-                u64 TabTaskCount = 0;
-                f32 TabCloseWidthPX = UIHeadFontSize() * 2.5f;
-                f32 MaxTabWidthPX = UIHeadFontSize() * 20.0f;
+                                    if (
+                                        TabIsSelected && 
+                                        PanelTree.Focused == Panel
+                                    ) {
+                                        TabWidthTarget += TabCloseWidthPX;
+                                    }
 
-                if (BuildPanel) {
-                    UITag("tab"_s8) {
-                        b32 Reset = (
-                            WS->WindowLayoutReset ||
-                            WS->FramesAlive < 5 ||
-                            IsChangingPanelBoundaries
-                        );
+                                    TabWidthTarget = MIN(
+                                        MaxTabWidthPX, 
+                                        TabWidthTarget
+                                    );
 
-                        for (
-                            ConfigNodePtrNode* N = Panel->Tabs.Head;
-                            N;
-                            N = N->Next
-                        ) {
-                            ConfigNode* Tab = N->V;
+                                    f32 TabWidth = FloorF32(
+                                        UIAnimate(
+                                            UIKeyFromStrFmt(
+                                                EMPTY_UI_KEY_VALUE,
+                                                "tab_width_%p",
+                                                Tab
+                                            ),
+                                            TabWidthTarget,
+                                            __Params.Initial = Reset
+                                                ? TabWidthTarget
+                                                : 0,
+                                            __Params.Rate = APP_STATE->MenuAnimationRate
+                                        )
+                                    );
 
-                            if (AppIsProjectFiltered(Tab))
-                                continue;
+                                    if (BuildPanel) {
+                                        TabTask* T = ArenaPushArrayZero(
+                                            Scratch.MemPool,
+                                            TabTask,
+                                            1
+                                        );
 
-                            UITag((Tab != Panel->SelectedTab) ? "inactive"_s8 : ""_s8) {
-                                TabTask* T = ArenaPushArrayZero(Scratch.MemPool, TabTask, 1);
-
-                                T->Tab = Tab;
-                                T->FancyStrings = AppTitleFStrFromConfig(Scratch.MemPool, Tab, FALSE);
-
-                                // NOTE(nc): the title, the title box padding, the lead
-                                //         : spacer, and the edit and close buttons FUCK
-                                f32 TabWidthTarget = (
-                                    DDimensionsFromFancyStrList(UIHeadTabSize(), &T->FancyStrings).X +
-                                    10.0f + 
-                                    UIHeadTextPadding() * 2.0f +
-                                    UIHeadFontSize() * 0.5f +
-                                    TabCloseWidthPX * 2.0f
-                                );
-
-                                TabWidthTarget = MIN(
-                                    MaxTabWidthPX, 
-                                    TabWidthTarget
-                                );
-
-                                f32 TabWidth = UIAnimate(
-                                    UIKeyFromStrFmt({}, "tab_width_%p", Tab),
-                                    TabWidthTarget,
-                                    __Params.Initial = (Reset) ? TabWidthTarget : 0,
-                                    __Params.Rate = APP_STATE->MenuAnimationRate
-                                );
-
-                                T->TabWidth = FloorF32(TabWidth);
-                                SLL_QUEUE_PUSH(HeadTabTask, TailTabTask, T);
-                                ++TabTaskCount;
+                                        T->Tab = Tab;
+                                        T->FancyStrings = TabTitleFStrings;
+                                        T->TabWidth = TabWidth;
+                                        SLL_QUEUE_PUSH(HeadTabTask, TailTabTask, T);
+                                        ++TabTaskCount;
+                                    }
+                                }
                             }
                         }
-                    }
-                }
 
-                UIBox* TabBarBox = EMPTY_UI_BOX_VALUE;
+                        UIBox* TabBarBox = EMPTY_UI_BOX_VALUE;
 
-                if (BuildPanel) {
-                    UICornerRadius(0) {
-                        UIRect(TabBarRect) {
-                            TabBarBox = UIBuildBoxFromStrFmt(
-                                (
-                                    UI_BOX_KIND_CLIP |
-                                    UI_BOX_KIND_ALLOW_OVERFLOW_Y |
-                                    UI_BOX_KIND_VIEW_CLAMP_X |
-                                    UI_BOX_KIND_VIEW_SCROLL_X |
-                                    UI_BOX_KIND_CLICKABLE
-                                ),
-                                "tab_bar_%p",
-                                Panel->Config
-                            );
+                        if (BuildPanel) {
+                            UICornerRadius(0) {
+                                UIRect(TabBarRect) {
+                                    TabBarBox = UIBuildBoxFromStrFmt(
+                                        (
+                                            UI_BOX_KIND_CLIP |
+                                            UI_BOX_KIND_ALLOW_OVERFLOW_Y |
+                                            UI_BOX_KIND_VIEW_CLAMP_X |
+                                            UI_BOX_KIND_VIEW_SCROLL_X |
+                                            UI_BOX_KIND_CLICKABLE
+                                        ),
+                                        "tab_bar_%p",
+                                        Panel->Config
+                                    );
 
-                            if (Panel->TabSide == SIDE_MAX)
-                                TabBarBox->ViewOffset.Y = TabBarBox->ViewOffsetTarget.Y = (TabBarRHeight - TabBarVHeight);
-                            else
-                                TabBarBox->ViewOffset.Y = TabBarBox->ViewOffsetTarget.Y = 0.0f;
+                                    if (Panel->TabSide == SIDE_MAX)
+                                        TabBarBox->ViewOffset.Y = TabBarBox->ViewOffsetTarget.Y = (TabBarRHeight - TabBarVHeight);
+                                    else
+                                        TabBarBox->ViewOffset.Y = TabBarBox->ViewOffsetTarget.Y = 0.0f;
+                                }
+                            }
                         }
-                    }
-                }
 
-                b32 TabDropIsActive = AppDragIsActive() && (UIDropHotKey() == CatchAllDropSiteKey);
-                ConfigNode* TabDropPrev = EMPTY_CFG_NODE_VALUE;
+                        b32 TabDropIsActive = AppDragIsActive() && (UIDropHotKey() == CatchAllDropSiteKey);
+                        ConfigNode* TabDropPrev = EMPTY_CFG_NODE_VALUE;
 
-                if (BuildPanel) {
-                    f32 BestPrevDistancePX = (f32) MILLION(1.0f);
-                    TabTask StartBoundaryTabTask = {
-                        HeadTabTask,
-                        EMPTY_CFG_NODE_VALUE
-                    };
-                    f32 Offset = 0.0f;
+                        if (BuildPanel) {
+                            f32 BestPrevDistancePX = (f32) MILLION(1.0f);
+                            TabTask StartBoundaryTabTask = {
+                                HeadTabTask,
+                                EMPTY_CFG_NODE_VALUE
+                            };
+                            f32 Offset = 0.0f;
 
-                    for (TabTask* Task = &StartBoundaryTabTask; Task; Task = Task->Next) {
-                        Offset += Task->TabWidth;
+                            for (TabTask* Task = &StartBoundaryTabTask; Task; Task = Task->Next) {
+                                Offset += Task->TabWidth;
 
-                        v2f32 AnchorPoint = Vec(TabBarBox->Rect.X0 + Offset, TabBarBox->Rect.Y1);
-                        f32 Distance = Length(UIMouse() - AnchorPoint);
+                                v2f32 AnchorPoint = Vec(TabBarBox->Rect.X0 + Offset, TabBarBox->Rect.Y1);
+                                f32 Distance = Length(UIMouse() - AnchorPoint);
 
-                        if (Distance < BestPrevDistancePX) {
-                            BestPrevDistancePX = Distance;
-                            TabDropPrev = Task->Tab;
+                                if (Distance < BestPrevDistancePX) {
+                                    BestPrevDistancePX = Distance;
+                                    TabDropPrev = Task->Tab;
+                                }
+                            }
                         }
-                    }
-                }
 
-                if (TabDropIsActive && APP_STATE->DragDropRegisters->Panel == Panel->Config->ID) {
-                    TabTask StartBoundaryTabTask = {
-                        HeadTabTask,
-                        EMPTY_CFG_NODE_VALUE
-                    };
+                        if (TabDropIsActive && APP_STATE->DragDropRegisters->Panel == Panel->Config->ID) {
+                            TabTask StartBoundaryTabTask = {
+                                HeadTabTask,
+                                EMPTY_CFG_NODE_VALUE
+                            };
 
-                    if (TabDropPrev->ID == APP_STATE->DragDropRegisters->View)
-                        TabDropIsActive = FALSE;
-
-                    if (TabDropIsActive) {
-                        for (TabTask* T = &StartBoundaryTabTask; T; T = T->Next) {
-                            if (T->Tab == TabDropPrev && T->Next && T->Next->Tab->ID == APP_STATE->DragDropRegisters->View) {
+                            if (TabDropPrev->ID == APP_STATE->DragDropRegisters->View)
                                 TabDropIsActive = FALSE;
-                                break;
+
+                            if (TabDropIsActive) {
+                                for (TabTask* T = &StartBoundaryTabTask; T; T = T->Next) {
+                                    if (T->Tab == TabDropPrev && T->Next && T->Next->Tab->ID == APP_STATE->DragDropRegisters->View) {
+                                        TabDropIsActive = FALSE;
+                                        break;
+                                    }
+                                }
                             }
                         }
-                    }
-                }
 
-                if (BuildPanel) {
-                    UIFocus(UI_FOCUS_KIND_OFF) {
-                        UIParent(TabBarBox) {
-                            UISetNextChildLayoutAxis(AXIS_2D_X);
-                            UIPadding(UI_EM(0.5f, 1.0f)) {
-                                UIPreferredHeight(UI_PERCENT(1, 0)) {
-                                    UITag("tab"_s8) {
-                                        f32 CornerRadius = UIHeadFontSize() * 0.6f;
-                                        TabTask StartBoundaryTabTask = {
-                                            HeadTabTask,
-                                            EMPTY_CFG_NODE_VALUE
-                                        };
+                        if (BuildPanel) {
+                            UIFocus(UI_FOCUS_KIND_OFF) {
+                                UIParent(TabBarBox) {
+                                    UISetNextChildLayoutAxis(AXIS_2D_X);
+                                    UIPadding(UI_EM(0.5f, 1.0f)) {
+                                        UIPreferredHeight(UI_PERCENT(1, 0)) {
+                                            UITag("tab"_s8) {
+                                                f32 CornerRadius = UIHeadFontSize() * 0.6f;
+                                                TabTask StartBoundaryTabTask = {
+                                                    HeadTabTask,
+                                                    EMPTY_CFG_NODE_VALUE
+                                                };
 
-                                        UICornerRadius00(Panel->TabSide == SIDE_MIN ? CornerRadius : 0) {
-                                            UICornerRadius01(Panel->TabSide == SIDE_MIN ? 0 : CornerRadius) {
-                                                UICornerRadius10(Panel->TabSide == SIDE_MIN ? CornerRadius : 0) {
-                                                    UICornerRadius11(Panel->TabSide == SIDE_MIN ? 0 : CornerRadius) {
-                                                        for (TabTask* TTask = &StartBoundaryTabTask; TTask; TTask = TTask->Next) {
-                                                            ConfigNode* Tab = TTask->Tab;
-                                                            FancyStrList String = TTask->FancyStrings;
-                                                            f32 TabWidthPX = TTask->TabWidth;
+                                                UICornerRadius00(Panel->TabSide == SIDE_MIN ? CornerRadius : 0) {
+                                                    UICornerRadius01(Panel->TabSide == SIDE_MIN ? 0 : CornerRadius) {
+                                                        UICornerRadius10(Panel->TabSide == SIDE_MIN ? CornerRadius : 0) {
+                                                            UICornerRadius11(Panel->TabSide == SIDE_MIN ? 0 : CornerRadius) {
+                                                                for (TabTask* TTask = &StartBoundaryTabTask; TTask; TTask = TTask->Next) {
+                                                                    ConfigNode* Tab = TTask->Tab;
+                                                                    FancyStrList String = TTask->FancyStrings;
+                                                                    f32 TabWidthPX = TTask->TabWidth;
 
-                                                            if (Tab != EMPTY_CFG_NODE_VALUE) {
-                                                                AppRegistersScope(
-                                                                    __Registers.Panel = Panel->Config->ID,
-                                                                    __Registers.View = Tab->ID,
-                                                                    __Registers.Tab = Tab->ID
-                                                                ) {
-                                                                    b32 TabIsSelected = (Tab == Panel->SelectedTab);
-                                                                    b32 TabIsAuto = AppViewSettingFromNameb32("auto"_s8);
+                                                                    if (Tab != EMPTY_CFG_NODE_VALUE) {
+                                                                        AppRegistersScope(
+                                                                            __Registers.Panel = Panel->Config->ID,
+                                                                            __Registers.View = Tab->ID,
+                                                                            __Registers.Tab = Tab->ID
+                                                                        ) {
+                                                                            b32 TabIsSelected = (Tab == Panel->SelectedTab);
+                                                                            b32 TabIsAuto = AppViewSettingFromNameb32("auto"_s8);
 
-                                                                    UISetNextChildLayoutAxis(AXIS_2D_Y);
-                                                                    UISetNextPreferredWidth(UI_PX(TabWidthPX, 1));
+                                                                            UISetNextChildLayoutAxis(AXIS_2D_Y);
+                                                                            UISetNextPreferredWidth(UI_PX(TabWidthPX, 1));
 
-                                                                    UIBox* TabColumnBox = UIBuildBoxFromStrFmt(
-                                                                        (
-                                                                            !IsChangingPanelBoundaries * UI_BOX_KIND_ANIMATE_POS_X
-                                                                        ),
-                                                                        "tab_column_%p",
-                                                                        Tab
-                                                                    );
-                                                                    b32 OmitName = FALSE;
+                                                                            UIBox* TabColumnBox = UIBuildBoxFromStrFmt(
+                                                                                (
+                                                                                    !IsChangingPanelBoundaries * UI_BOX_KIND_ANIMATE_POS_X
+                                                                                ),
+                                                                                "tab_column_%p",
+                                                                                Tab
+                                                                            );
+                                                                            b32 OmitName = FALSE;
 
-                                                                    if (
-                                                                        AppDragIsActive() &&
-                                                                        APP_STATE->DragDropRegisters->View == Tab->ID &&
-                                                                        APP_STATE->DragDropRegistersSlot == APP_REGISTERS_SLOT_VIEW
-                                                                    ) {
-                                                                        OmitName = TRUE;
-                                                                    }
+                                                                            if (
+                                                                                AppDragIsActive() &&
+                                                                                APP_STATE->DragDropRegisters->View == Tab->ID &&
+                                                                                APP_STATE->DragDropRegistersSlot == APP_REGISTERS_SLOT_VIEW
+                                                                            ) {
+                                                                                OmitName = TRUE;
+                                                                            }
 
-                                                                    UIParent(TabColumnBox) {
-                                                                        UIPreferredHeight(UI_PX(TabBarVHeight, 1)) {
-                                                                            UITag((OmitName) ? "hollow"_s8 : ""_s8) {
-                                                                                UITag((!OmitName && !TabIsSelected) ? "inactive"_s8 : ""_s8) {
-                                                                                    UITag((!OmitName && TabIsAuto) ? "auto"_s8 : ""_s8) {
-                                                                                        if (Panel->TabSide == SIDE_MAX)
-                                                                                            UISpacer(UI_PX(TabBarRVDiff - 1.0f, 1.0f));
-                                                                                        else
-                                                                                            UISpacer(UI_PX(1.0f, 1.0f));
+                                                                            UIParent(TabColumnBox) {
+                                                                                UIPreferredHeight(UI_PX(TabBarVHeight, 1)) {
+                                                                                    UITag((OmitName) ? "hollow"_s8 : ""_s8) {
+                                                                                        UITag((!OmitName && !TabIsSelected) ? "inactive"_s8 : ""_s8) {
+                                                                                            UITag((!OmitName && TabIsAuto) ? "auto"_s8 : ""_s8) {
+                                                                                                if (Panel->TabSide == SIDE_MAX)
+                                                                                                    UISpacer(UI_PX(TabBarRVDiff - 1.0f, 1.0f));
+                                                                                                else
+                                                                                                    UISpacer(UI_PX(1.0f, 1.0f));
 
-                                                                                        UIBox* TabBox = UIBuildBoxFromStrFmt(
-                                                                                            (
-                                                                                                UI_BOX_KIND_DRAW_HOT_EFFECTS |
-                                                                                                UI_BOX_KIND_DRAW_BACKGROUND |
-                                                                                                UI_BOX_KIND_DRAW_BORDER |
-                                                                                                (TabIsSelected * UI_BOX_KIND_DRAW_DROP_SHADOW) |
-                                                                                                UI_BOX_KIND_CLICKABLE
-                                                                                            ),
-                                                                                            "tab_%p",
-                                                                                            Tab
-                                                                                        );
+                                                                                                UIBox* TabBox = UIBuildBoxFromStrFmt(
+                                                                                                    (
+                                                                                                        UI_BOX_KIND_DRAW_HOT_EFFECTS |
+                                                                                                        UI_BOX_KIND_DRAW_BACKGROUND |
+                                                                                                        UI_BOX_KIND_DRAW_BORDER |
+                                                                                                        (TabIsSelected * UI_BOX_KIND_DRAW_DROP_SHADOW) |
+                                                                                                        UI_BOX_KIND_CLICKABLE
+                                                                                                    ),
+                                                                                                    "tab_%p",
+                                                                                                    Tab
+                                                                                                );
 
-                                                                                        if (!OmitName) {
-                                                                                            UIParent(TabBox) {
-                                                                                                UIWidthFill() {
-                                                                                                    UIRow() {
-                                                                                                        UISpacer(UI_EM(0.5f, 1.0f));
+                                                                                                if (!OmitName) {
+                                                                                                    UIParent(TabBox) {
+                                                                                                        UIWidthFill() {
+                                                                                                            UIRow() {
+                                                                                                                UISpacer(UI_EM(0.5f, 1.0f));
 
-                                                                                                        UIPreferredWidth(UI_TEXT_DIM(10, 0)) {
-                                                                                                            UIBox* NameBox = UIBuildBoxFromKey(UI_BOX_KIND_DRAW_TEXT, {});
+                                                                                                                UIPreferredWidth(UI_TEXT_DIM(10, 0)) {
+                                                                                                                    UIBox* NameBox = UIBuildBoxFromKey(UI_BOX_KIND_DRAW_TEXT, {});
 
-                                                                                                            UIBoxEquipDisplayFancyStrs(NameBox, &String);
+                                                                                                                    UIBoxEquipDisplayFancyStrs(NameBox, &String);
+                                                                                                                }
+                                                                                                            }
                                                                                                         }
-                                                                                                    }
-                                                                                                }
 
-                                                                                                if (
-                                                                                                    TabIsSelected &&
-                                                                                                    PanelTree.Focused == Panel
-                                                                                                ) {
-                                                                                                    UIPreferredWidth(UI_PX(TabCloseWidthPX, 1.0f)) {
-                                                                                                        UITextAlignment(UI_TEXT_ALIGN_CENTRE) {
-                                                                                                            AppFont(APP_FONT_SLOT_ICONS) {
-                                                                                                                UIFontSize(UIHeadFontSize() * 0.75f) {
-                                                                                                                    UITag("."_s8) {
-                                                                                                                        UITag("weak"_s8) {
-                                                                                                                            UITag("implicit"_s8) {
-                                                                                                                                UICornerRadius(0) {
-                                                                                                                                    UIBox* EditBox = UIBuildBoxFromStrFmt(
+                                                                                                        if (
+                                                                                                            TabIsSelected &&
+                                                                                                            PanelTree.Focused == Panel
+                                                                                                        ) {
+                                                                                                            UIPreferredWidth(UI_PX(TabCloseWidthPX, 1.0f)) {
+                                                                                                                UITextAlignment(UI_TEXT_ALIGN_CENTRE) {
+                                                                                                                    AppFont(APP_FONT_SLOT_ICONS) {
+                                                                                                                        UIFontSize(UIHeadFontSize() * 0.75f) {
+                                                                                                                            UITag("."_s8) {
+                                                                                                                                UITag("weak"_s8) {
+                                                                                                                                    UITag("implicit"_s8) {
+                                                                                                                                        UICornerRadius(0) {
+                                                                                                                                            UIBox* EditBox = UIBuildBoxFromStrFmt(
+                                                                                                                                                (
+                                                                                                                                                    UI_BOX_KIND_CLICKABLE |
+                                                                                                                                                    UI_BOX_KIND_DRAW_BORDER |
+                                                                                                                                                    UI_BOX_KIND_DRAW_BACKGROUND |
+                                                                                                                                                    UI_BOX_KIND_DRAW_TEXT |
+                                                                                                                                                    UI_BOX_KIND_DRAW_HOT_EFFECTS |
+                                                                                                                                                    UI_BOX_KIND_DRAW_ACTIVE_EFFECTS
+                                                                                                                                                ),
+                                                                                                                                                "%S###edit_view_%p",
+                                                                                                                                                PRINT_STR(APP_ICON_KIND_TEXT_TABLE[APP_ICON_KIND_GEAR]),
+                                                                                                                                                Tab
+                                                                                                                                            );
+
+                                                                                                                                            UISignal Sig = UISignalFromBox(EditBox);
+
+                                                                                                                                            if (UI_PRESSED(Sig)) {
+                                                                                                                                                if (WS->QueryIsActive && Sig.Box->Key == WS->QueryRegs->UI) {
+                                                                                                                                                    AppCmd(APP_COMMAND_KIND_CANCEL_QUERY);
+                                                                                                                                                } else {
+                                                                                                                                                    AppCmd(
+                                                                                                                                                        APP_COMMAND_KIND_PUSH_QUERY,
+                                                                                                                                                        __Registers.UI = Sig.Box->Key,
+                                                                                                                                                        __Registers.Expression = ArenaPushStrFmt(
+                                                                                                                                                            Scratch.MemPool,
+                                                                                                                                                            "query:config.$%llx",
+                                                                                                                                                            Tab->ID
+                                                                                                                                                        )
+                                                                                                                                                    );
+                                                                                                                                                }
+                                                                                                                                            }
+                                                                                                                                        }
+                                                                                                                                    }
+                                                                                                                                }
+                                                                                                                            }
+                                                                                                                        }
+                                                                                                                    }
+                                                                                                                }
+                                                                                                            }
+                                                                                                        }
+
+                                                                                                        UIPreferredWidth(UI_PX(TabCloseWidthPX, 1.0f)) {
+                                                                                                            UITextAlignment(UI_TEXT_ALIGN_CENTRE) {
+                                                                                                                AppFont(APP_FONT_SLOT_ICONS) {
+                                                                                                                    UIFontSize(UIHeadFontSize() * 0.75f) {
+                                                                                                                        UITag("."_s8) {
+                                                                                                                            UITag("weak"_s8) {
+                                                                                                                                UITag("implicit"_s8) {
+                                                                                                                                    UIBox* CloseBox = UIBuildBoxFromStrFmt(
                                                                                                                                         (
                                                                                                                                             UI_BOX_KIND_CLICKABLE |
                                                                                                                                             UI_BOX_KIND_DRAW_BORDER |
@@ -19987,28 +20526,15 @@ AppWindowFrame(void)
                                                                                                                                             UI_BOX_KIND_DRAW_HOT_EFFECTS |
                                                                                                                                             UI_BOX_KIND_DRAW_ACTIVE_EFFECTS
                                                                                                                                         ),
-                                                                                                                                        "%S###edit_view_%p",
-                                                                                                                                        PRINT_STR(APP_ICON_KIND_TEXT_TABLE[APP_ICON_KIND_GEAR]),
+                                                                                                                                        "%S###close_view_%p",
+                                                                                                                                        PRINT_STR(APP_ICON_KIND_TEXT_TABLE[APP_ICON_KIND_X]),
                                                                                                                                         Tab
                                                                                                                                     );
 
-                                                                                                                                    UISignal Sig = UISignalFromBox(EditBox);
+                                                                                                                                    UISignal Sig = UISignalFromBox(CloseBox);
 
-                                                                                                                                    if (UI_PRESSED(Sig)) {
-                                                                                                                                        if (WS->QueryIsActive && Sig.Box->Key == WS->QueryRegs->UI) {
-                                                                                                                                            AppCmd(APP_COMMAND_KIND_CANCEL_QUERY);
-                                                                                                                                        } else {
-                                                                                                                                            AppCmd(
-                                                                                                                                                APP_COMMAND_KIND_PUSH_QUERY,
-                                                                                                                                                __Registers.UI = Sig.Box->Key,
-                                                                                                                                                __Registers.Expression = ArenaPushStrFmt(
-                                                                                                                                                    Scratch.MemPool,
-                                                                                                                                                    "query:config.$%llx",
-                                                                                                                                                    Tab->ID
-                                                                                                                                                )
-                                                                                                                                            );
-                                                                                                                                        }
-                                                                                                                                    }
+                                                                                                                                    if (UI_CLICKED(Sig) || UI_MIDDLE_CLICKED(Sig))
+                                                                                                                                    AppCmd(APP_COMMAND_KIND_CLOSE_TAB);
                                                                                                                                 }
                                                                                                                             }
                                                                                                                         }
@@ -20019,170 +20545,137 @@ AppWindowFrame(void)
                                                                                                     }
                                                                                                 }
 
-                                                                                                UIPreferredWidth(UI_PX(TabCloseWidthPX, 1.0f)) {
-                                                                                                    UITextAlignment(UI_TEXT_ALIGN_CENTRE) {
-                                                                                                        AppFont(APP_FONT_SLOT_ICONS) {
-                                                                                                            UIFontSize(UIHeadFontSize() * 0.75f) {
-                                                                                                                UITag("."_s8) {
-                                                                                                                    UITag("weak"_s8) {
-                                                                                                                        UITag("implicit"_s8) {
-                                                                                                                            UIBox* CloseBox = UIBuildBoxFromStrFmt(
-                                                                                                                                (
-                                                                                                                                    UI_BOX_KIND_CLICKABLE |
-                                                                                                                                    UI_BOX_KIND_DRAW_BORDER |
-                                                                                                                                    UI_BOX_KIND_DRAW_BACKGROUND |
-                                                                                                                                    UI_BOX_KIND_DRAW_TEXT |
-                                                                                                                                    UI_BOX_KIND_DRAW_HOT_EFFECTS |
-                                                                                                                                    UI_BOX_KIND_DRAW_ACTIVE_EFFECTS
-                                                                                                                                ),
-                                                                                                                                "%S###close_view_%p",
-                                                                                                                                PRINT_STR(APP_ICON_KIND_TEXT_TABLE[APP_ICON_KIND_X]),
-                                                                                                                                Tab
-                                                                                                                            );
+                                                                                                {
+                                                                                                    UISignal Sig = UISignalFromBox(TabBox);
 
-                                                                                                                            UISignal Sig = UISignalFromBox(CloseBox);
-
-                                                                                                                            if (UI_CLICKED(Sig) || UI_MIDDLE_CLICKED(Sig))
-                                                                                                                            AppCmd(APP_COMMAND_KIND_CLOSE_TAB);
-                                                                                                                        }
-                                                                                                                    }
-                                                                                                                }
-                                                                                                            }
-                                                                                                        }
+                                                                                                    if (UI_PRESSED(Sig)) {
+                                                                                                        AppCmd(APP_COMMAND_KIND_FOCUS_TAB);
+                                                                                                        AppCmd(APP_COMMAND_KIND_FOCUS_PANEL);
+                                                                                                    } else if (UI_DRAGGING(Sig) && !AppDragIsActive() && Length(UIDragDelta()) > 10.0f) {
+                                                                                                        AppDragBegin(APP_REGISTERS_SLOT_VIEW);
+                                                                                                    } else if (UI_RIGHT_CLICKED(Sig)) {
+                                                                                                        AppCmd(
+                                                                                                            APP_COMMAND_KIND_PUSH_QUERY,
+                                                                                                            __Registers.UI = Sig.Box->Key,
+                                                                                                            __Registers.Expression = ArenaPushStrFmt(Scratch.MemPool,  "query:config.$%llx", Tab->ID)
+                                                                                                        );
+                                                                                                    } else if (UI_MIDDLE_CLICKED(Sig)) {
+                                                                                                        AppCmd(APP_COMMAND_KIND_CLOSE_TAB);
                                                                                                     }
                                                                                                 }
-                                                                                            }
-                                                                                        }
-
-                                                                                        {
-                                                                                            UISignal Sig = UISignalFromBox(TabBox);
-
-                                                                                            if (UI_PRESSED(Sig)) {
-                                                                                                AppCmd(APP_COMMAND_KIND_FOCUS_TAB);
-                                                                                                AppCmd(APP_COMMAND_KIND_FOCUS_PANEL);
-                                                                                            } else if (UI_DRAGGING(Sig) && !AppDragIsActive() && Length(UIDragDelta()) > 10.0f) {
-                                                                                                AppDragBegin(APP_REGISTERS_SLOT_VIEW);
-                                                                                            } else if (UI_RIGHT_CLICKED(Sig)) {
-                                                                                                AppCmd(
-                                                                                                    APP_COMMAND_KIND_PUSH_QUERY,
-                                                                                                    __Registers.UI = Sig.Box->Key,
-                                                                                                    __Registers.Expression = ArenaPushStrFmt(Scratch.MemPool,  "query:config.$%llx", Tab->ID)
-                                                                                                );
-                                                                                            } else if (UI_MIDDLE_CLICKED(Sig)) {
-                                                                                                AppCmd(APP_COMMAND_KIND_CLOSE_TAB);
                                                                                             }
                                                                                         }
                                                                                     }
                                                                                 }
                                                                             }
+
+                                                                            UISpacer(UI_PX(FloorF32(UIHeadFontSize() * 0.4f), 1.0f));
                                                                         }
                                                                     }
 
-                                                                    UISpacer(UI_PX(FloorF32(UIHeadFontSize() * 0.4f), 1.0f));
-                                                                }
-                                                            }
+                                                                    if (
+                                                                        TabDropIsActive && 
+                                                                        AppDragIsActive() && 
+                                                                        APP_STATE->DragDropRegistersSlot == APP_REGISTERS_SLOT_VIEW &&
+                                                                        Tab == TabDropPrev
+                                                                    ) {
+                                                                        UISetNextChildLayoutAxis(AXIS_2D_Y);
+                                                                        UISetNextPreferredWidth(UI_PX(UIHeadFontSize() * 4.0f, 1));
 
-                                                            if (
-                                                                TabDropIsActive && 
-                                                                AppDragIsActive() && 
-                                                                APP_STATE->DragDropRegistersSlot == APP_REGISTERS_SLOT_VIEW &&
-                                                                Tab == TabDropPrev
-                                                            ) {
-                                                                UISetNextChildLayoutAxis(AXIS_2D_Y);
-                                                                UISetNextPreferredWidth(UI_PX(UIHeadFontSize() * 4.0f, 1));
+                                                                        UIBox* TabColumnBox = UIBuildBoxFromStrFmt(
+                                                                            !IsChangingPanelBoundaries * UI_BOX_KIND_ANIMATE_POS_X,
+                                                                            "tab_column_%p",
+                                                                            Tab
+                                                                        );
 
-                                                                UIBox* TabColumnBox = UIBuildBoxFromStrFmt(
-                                                                    !IsChangingPanelBoundaries * UI_BOX_KIND_ANIMATE_POS_X,
-                                                                    "tab_column_%p",
-                                                                    Tab
-                                                                );
+                                                                        UIParent(TabColumnBox) {
+                                                                            UIPreferredHeight(UI_PX(TabBarVHeight, 1)) {
+                                                                                UITag("hollow"_s8) {
+                                                                                    if (Panel->TabSide == SIDE_MAX)
+                                                                                        UISpacer(UI_PX(TabBarRVDiff - 1.0f, 1.0f));
+                                                                                    else
+                                                                                        UISpacer(UI_PX(1.0f, 1.0f));
 
-                                                                UIParent(TabColumnBox) {
-                                                                    UIPreferredHeight(UI_PX(TabBarVHeight, 1)) {
-                                                                        UITag("hollow"_s8) {
-                                                                            if (Panel->TabSide == SIDE_MAX)
-                                                                                UISpacer(UI_PX(TabBarRVDiff - 1.0f, 1.0f));
-                                                                            else
-                                                                                UISpacer(UI_PX(1.0f, 1.0f));
+                                                                                    UISetNextGroupKey(CatchAllDropSiteKey);
 
-                                                                            UISetNextGroupKey(CatchAllDropSiteKey);
+                                                                                    UIBox* TabBox = UIBuildBoxFromKey(
+                                                                                        (
+                                                                                            UI_BOX_KIND_DRAW_HOT_EFFECTS |
+                                                                                            UI_BOX_KIND_DRAW_BACKGROUND |
+                                                                                            UI_BOX_KIND_DRAW_BORDER |
+                                                                                            UI_BOX_KIND_CLICKABLE
+                                                                                        ),
+                                                                                        EMPTY_UI_KEY_VALUE
+                                                                                    );
+                                                                                }
+                                                                            }
+                                                                        }
 
-                                                                            UIBox* TabBox = UIBuildBoxFromKey(
-                                                                                (
-                                                                                    UI_BOX_KIND_DRAW_HOT_EFFECTS |
-                                                                                    UI_BOX_KIND_DRAW_BACKGROUND |
-                                                                                    UI_BOX_KIND_DRAW_BORDER |
-                                                                                    UI_BOX_KIND_CLICKABLE
-                                                                                ),
-                                                                                EMPTY_UI_KEY_VALUE
-                                                                            );
+                                                                        {
+                                                                            UISpacer(UI_PX(FloorF32(UIHeadFontSize() * 0.4f), 1.0f));
                                                                         }
                                                                     }
-                                                                }
-
-                                                                {
-                                                                    UISpacer(UI_PX(FloorF32(UIHeadFontSize() * 0.4f), 1.0f));
                                                                 }
                                                             }
                                                         }
                                                     }
                                                 }
-                                            }
-                                        }
 
-                                        UITextAlignment(UI_TEXT_ALIGN_CENTRE) {
-                                            UIPreferredWidth(UI_PX(TabBarVHeight, 1.0f)) {
-                                                UIPreferredHeight(UI_PX(TabBarVHeight, 1.0f)) {
-                                                    UITag("."_s8) {
-                                                        UISetNextChildLayoutAxis(AXIS_2D_Y);
+                                                UITextAlignment(UI_TEXT_ALIGN_CENTRE) {
+                                                    UIPreferredWidth(UI_PX(TabBarVHeight, 1.0f)) {
+                                                        UIPreferredHeight(UI_PX(TabBarVHeight, 1.0f)) {
+                                                            UITag("."_s8) {
+                                                                UISetNextChildLayoutAxis(AXIS_2D_Y);
 
-                                                        UIBox* Container = UIBuildBoxFromStr(
-                                                            !IsChangingPanelBoundaries * UI_BOX_KIND_ANIMATE_POS_X,
-                                                            "###add_new_tab"_s8
-                                                        );
+                                                                UIBox* Container = UIBuildBoxFromStr(
+                                                                    !IsChangingPanelBoundaries * UI_BOX_KIND_ANIMATE_POS_X,
+                                                                    "###add_new_tab"_s8
+                                                                );
 
-                                                        UIParent(Container) {
-                                                            if (Panel->TabSide == SIDE_MAX)
-                                                                UISpacer(UI_PX(TabBarRVDiff - 1.0f, 1.0f));
-                                                            else
-                                                                UISpacer(UI_PX(1.0f, 1.0f));
+                                                                UIParent(Container) {
+                                                                    if (Panel->TabSide == SIDE_MAX)
+                                                                        UISpacer(UI_PX(TabBarRVDiff - 1.0f, 1.0f));
+                                                                    else
+                                                                        UISpacer(UI_PX(1.0f, 1.0f));
 
-                                                            AppFont(APP_FONT_SLOT_ICONS) {
-                                                                UIFontSize(UIHeadFontSize()) {
-                                                                    UITag("implicit"_s8) {
-                                                                        UITag("weak"_s8) {
-                                                                            UIBox* AddNewBox = UIBuildBoxFromStrFmt(
-                                                                                (
-                                                                                    UI_BOX_KIND_DRAW_TEXT |
-                                                                                    UI_BOX_KIND_DRAW_BORDER |
-                                                                                    UI_BOX_KIND_DRAW_BACKGROUND |
-                                                                                    UI_BOX_KIND_DRAW_HOT_EFFECTS |
-                                                                                    UI_BOX_KIND_DRAW_ACTIVE_EFFECTS |
-                                                                                    UI_BOX_KIND_CLICKABLE |
-                                                                                    UI_BOX_KIND_DISABLE_TEXT_TRUNC
-                                                                                ),
-                                                                                "%S##add_new_tab_button_%p",
-                                                                                PRINT_STR(APP_ICON_KIND_TEXT_TABLE[APP_ICON_KIND_ADD]),
-                                                                                Panel->Config
-                                                                            );
-                                                                            UISignal Sig = UISignalFromBox(AddNewBox);
-
-                                                                            if (UI_PRESSED(Sig)) {
-                                                                                AppCmd(APP_COMMAND_KIND_FOCUS_PANEL, __Registers.Panel = Panel->Config->ID);
-
-                                                                                if (WS->QueryIsActive && (AddNewBox->Key == WS->QueryRegs->UI)) {
-                                                                                    AppCmd(APP_COMMAND_KIND_CANCEL_QUERY);
-                                                                                } else {
-                                                                                    AppCmd(
-                                                                                        APP_COMMAND_KIND_PUSH_QUERY,
-                                                                                        __Registers.Expression = "query:tab_commands"_s8,
-                                                                                        __Registers.Panel = Panel->Config->ID,
-                                                                                        __Registers.DoImplicitRoot = TRUE,
-                                                                                        __Registers.DoSmall = TRUE,
-                                                                                        __Registers.DoLister = TRUE,
-                                                                                        __Registers.ActivateWithSingleClick = TRUE,
-                                                                                        __Registers.UI = AddNewBox->Key
+                                                                    AppFont(APP_FONT_SLOT_ICONS) {
+                                                                        UIFontSize(UIHeadFontSize()) {
+                                                                            UITag("implicit"_s8) {
+                                                                                UITag("weak"_s8) {
+                                                                                    UIBox* AddNewBox = UIBuildBoxFromStrFmt(
+                                                                                        (
+                                                                                            UI_BOX_KIND_DRAW_TEXT |
+                                                                                            UI_BOX_KIND_DRAW_BORDER |
+                                                                                            UI_BOX_KIND_DRAW_BACKGROUND |
+                                                                                            UI_BOX_KIND_DRAW_HOT_EFFECTS |
+                                                                                            UI_BOX_KIND_DRAW_ACTIVE_EFFECTS |
+                                                                                            UI_BOX_KIND_CLICKABLE |
+                                                                                            UI_BOX_KIND_DISABLE_TEXT_TRUNC
+                                                                                        ),
+                                                                                        "%S##add_new_tab_button_%p",
+                                                                                        PRINT_STR(APP_ICON_KIND_TEXT_TABLE[APP_ICON_KIND_ADD]),
+                                                                                        Panel->Config
                                                                                     );
+                                                                                    UISignal Sig = UISignalFromBox(AddNewBox);
+
+                                                                                    if (UI_PRESSED(Sig)) {
+                                                                                        AppCmd(APP_COMMAND_KIND_FOCUS_PANEL, __Registers.Panel = Panel->Config->ID);
+
+                                                                                        if (WS->QueryIsActive && (AddNewBox->Key == WS->QueryRegs->UI)) {
+                                                                                            AppCmd(APP_COMMAND_KIND_CANCEL_QUERY);
+                                                                                        } else {
+                                                                                            AppCmd(
+                                                                                                APP_COMMAND_KIND_PUSH_QUERY,
+                                                                                                __Registers.Expression = "query:tab_commands"_s8,
+                                                                                                __Registers.Panel = Panel->Config->ID,
+                                                                                                __Registers.DoImplicitRoot = TRUE,
+                                                                                                __Registers.DoSmall = TRUE,
+                                                                                                __Registers.DoLister = TRUE,
+                                                                                                __Registers.ActivateWithSingleClick = TRUE,
+                                                                                                __Registers.UI = AddNewBox->Key
+                                                                                            );
+                                                                                        }
+                                                                                    }
                                                                                 }
                                                                             }
                                                                         }
@@ -20197,44 +20690,44 @@ AppWindowFrame(void)
                                     }
                                 }
                             }
+
+                            UISignalFromBox(TabBarBox);
                         }
-                    }
 
-                    UISignalFromBox(TabBarBox);
-                }
+                        if (TabDropIsActive && AppDragDrop() && APP_STATE->DragDropRegistersSlot == APP_REGISTERS_SLOT_VIEW) {
+                            AppCmd(
+                                APP_COMMAND_KIND_MOVE_VIEW,
+                                __Registers.DstPanel = Panel->Config->ID,
+                                __Registers.Panel = APP_STATE->DragDropRegisters->Panel,
+                                __Registers.View = APP_STATE->DragDropRegisters->View,
+                                __Registers.PrevTab = TabDropPrev->ID
+                            );
+                        }
 
-                if (TabDropIsActive && AppDragDrop() && APP_STATE->DragDropRegistersSlot == APP_REGISTERS_SLOT_VIEW) {
-                    AppCmd(
-                        APP_COMMAND_KIND_MOVE_VIEW,
-                        __Registers.DstPanel = Panel->Config->ID,
-                        __Registers.Panel = APP_STATE->DragDropRegisters->Panel,
-                        __Registers.View = APP_STATE->DragDropRegisters->View,
-                        __Registers.PrevTab = TabDropPrev->ID
-                    );
-                }
+                        {
+                            for (UIEvent* Evt = NULL; UINextEvent(&Evt); ) {
+                                if (
+                                    Evt->Kind == UI_EVENT_KIND_FILE_DROP && 
+                                    InRange(ContentRect, Evt->Position)
+                                ) {
+                                    b32 NeedDropCompletion = FALSE;
 
-                {
-                    for (UIEvent* Evt = NULL; UINextEvent(&Evt); ) {
-                        if (
-                            Evt->Kind == UI_EVENT_KIND_FILE_DROP && 
-                            InRange(ContentRect, Evt->Position)
-                        ) {
-                            b32 NeedDropCompletion = FALSE;
+                                    ArenaClear(WS->DropCompletionMemPool);
+                                    WS->HeadDropCompletionTask = NULL;
+                                    WS->DropCompletionPanel = Panel->Config->ID;
 
-                            ArenaClear(WS->DropCompletionMemPool);
-                            WS->HeadDropCompletionTask = NULL;
-                            WS->DropCompletionPanel = Panel->Config->ID;
+                                    AppRegistersScope(
+                                        __Registers.Panel = Panel->Config->ID
+                                    ) {
+                                        AppOpenDroppedPaths(&Evt->Paths);
+                                    }
 
-                            AppRegistersScope(
-                                __Registers.Panel = Panel->Config->ID
-                            ) {
-                                AppOpenDroppedPaths(&Evt->Paths);
+                                    if (NeedDropCompletion)
+                                        UIContextMenuOpen(APP_STATE->DropCompletionKey, EMPTY_UI_KEY_VALUE, Evt->Position);
+
+                                    UIEatEvent(Evt);
+                                }
                             }
-
-                            if (NeedDropCompletion)
-                                UIContextMenuOpen(APP_STATE->DropCompletionKey, EMPTY_UI_KEY_VALUE, Evt->Position);
-
-                            UIEatEvent(Evt);
                         }
                     }
                 }
