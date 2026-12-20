@@ -193,7 +193,19 @@ TimeNow(void)
 
 u32 
 SleepMSecsFromEndTimeUSecs(u64 EndTimeUSecs)
-{}
+{
+    u32 Result = U32_MAX;
+
+    if (EndTimeUSecs != U64_MAX) {
+        u64 NowUSecs = TimeNow();
+
+        Result = (NowUSecs < EndTimeUSecs)
+            ? (u32) ((EndTimeUSecs - NowUSecs + 999) / THOUSAND(1))
+            : 0;
+    }
+
+    return Result;
+}
 
 void 
 Abort(u32 Code)

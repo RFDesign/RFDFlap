@@ -3367,7 +3367,7 @@ FLAPMapTileObject(Access* Acc, FLAPMapTileKey* Key)
     return Result;
 }
 
-INTERNAL b32
+INTERNAL void
 FLAPMapTiles(FLAPMapParams* Params, FLAPMapDrawData* Data, r2f32 Local)
 {
     FLAPMapState* State = Params->State;
@@ -3378,16 +3378,16 @@ FLAPMapTiles(FLAPMapParams* Params, FLAPMapDrawData* Data, r2f32 Local)
         FILE_INFO,
         &InfosCount
     );
-    b32 Result = TRUE;
 
-    if (!InfosCount || !State->IsFitted)
-        return Result;
+    if (
+        !InfosCount ||
+        !State->IsFitted ||
+        Infos[InfosCount - 1].OriginKind == FLI_ORIGIN_KIND_NULL
+    ) {
+        return;
+    }
 
     FLIFileInfo* Info = &Infos[InfosCount - 1];
-
-    if (Info->OriginKind == FLI_ORIGIN_KIND_NULL)
-        return Result;
-
     f64 NorthPerDegree = RADFromDEG(1.0) * FLAP_MAP_EARTH_RADIUS_METRES;
     f64 EastPerDegree = NorthPerDegree * CosF64(RADFromDEG(Info->OriginLat));
     f64 MetresPerPX = State->MetresPerPX;
@@ -3419,7 +3419,7 @@ FLAPMapTiles(FLAPMapParams* Params, FLAPMapDrawData* Data, r2f32 Local)
     );
 
     if (West >= East || South >= North)
-        return Result;
+        return;
 
     f64 Left = (West + 180.0) / 360.0;
     f64 Right = (East + 180.0) / 360.0;
@@ -3466,7 +3466,7 @@ FLAPMapTiles(FLAPMapParams* Params, FLAPMapDrawData* Data, r2f32 Local)
     f64 Count = (f64) (1ULL << Level);
 
     Data->Images = ArenaPushArray(
-        UIBuildMemPool(),
+        Params->MemPool,
         FLAPMapImage,
         (u64) (X1 - X0 + 1) * (u64) (Y1 - Y0 + 1)
     );
@@ -3494,58 +3494,175 @@ FLAPMapTiles(FLAPMapParams* Params, FLAPMapDrawData* Data, r2f32 Local)
         for (u32 X = X0; X <= X1; ++X) {
             f64 TileWest = (f64) X / Count * 360.0 - 180.0;
             f64 TileEast = (f64) (X + 1) / Count * 360.0 - 180.0;
-            f32 DstX0 = FloorF32(
-                (f32) (
-                    MidX + (
-                        (TileWest - Info->OriginLng) * EastPerDegree -
-                        State->CentreEast
-                    ) / MetresPerPX
-                )
+            FLAPMapImage* Image = &Data->Images[Data->ImagesCount++];
+
+            *Image = {};
+            Image->Dst = Rng(
+                FloorF32(
+                    (f32) (
+                        MidX + (
+                            (TileWest - Info->OriginLng) * EastPerDegree -
+                            State->CentreEast
+                        ) / MetresPerPX
+                    )
+                ),
+                DstY0,
+                FloorF32(
+                    (f32) (
+                        MidX + (
+                            (TileEast - Info->OriginLng) * EastPerDegree -
+                            State->CentreEast
+                        ) / MetresPerPX
+                    )
+                ),
+                DstY1
             );
-            f32 DstX1 = FloorF32(
-                (f32) (
-                    MidX + (
-                        (TileEast - Info->OriginLng) * EastPerDegree -
-                        State->CentreEast
-                    ) / MetresPerPX
-                )
+            Image->Src = Rng(
+                0.0f,
+                0.0f,
+                (f32) FLAP_MAP_TILE_SIZE,
+                (f32) FLAP_MAP_TILE_SIZE
             );
-
-            for (
-                u32 Up = 0;
-                Up <= FLAP_MAP_TILE_PARENTS && Up <= Level;
-                ++Up
-            ) {
-                FLAPMapTileKey Key = {};
-
-                Key.Level = Level - Up;
-                Key.X = X >> Up;
-                Key.Y = Y >> Up;
-
-                OCObject Object = FLAPMapTileObject(Params->Acc, &Key);
-
-                if (!Up)
-                    Result &= (Object.V[1] != 0);
-
-                if (!Object.V[0])
-                    continue;
-
-                FLAPMapImage* Image = &Data->Images[Data->ImagesCount++];
-                f32 Size = (f32) (FLAP_MAP_TILE_SIZE >> Up);
-                f32 SrcX = (f32) (X & ((1U << Up) - 1)) * Size;
-                f32 SrcY = (f32) (Y & ((1U << Up) - 1)) * Size;
-
-                Image->Texture.U64[0] = Object.V[0];
-                Image->Dst = Rng(DstX0, DstY0, DstX1, DstY1);
-                Image->Src = Rng(SrcX, SrcY, SrcX + Size, SrcY + Size);
-                Image->Key = Key;
-
-                break;
-            }
+            Image->Key.Level = Level;
+            Image->Key.X = X;
+            Image->Key.Y = Y;
         }
     }
+}
 
-    return Result;
+INTERNAL void
+FLAPMapTileParent(FLAPMapImage* Image)
+{
+    f32 Half = 0.5f * (f32) FLAP_MAP_TILE_SIZE;
+    f32 OffsetX = (f32) (Image->Key.X & 1) * Half;
+    f32 OffsetY = (f32) (Image->Key.Y & 1) * Half;
+
+    Image->Src.X0 = 0.5f * Image->Src.X0 + OffsetX;
+    Image->Src.X1 = 0.5f * Image->Src.X1 + OffsetX;
+    Image->Src.Y0 = 0.5f * Image->Src.Y0 + OffsetY;
+    Image->Src.Y1 = 0.5f * Image->Src.Y1 + OffsetY;
+    Image->Key.X >>= 1;
+    Image->Key.Y >>= 1;
+    --Image->Key.Level;
+}
+
+INTERNAL void
+FLAPMapTilesFetch(
+    Arena* MemPool,
+    SafeByteRing* Ring,
+    FLAPMapDrawData const* Data
+) {
+    Str8 CachePath = FLAP_MAP_SHARED->CachePath;
+    u64 EndTimeUSecs = TimeNow() + FLAP_MAP_FETCH_TIMEOUT_USECS;
+    u64 Position = ArenaGetPosition(MemPool);
+    u64 Pending = 0;
+
+    for (u64 Index = 0; Index < Data->ImagesCount; ++Index) {
+        FLAPMapTileKey const* Key = &Data->Images[Index].Key;
+        Str8 Path = ArenaPushStrFmt(
+            MemPool,
+            "%S/%S",
+            PRINT_STR(CachePath),
+            PRINT_STR(FLAPMapTileName(MemPool, Key))
+        );
+        HTTPRequestParams Request = {};
+
+        if (
+            SystemFileExists(
+                ArenaPushStrFmt(MemPool, "%S.bc1", PRINT_STR(Path))
+            ) ||
+            SystemFileExists(Path)
+        ) {
+            continue;
+        }
+
+        Request.ID = (
+            ((u64) Key->Level << 56) |
+            ((u64) Key->X << 28) |
+            (u64) Key->Y
+        );
+        Request.Method = HTTP_METHOD_KIND_GET;
+        Request.URL = FLAPMapTileURL(MemPool, Key);
+        Request.UserAgent = "FLAP"_s8;
+        Pending += !!HTTPPushRequest(Ring, &Request, EndTimeUSecs);
+    }
+
+    if (Pending) {
+        AtomicExchangeU32(&ASYNC_LOOP_REPEAT, TRUE, MEM_ORDER_SEQ_CST);
+        CondVarBroadcast(ASYNC_TICK_BEGIN_COND_VAR);
+    }
+
+    for (
+        HTTPResponse Response = {};
+        (
+            ArenaPopTo(MemPool, Position),
+            Pending && HTTPPopResponse(MemPool, Ring, &Response, EndTimeUSecs)
+        );
+        Response = {}, --Pending
+    ) {
+        FLAPMapTileKey Key = {};
+        u8* Pixels = NULL;
+        int Width = 0;
+        int Height = 0;
+        int Components = 0;
+
+        Key.Level = (u32) (Response.ID >> 56);
+        Key.X = (u32) ((Response.ID >> 28) & 0xFFFFFFF);
+        Key.Y = (u32) (Response.ID & 0xFFFFFFF);
+
+        Str8 Path = ArenaPushStrFmt(
+            MemPool,
+            "%S/%S",
+            PRINT_STR(CachePath),
+            PRINT_STR(FLAPMapTileName(MemPool, &Key))
+        );
+
+        if (
+            Response.Code == HTTP_STATUS_CODE_OK &&
+            Response.Body.Size > 1 &&
+            !Response.HasExtra &&
+            (!Response.EndOffset || Response.Body.Size == Response.EndOffset)
+        ) {
+            GetTLS()->FLAP_MAP_IMAGE_MEMPOOL = MemPool;
+            Pixels = stbi_load_from_memory(
+                Response.Body.Str,
+                (int) Response.Body.Size,
+                &Width,
+                &Height,
+                &Components,
+                4
+            );
+            GetTLS()->FLAP_MAP_IMAGE_MEMPOOL = NULL;
+        }
+
+        if (
+            Pixels &&
+            Width == FLAP_MAP_TILE_SIZE &&
+            Height == FLAP_MAP_TILE_SIZE
+        ) {
+            Str8 Blocks = Str(
+                ArenaPushArray(MemPool, u8, FLAP_MAP_TILE_BYTES),
+                FLAP_MAP_TILE_BYTES
+            );
+            Str8 TempPath = ArenaPushStrFmt(
+                MemPool,
+                "%S.bc1.%llu.tmp",
+                PRINT_STR(Path),
+                LaneIndex()
+            );
+
+            FLAPMapBlocksFromPixels(Blocks.Str, Pixels);
+
+            if (WriteFileContents(TempPath, Blocks)) {
+                SystemMoveFile(
+                    ArenaPushStrFmt(MemPool, "%S.bc1", PRINT_STR(Path)),
+                    TempPath
+                );
+            }
+        } else if ((u32) Response.Code == 404) {
+            WriteFileContents(Path, "0"_s8);
+        }
+    }
 }
 
 INTERNAL r2f32
@@ -3820,7 +3937,7 @@ INTERNAL b32
 FLAPMapMission(FLAPMapParams* Params, FLAPMapDrawData* Data, r2f32 Local)
 {
     FLAPMapState* State = Params->State;
-    Arena* BuildMemPool = UIBuildMemPool();
+    Arena* BuildMemPool = Params->MemPool;
     Str8 Names[] = {
         "CNum"_s8,
         "CId"_s8,
@@ -4004,24 +4121,139 @@ FLAPMapMission(FLAPMapParams* Params, FLAPMapDrawData* Data, r2f32 Local)
 }
 
 INTERNAL void
-FLAPMap(FLAPMapParams* Params, r2f32 Rect)
+FLAPMapLegend(FLAPMapParams* Params, FLAPMapDrawData* Data)
 {
-    FLAPMapState* State = Params->State;
-    FLVRenderMap const* Map = Params->Map;
     FLVProgram const* Program = Params->Program;
     FLVRenderItem* Items = Params->Items;
     FLIParsed* FLI = Params->FLI;
-    Arena* BuildMemPool = UIBuildMemPool();
-    FLAPMapDrawData* Data = ArenaPushArrayZero(
-        BuildMemPool,
-        FLAPMapDrawData,
-        1
+    Arena* MemPool = Params->MemPool;
+
+    Data->Labels = ArenaPushArrayZero(
+        MemPool,
+        FLAPGraphDrawLabel,
+        FLAP_MAP_FLAGS_MAX + 64
     );
-    u32 Width = (u32) Length(Rect).X;
-    u32 Height = (u32) Length(Rect).Y;
+
+    if (Params->Settings & (1 << FLAP_GRAPH_SETTING_KIND_SHOW_FLAGS)) {
+        Data->Flags = ArenaPushArrayZero(
+            MemPool,
+            FLVRenderFlag const*,
+            FLAP_MAP_FLAGS_MAX
+        );
+        Data->FlagColours = ArenaPushArrayZero(
+            MemPool,
+            v4f32,
+            FLAP_MAP_FLAGS_MAX
+        );
+
+        for (
+            u32 Index = 0;
+            (
+                Index < Program->EmitCount && 
+                Data->FlagsCount < FLAP_MAP_FLAGS_MAX
+            );
+            ++Index
+        ) {
+            if (
+                Program->Emits[Index].DisplayKind != TOKEN_KIND_FLAG ||
+                Items[Index].IsMissing
+            ) {
+                continue;
+            }
+
+            FLAPGraphDrawLabel* Label = &Data->Labels[Data->LabelsCount++];
+
+            Data->Flags[Data->FlagsCount] = &Items[Index].Flag;
+            Data->FlagColours[Data->FlagsCount] = Params->Colours[
+                (FLAP_GRAPH_MODE_COLOURS - 1) -
+                (Data->FlagsCount % FLAP_GRAPH_MODE_COLOURS)
+            ];
+            Label->String = Program->Strings[
+                Program->Emits[Index].LabelStringIndex
+            ];
+            Label->Colour = Data->FlagColours[Data->FlagsCount];
+            ++Data->FlagsCount;
+        }
+    }
+
+    if (Params->Settings & (1 << FLAP_GRAPH_SETTING_KIND_SHOW_MODES)) {
+        u64 InfoCount = 0;
+        FLIFileInfo* Infos = FLITableFromName(
+            FLI,
+            FileInfo,
+            FILE_INFO,
+            &InfoCount
+        );
+        FLVVehicleKind VehicleKind = FLV_VEHICLE_KIND_UNKNOWN;
+        u64 Seen = 0;
+
+        Data->Modes = FLITableFromName(FLI, Modes, MODES, &Data->ModesCount);
+        Data->ModeColours = Params->Colours;
+
+        if (InfoCount) {
+            u64 Size = 0;
+            u8* Base = FLIStrFromIndex(
+                FLI,
+                Infos[InfoCount - 1].VehicleStringIndex,
+                &Size
+            );
+
+            VehicleKind = FLVVehicleKindFromStr(Str(Base, Size));
+        }
+
+        if (VehicleKind < FLV_VEHICLE_KIND_COUNT) {
+            Data->ModeNames = FLV_MODE_TABLE[VehicleKind];
+            Data->ModeNamesCount = FLV_MODE_TABLE_COUNT[VehicleKind];
+        }
+
+        for (u64 Index = 1; Index < Data->ModesCount; ++Index) {
+            u64 End = (Index + 1 < Data->ModesCount)
+                ? Data->Modes[Index + 1].TimeUSecs
+                : U64_MAX;
+            u32 Number = Data->Modes[Index].Mode;
+
+            if (
+                End <= Params->TimeRangeUSecs.Min ||
+                Data->Modes[Index].TimeUSecs >= Params->TimeRangeUSecs.Max ||
+                Number >= 64 ||
+                (Seen & (1ULL << Number))
+            ) {
+                continue;
+            }
+
+            FLAPGraphDrawLabel* Label = &Data->Labels[Data->LabelsCount++];
+
+            Seen |= 1ULL << Number;
+            Label->String = FLAPGraphModeName(
+                MemPool,
+                Data->ModeNames,
+                Data->ModeNamesCount,
+                Number
+            );
+            Label->Colour = Data->ModeColours[
+                Number % FLAP_GRAPH_MODE_COLOURS
+            ];
+        }
+    }
+}
+
+INTERNAL b32
+FLAPMapTrack(FLAPMapParams* Params, FLAPMapDrawData* Data, r2f32 Local)
+{
+    FLAPMapState* State = Params->State;
+    FLVRenderMap const* Map = Params->Map;
+    FLIParsed* FLI = Params->FLI;
+    Arena* MemPool = Params->MemPool;
+    FLVColumn* Time = &Params->Time;
+    FLVColumn* North = &Params->North;
+    FLVColumn* East = &Params->East;
+    r1u64 View = Params->TimeRangeUSecs;
+    f64 Width = (f64) (Local.X1 - Local.X0);
+    f64 Height = (f64) (Local.Y1 - Local.Y0);
     u32 NorthIndex = 0;
     u32 EastIndex = 0;
     u32 TimeIndex = 0;
+    b32 Result = TRUE;
 
     for (
         u32 Index = 0;
@@ -4057,38 +4289,108 @@ FLAPMap(FLAPMapParams* Params, r2f32 Rect)
         TimeIndex = Type->TimeColumn;
     }
 
-    if (!NorthIndex || !EastIndex || !TimeIndex) {
-        UITag("weak"_s8) {
-            UIWidthFill() {
-                UILabel("no position in this flight"_s8);
-            }
-        }
+    Params->HasPosition = (NorthIndex && EastIndex && TimeIndex);
+    Params->HasTrack = FALSE;
 
-        return;
-    }
+    if (!Params->HasPosition)
+        return Result;
 
-    if (!State->IsFitted && Width && Height) {
-        FLIColumn* North = FLIElementFromNameIndex(
+    Result &= FLVColumnInit(
+        Params->Acc,
+        Params->Flight,
+        FLI,
+        TimeIndex,
+        0,
+        Time
+    );
+    Result &= FLVColumnInit(
+        Params->Acc,
+        Params->Flight,
+        FLI,
+        NorthIndex,
+        0,
+        North
+    );
+    Result &= FLVColumnInit(
+        Params->Acc,
+        Params->Flight,
+        FLI,
+        EastIndex,
+        0,
+        East
+    );
+
+    f32 const* Norths = (f32 const*) North->Data;
+    f32 const* Easts = (f32 const*) East->Data;
+    u64 Count = MIN(Time->Count, MIN(North->Count, East->Count));
+    b32 IsTrack = (
+        Result &&
+        Time->Data &&
+        Norths &&
+        Easts &&
+        North->Kind == FLI_SCALAR_KIND_F32 &&
+        East->Kind == FLI_SCALAR_KIND_F32 &&
+        North->Encoding == FLI_COLUMN_ENCODING_RAW &&
+        East->Encoding == FLI_COLUMN_ENCODING_RAW
+    );
+
+    if (!State->IsFitted && Result && Width > 0.0 && Height > 0.0) {
+        FLIColumn* NorthRecord = FLIElementFromNameIndex(
             FLI,
             Columns,
             COLUMNS,
             NorthIndex
         );
-        FLIColumn* East = FLIElementFromNameIndex(
+        FLIColumn* EastRecord = FLIElementFromNameIndex(
             FLI,
             Columns,
             COLUMNS,
             EastIndex
         );
-        r1f64 Norths = Rng(North->Min, North->Max);
-        r1f64 Easts = Rng(East->Min, East->Max);
+        r1f64 NorthRange = Rng(NorthRecord->Min, NorthRecord->Max);
+        r1f64 EastRange = Rng(EastRecord->Min, EastRecord->Max);
+        b32 HasShown = FALSE;
+
+        for (u64 Index = 0; IsTrack && Index < Map->Count; ++Index) {
+            u64 Min = MAX(Map->Ranges[Index].Min, View.Min);
+            u64 Max = MIN(Map->Ranges[Index].Max, View.Max);
+
+            if (Min > Max)
+                continue;
+
+            u64 SampleMax = MIN(FLVUpperBoundU64(Time, Max), Count);
+
+            for (
+                u64 Sample = FLVLowerBoundU64(Time, Min);
+                Sample < SampleMax;
+                ++Sample
+            ) {
+                f64 N = (f64) Norths[Sample];
+                f64 E = (f64) Easts[Sample];
+
+                if (N == 0.0 && E == 0.0)
+                    continue;
+
+                if (!HasShown) {
+                    NorthRange = Rng(N, N);
+                    EastRange = Rng(E, E);
+                    HasShown = TRUE;
+                }
+
+                NorthRange.Min = MIN(NorthRange.Min, N);
+                NorthRange.Max = MAX(NorthRange.Max, N);
+                EastRange.Min = MIN(EastRange.Min, E);
+                EastRange.Max = MAX(EastRange.Max, E);
+            }
+        }
+
         f64 Scale = FLAP_MAP_FIT_MARGIN * MAX(
-            Length(Easts) / (f64) Width,
-            Length(Norths) / (f64) Height
+            Length(EastRange) / Width,
+            Length(NorthRange) / Height
         );
 
-        State->CentreNorth = Centre(Norths);
-        State->CentreEast = Centre(Easts);
+        State->CentreNorth = Centre(NorthRange);
+        State->CentreEast = Centre(EastRange);
         State->MetresPerPX = CLAMP(
             FLAP_MAP_METRES_PER_PX_MIN,
             Scale,
@@ -4097,176 +4399,225 @@ FLAPMap(FLAPMapParams* Params, r2f32 Rect)
         State->IsFitted = TRUE;
     }
 
-    FLVColumn Time = {};
-    FLVColumn North = {};
-    FLVColumn East = {};
-    b32 IsReady = FLVColumnInit(
-        Params->Acc,
-        Params->Flight,
-        FLI,
-        TimeIndex,
-        0,
-        &Time
-    );
+    Params->HasTrack = (IsTrack && State->IsFitted);
 
-    IsReady &= FLVColumnInit(
-        Params->Acc,
-        Params->Flight,
-        FLI,
-        NorthIndex,
-        0,
-        &North
-    );
-    IsReady &= FLVColumnInit(
-        Params->Acc,
-        Params->Flight,
-        FLI,
-        EastIndex,
-        0,
-        &East
-    );
+    if (Params->HasTrack && Map->Count) {
+        TempArena Scratch = GetScratch(&MemPool, 1);
+        r1u64* Samples = ArenaPushArrayZero(
+            Scratch.MemPool,
+            r1u64,
+            Map->Count
+        );
+        f64 PXPerMetre = 1.0 / State->MetresPerPX;
+        f64 MidX = 0.5 * Width;
+        f64 MidY = 0.5 * Height;
+        f64 Pad = (f64) Params->LineWidth * (
+            Data->FlagsCount
+                ? (f64) (FLAP_MAP_FLAGS_MAX + 2)
+                : 2.0
+        );
+        u64 Capacity = 0;
 
-    b32 HasTrack = (
-        IsReady &&
-        State->IsFitted &&
-        Time.Data &&
-        North.Data &&
-        East.Data &&
-        North.Kind == FLI_SCALAR_KIND_F32 &&
-        East.Kind == FLI_SCALAR_KIND_F32 &&
-        North.Encoding == FLI_COLUMN_ENCODING_RAW &&
-        East.Encoding == FLI_COLUMN_ENCODING_RAW
+        for (u64 Index = 0; Index < Map->Count; ++Index) {
+            u64 Min = MAX(Map->Ranges[Index].Min, View.Min);
+            u64 Max = MIN(Map->Ranges[Index].Max, View.Max);
+
+            if (Min > Max)
+                continue;
+
+            Samples[Index].Min = FLVLowerBoundU64(Time, Min);
+            Samples[Index].Max = MIN(FLVUpperBoundU64(Time, Max), Count);
+
+            if (Samples[Index].Max > Samples[Index].Min)
+                Capacity += Samples[Index].Max - Samples[Index].Min;
+        }
+
+        if (Capacity) {
+            FLAPMapSegment* Segments = ArenaPushArray(
+                Scratch.MemPool,
+                FLAPMapSegment,
+                Capacity
+            );
+            u8* SegmentFlags = Data->FlagsCount
+                ? ArenaPushArray(Scratch.MemPool, u8, Capacity)
+                : NULL;
+            u8* SegmentModes = (Data->ModesCount > 1)
+                ? ArenaPushArray(Scratch.MemPool, u8, Capacity)
+                : NULL;
+            u64 SegmentsCount = 0;
+
+            for (u64 Index = 0; Index < Map->Count; ++Index) {
+                u64 Cursors[FLAP_MAP_FLAGS_MAX] = {};
+                u64 ModeIndex = 0;
+                f64 PrevX = 0.0;
+                f64 PrevY = 0.0;
+                b32 HasPrev = FALSE;
+                u8 Mask = 0;
+
+                for (
+                    u64 Sample = Samples[Index].Min;
+                    Sample < Samples[Index].Max;
+                    ++Sample
+                ) {
+                    f32 N = Norths[Sample];
+                    f32 E = Easts[Sample];
+
+                    if (N == 0.0f && E == 0.0f)
+                        continue;
+
+                    f64 X = MidX + ((f64) E - State->CentreEast) * PXPerMetre;
+                    f64 Y = MidY - ((f64) N - State->CentreNorth) * PXPerMetre;
+                    u64 TimeUSecs = (Data->FlagsCount || SegmentModes)
+                        ? FLVTimeAt(Time, Sample)
+                        : 0;
+
+                    for (
+                        ;
+                        SegmentModes &&
+                        ModeIndex + 1 < Data->ModesCount &&
+                        Data->Modes[ModeIndex + 1].TimeUSecs <= TimeUSecs;
+                        ++ModeIndex
+                    );
+
+                    for (
+                        u32 FlagIndex = 0;
+                        FlagIndex < Data->FlagsCount;
+                        ++FlagIndex
+                    ) {
+                        FLVRenderFlag const* Flag = Data->Flags[FlagIndex];
+                        u64 Cursor = Cursors[FlagIndex];
+
+                        for (
+                            ;
+                            Cursor < Flag->Count &&
+                            Flag->Ranges[Cursor].Max <= TimeUSecs;
+                            ++Cursor
+                        );
+
+                        if (
+                            Cursor < Flag->Count &&
+                            Flag->Ranges[Cursor].Min <= TimeUSecs
+                        ) {
+                            Mask |= (u8) (1 << FlagIndex);
+                        }
+
+                        Cursors[FlagIndex] = Cursor;
+                    }
+
+                    if (HasPrev) {
+                        f64 DeltaX = X - PrevX;
+                        f64 DeltaY = Y - PrevY;
+
+                        if (DeltaX * DeltaX < 1.0 && DeltaY * DeltaY < 1.0)
+                            continue;
+
+                        f64 FromX = PrevX;
+                        f64 FromY = PrevY;
+                        f64 ToX = X;
+                        f64 ToY = Y;
+
+                        if (
+                            FLAPGraphClipLine(
+                                Local,
+                                Pad,
+                                &FromX,
+                                &FromY,
+                                &ToX,
+                                &ToY
+                            )
+                        ) {
+                            if (SegmentFlags)
+                                SegmentFlags[SegmentsCount] = Mask;
+
+                            if (SegmentModes) {
+                                SegmentModes[SegmentsCount] = (u8) (
+                                    Data->Modes[ModeIndex].Mode %
+                                    FLAP_GRAPH_MODE_COLOURS
+                                );
+                            }
+
+                            FLAPMapSegment* Segment = &Segments[SegmentsCount++];
+
+                            Segment->From = Vec((f32) FromX, (f32) FromY);
+                            Segment->To = Vec((f32) ToX, (f32) ToY);
+                        }
+                    }
+
+                    PrevX = X;
+                    PrevY = Y;
+                    HasPrev = TRUE;
+                    Mask = 0;
+                }
+            }
+
+            Data->Segments = ArenaPushArray(
+                MemPool,
+                FLAPMapSegment,
+                SegmentsCount
+            );
+            Data->SegmentsCount = SegmentsCount;
+            MemCpy(
+                Data->Segments,
+                Segments,
+                SegmentsCount * sizeof(FLAPMapSegment)
+            );
+
+            if (SegmentFlags) {
+                Data->SegmentFlags = ArenaPushArray(MemPool, u8, SegmentsCount);
+                MemCpy(Data->SegmentFlags, SegmentFlags, SegmentsCount);
+            }
+
+            if (SegmentModes) {
+                Data->SegmentModes = ArenaPushArray(MemPool, u8, SegmentsCount);
+                MemCpy(Data->SegmentModes, SegmentModes, SegmentsCount);
+            }
+        }
+
+        ReleaseScratch(Scratch);
+    }
+
+    return Result;
+}
+
+INTERNAL void
+FLAPMap(FLAPMapParams* Params, r2f32 Rect)
+{
+    FLAPMapState* State = Params->State;
+    FLVRenderMap const* Map = Params->Map;
+    FLIParsed* FLI = Params->FLI;
+    Arena* BuildMemPool = UIBuildMemPool();
+    FLAPMapDrawData* Data = ArenaPushArrayZero(
+        BuildMemPool,
+        FLAPMapDrawData,
+        1
     );
+    u32 Width = (u32) Length(Rect).X;
+    u32 Height = (u32) Length(Rect).Y;
+    f32 RowHeight = UIHeadPXHeight();
     b32 HasTiles = !!(
         Params->Settings & (1 << FLAP_GRAPH_SETTING_KIND_SHOW_MAP_TILES)
     );
-    b32 HasFlags = !!(
-        Params->Settings & (1 << FLAP_GRAPH_SETTING_KIND_SHOW_FLAGS)
+    b32 HasLegend = !!(
+        Params->Settings & (
+            (1 << FLAP_GRAPH_SETTING_KIND_SHOW_FLAGS) |
+            (1 << FLAP_GRAPH_SETTING_KIND_SHOW_MODES)
+        )
     );
-    b32 HasModes = !!(
-        Params->Settings & (1 << FLAP_GRAPH_SETTING_KIND_SHOW_MODES)
-    );
-    FLVRenderFlag const* Flags[FLAP_MAP_FLAGS_MAX] = {};
-    FLIMode const* ModeTable = NULL;
-    FLVModeName const* ModeNames = NULL;
-    u64 ModeTableCount = 0;
-    u32 ModeNamesCount = 0;
 
-    Data->Labels = ArenaPushArrayZero(
+    Params->MemPool = BuildMemPool;
+    Params->Colours = ArenaPushArrayZero(
         BuildMemPool,
-        FLAPGraphDrawLabel,
-        FLAP_MAP_FLAGS_MAX + 64
+        v4f32,
+        FLAP_GRAPH_MODE_COLOURS
     );
 
-    if (HasFlags) {
-        Data->FlagColours = ArenaPushArrayZero(
-            BuildMemPool,
-            v4f32,
-            FLAP_MAP_FLAGS_MAX
+    for (u32 Index = 0; HasLegend && Index < FLAP_GRAPH_MODE_COLOURS; ++Index) {
+        Params->Colours[Index] = UIColourFromName(
+            ArenaPushStrFmt(BuildMemPool, "curve_%u", Index)
         );
-
-        for (
-            u32 Index = 0;
-            Index < Program->EmitCount && Data->FlagsCount < FLAP_MAP_FLAGS_MAX;
-            ++Index
-        ) {
-            if (
-                Program->Emits[Index].DisplayKind != TOKEN_KIND_FLAG ||
-                Items[Index].IsMissing
-            ) {
-                continue;
-            }
-
-            FLAPGraphDrawLabel* Label = &Data->Labels[Data->LabelsCount++];
-
-            Flags[Data->FlagsCount] = &Items[Index].Flag;
-            Data->FlagColours[Data->FlagsCount] = UIColourFromName(
-                ArenaPushStrFmt(
-                    BuildMemPool,
-                    "curve_%u",
-                    7 - (Data->FlagsCount % 8)
-                )
-            );
-            Label->String = Program->Strings[
-                Program->Emits[Index].LabelStringIndex
-            ];
-            Label->Colour = Data->FlagColours[Data->FlagsCount];
-            ++Data->FlagsCount;
-        }
     }
 
-    if (HasModes) {
-        u64 InfoCount = 0;
-        FLIFileInfo* Infos = FLITableFromName(
-            FLI,
-            FileInfo,
-            FILE_INFO,
-            &InfoCount
-        );
-        FLVVehicleKind VehicleKind = FLV_VEHICLE_KIND_UNKNOWN;
-        u64 Seen = 0;
-
-        ModeTable = FLITableFromName(FLI, Modes, MODES, &ModeTableCount);
-
-        if (InfoCount) {
-            u64 Size = 0;
-            u8* Base = FLIStrFromIndex(
-                FLI,
-                Infos[InfoCount - 1].VehicleStringIndex,
-                &Size
-            );
-
-            VehicleKind = FLVVehicleKindFromStr(Str(Base, Size));
-        }
-
-        if (VehicleKind < FLV_VEHICLE_KIND_COUNT) {
-            ModeNames = FLV_MODE_TABLE[VehicleKind];
-            ModeNamesCount = FLV_MODE_TABLE_COUNT[VehicleKind];
-        }
-
-        Data->ModeColours = ArenaPushArrayZero(
-            BuildMemPool,
-            v4f32,
-            FLAP_GRAPH_MODE_COLOURS
-        );
-
-        for (u32 Index = 0; Index < FLAP_GRAPH_MODE_COLOURS; ++Index) {
-            Data->ModeColours[Index] = UIColourFromName(
-                ArenaPushStrFmt(BuildMemPool, "curve_%u", Index)
-            );
-        }
-
-        for (u64 Index = 1; Index < ModeTableCount; ++Index) {
-            u64 End = (Index + 1 < ModeTableCount)
-                ? ModeTable[Index + 1].TimeUSecs
-                : U64_MAX;
-            u32 Number = ModeTable[Index].Mode;
-
-            if (
-                End <= Params->TimeRangeUSecs.Min ||
-                ModeTable[Index].TimeUSecs >= Params->TimeRangeUSecs.Max ||
-                Number >= 64 ||
-                (Seen & (1ULL << Number))
-            ) {
-                continue;
-            }
-
-            FLAPGraphDrawLabel* Label = &Data->Labels[Data->LabelsCount++];
-
-            Seen |= 1ULL << Number;
-            Label->String = FLAPGraphModeName(
-                BuildMemPool,
-                ModeNames,
-                ModeNamesCount,
-                Number
-            );
-            Label->Colour = Data->ModeColours[
-                Number % FLAP_GRAPH_MODE_COLOURS
-            ];
-        }
-    }
-
-    f32 RowHeight = UIHeadPXHeight();
+    FLAPMapLegend(Params, Data);
 
     if (Data->LabelsCount && Height > 2 * (u32) RowHeight) {
         Str8 LegendKey = ArenaPushStrFmt(
@@ -4297,194 +4648,17 @@ FLAPMap(FLAPMapParams* Params, r2f32 Rect)
         }
     }
 
+    r2f32 Local = Rng(0.0f, 0.0f, (f32) Width, (f32) Height);
+    b32 IsReady = FLAPMapTrack(Params, Data, Local);
 
-    if (HasTrack && Map->Count) {
-        TempArena Scratch = GetScratch(&BuildMemPool, 1);
-        f32 const* Norths = (f32 const*) North.Data;
-        f32 const* Easts = (f32 const*) East.Data;
-        u64 Count = MIN(Time.Count, MIN(North.Count, East.Count));
-        r1u64 View = Params->TimeRangeUSecs;
-        r1u64* Samples = ArenaPushArrayZero(
-            Scratch.MemPool,
-            r1u64,
-            Map->Count
-        );
-        r2f32 Local = Rng(0.0f, 0.0f, (f32) Width, (f32) Height);
-        f64 PXPerMetre = 1.0 / State->MetresPerPX;
-        f64 MidX = 0.5 * (f64) Width;
-        f64 MidY = 0.5 * (f64) Height;
-        f64 Pad = (f64) Params->LineWidth * (
-            Data->FlagsCount
-                ? (f64) (FLAP_MAP_FLAGS_MAX + 2)
-                : 2.0
-        );
-        u64 Capacity = 0;
-
-        for (u64 Index = 0; Index < Map->Count; ++Index) {
-            u64 Min = MAX(Map->Ranges[Index].Min, View.Min);
-            u64 Max = MIN(Map->Ranges[Index].Max, View.Max);
-
-            if (Min > Max)
-                continue;
-
-            Samples[Index].Min = FLVLowerBoundU64(&Time, Min);
-            Samples[Index].Max = MIN(FLVUpperBoundU64(&Time, Max), Count);
-
-            if (Samples[Index].Max > Samples[Index].Min)
-                Capacity += Samples[Index].Max - Samples[Index].Min;
-        }
-
-        if (Capacity) {
-            FLAPMapSegment* Segments = ArenaPushArray(
-                Scratch.MemPool,
-                FLAPMapSegment,
-                Capacity
-            );
-            u8* SegmentFlags = Data->FlagsCount
-                ? ArenaPushArray(Scratch.MemPool, u8, Capacity)
-                : NULL;
-            u8* SegmentModes = (ModeTableCount > 1)
-                ? ArenaPushArray(Scratch.MemPool, u8, Capacity)
-                : NULL;
-            u64 SegmentsCount = 0;
-
-            for (u64 Index = 0; Index < Map->Count; ++Index) {
-                u64 Cursors[FLAP_MAP_FLAGS_MAX] = {};
-                u64 ModeIndex = 0;
-                f64 PrevX = 0.0;
-                f64 PrevY = 0.0;
-                b32 HasPrev = FALSE;
-                u8 Mask = 0;
-
-                for (
-                    u64 Sample = Samples[Index].Min;
-                    Sample < Samples[Index].Max;
-                    ++Sample
-                ) {
-                    f32 N = Norths[Sample];
-                    f32 E = Easts[Sample];
-
-                    if (N == 0.0f && E == 0.0f)
-                        continue;
-
-                    f64 X = MidX + ((f64) E - State->CentreEast) * PXPerMetre;
-                    f64 Y = MidY - ((f64) N - State->CentreNorth) * PXPerMetre;
-                    u64 TimeUSecs = (Data->FlagsCount || SegmentModes)
-                        ? FLVTimeAt(&Time, Sample)
-                        : 0;
-
-                    for (
-                        ;
-                        SegmentModes &&
-                        ModeIndex + 1 < ModeTableCount &&
-                        ModeTable[ModeIndex + 1].TimeUSecs <= TimeUSecs;
-                        ++ModeIndex
-                    );
-
-                    if (Data->FlagsCount) {
-                        for (
-                            u32 FlagIndex = 0;
-                            FlagIndex < Data->FlagsCount;
-                            ++FlagIndex
-                        ) {
-                            FLVRenderFlag const* Flag = Flags[FlagIndex];
-                            u64 Cursor = Cursors[FlagIndex];
-
-                            for (
-                                ;
-                                Cursor < Flag->Count &&
-                                Flag->Ranges[Cursor].Max <= TimeUSecs;
-                                ++Cursor
-                            );
-
-                            if (
-                                Cursor < Flag->Count &&
-                                Flag->Ranges[Cursor].Min <= TimeUSecs
-                            ) {
-                                Mask |= (u8) (1 << FlagIndex);
-                            }
-
-                            Cursors[FlagIndex] = Cursor;
-                        }
-                    }
-
-                    if (HasPrev) {
-                        f64 DeltaX = X - PrevX;
-                        f64 DeltaY = Y - PrevY;
-
-                        if (DeltaX * DeltaX < 1.0 && DeltaY * DeltaY < 1.0)
-                            continue;
-
-                        f64 FromX = PrevX;
-                        f64 FromY = PrevY;
-                        f64 ToX = X;
-                        f64 ToY = Y;
-
-                        if (
-                            FLAPGraphClipLine(
-                                Local,
-                                Pad,
-                                &FromX,
-                                &FromY,
-                                &ToX,
-                                &ToY
-                            )
-                        ) {
-                            if (SegmentFlags)
-                                SegmentFlags[SegmentsCount] = Mask;
-
-                            if (SegmentModes) {
-                                SegmentModes[SegmentsCount] = (u8) (
-                                    ModeTable[ModeIndex].Mode % FLAP_GRAPH_MODE_COLOURS
-                                );
-                            }
-
-                            FLAPMapSegment* Segment = &Segments[SegmentsCount++];
-
-                            Segment->From = Vec((f32) FromX, (f32) FromY);
-                            Segment->To = Vec((f32) ToX, (f32) ToY);
-                        }
-                    }
-
-                    PrevX = X;
-                    PrevY = Y;
-                    HasPrev = TRUE;
-                    Mask = 0;
-                }
-            }
-
-            Data->Segments = ArenaPushArray(
-                BuildMemPool,
-                FLAPMapSegment,
-                SegmentsCount
-            );
-            Data->SegmentsCount = SegmentsCount;
-            MemCpy(
-                Data->Segments,
-                Segments,
-                SegmentsCount * sizeof(FLAPMapSegment)
-            );
-
-            if (SegmentFlags) {
-                Data->SegmentFlags = ArenaPushArray(
-                    BuildMemPool,
-                    u8,
-                    SegmentsCount
-                );
-                MemCpy(Data->SegmentFlags, SegmentFlags, SegmentsCount);
-            }
-
-            if (SegmentModes) {
-                Data->SegmentModes = ArenaPushArray(
-                    BuildMemPool,
-                    u8,
-                    SegmentsCount
-                );
-                MemCpy(Data->SegmentModes, SegmentModes, SegmentsCount);
+    if (!Params->HasPosition) {
+        UITag("weak"_s8) {
+            UIWidthFill() {
+                UILabel("no position in this flight"_s8);
             }
         }
 
-        ReleaseScratch(Scratch);
+        return;
     }
 
     Data->Colour = UIColourFromName("curve_0"_s8);
@@ -4501,18 +4675,37 @@ FLAPMap(FLAPMapParams* Params, r2f32 Rect)
         Data->MissionColour = UIColourFromName("text"_s8);
     }
 
-    IsReady &= FLAPMapMission(
-        Params,
-        Data,
-        Rng(0.0f, 0.0f, (f32) Width, (f32) Height)
-    );
+    IsReady &= FLAPMapMission(Params, Data, Local);
 
-    if (HasTiles) {
-        IsReady &= FLAPMapTiles(
-            Params,
-            Data,
-            Rng(0.0f, 0.0f, (f32) Width, (f32) Height)
-        );
+    if (HasTiles)
+        FLAPMapTiles(Params, Data, Local);
+
+    for (u64 Index = 0; Index < Data->ImagesCount; ) {
+        FLAPMapImage* Image = &Data->Images[Index];
+
+        for (u32 Up = 0; ; ++Up) {
+            OCObject Object = FLAPMapTileObject(Params->Acc, &Image->Key);
+
+            if (!Up)
+                IsReady &= (Object.V[1] != 0);
+
+            Image->Texture.U64[0] = Object.V[0];
+
+            if (
+                Object.V[0] ||
+                Up == FLAP_MAP_TILE_PARENTS ||
+                !Image->Key.Level
+            ) {
+                break;
+            }
+
+            FLAPMapTileParent(Image);
+        }
+
+        if (Image->Texture.U64[0])
+            ++Index;
+        else
+            *Image = Data->Images[--Data->ImagesCount];
     }
 
     if (Data->ImagesCount)
@@ -4542,10 +4735,11 @@ FLAPMap(FLAPMapParams* Params, r2f32 Rect)
         AppCmd(APP_COMMAND_KIND_FOCUS_PANEL);
 
     b32 IsHovering = (UI_HOVERING(Sig) && State->IsFitted);
-    f32 const* Norths = (f32 const*) North.Data;
-    f32 const* Easts = (f32 const*) East.Data;
-    u64 Count = HasTrack
-        ? MIN(Time.Count, MIN(North.Count, East.Count))
+    FLVColumn const* Time = &Params->Time;
+    f32 const* Norths = (f32 const*) Params->North.Data;
+    f32 const* Easts = (f32 const*) Params->East.Data;
+    u64 Count = Params->HasTrack
+        ? MIN(Time->Count, MIN(Params->North.Count, Params->East.Count))
         : 0;
     f64 PXPerMetre = 1.0 / State->MetresPerPX;
     u64 RingSample = U64_MAX;
@@ -4620,10 +4814,10 @@ FLAPMap(FLAPMapParams* Params, r2f32 Rect)
             if (Min > Max)
                 continue;
 
-            u64 SampleMax = MIN(FLVUpperBoundU64(&Time, Max), Count);
+            u64 SampleMax = MIN(FLVUpperBoundU64(Time, Max), Count);
 
             for (
-                u64 Sample = FLVLowerBoundU64(&Time, Min);
+                u64 Sample = FLVLowerBoundU64(Time, Min);
                 Sample < SampleMax;
                 ++Sample
             ) {
@@ -4659,7 +4853,7 @@ FLAPMap(FLAPMapParams* Params, r2f32 Rect)
         }
 
         if (PassesCount) {
-            u64 HoverUSecs = FLVTimeAt(&Time, Passes[Best]);
+            u64 HoverUSecs = FLVTimeAt(Time, Passes[Best]);
             u64 ModeIndex = 0;
 
             RingSample = Passes[Best];
@@ -4669,8 +4863,8 @@ FLAPMap(FLAPMapParams* Params, r2f32 Rect)
                 Params->Graph->HasNextCursor = TRUE;
             }
 
-            for (u64 Index = 1; Index < ModeTableCount; ++Index) {
-                if (ModeTable[Index].TimeUSecs > HoverUSecs)
+            for (u64 Index = 1; Index < Data->ModesCount; ++Index) {
+                if (Data->Modes[Index].TimeUSecs > HoverUSecs)
                     break;
 
                 ModeIndex = Index;
@@ -4698,9 +4892,9 @@ FLAPMap(FLAPMapParams* Params, r2f32 Rect)
                                 PRINT_STR(
                                     FLAPGraphModeName(
                                         BuildMemPool,
-                                        ModeNames,
-                                        ModeNamesCount,
-                                        ModeTable[ModeIndex].Mode
+                                        Data->ModeNames,
+                                        Data->ModeNamesCount,
+                                        Data->Modes[ModeIndex].Mode
                                     )
                                 )
                             );
@@ -4708,7 +4902,7 @@ FLAPMap(FLAPMapParams* Params, r2f32 Rect)
                     }
 
                     for (u32 Index = 0; Index < Data->FlagsCount; ++Index) {
-                        FLVRenderFlag const* Flag = Flags[Index];
+                        FLVRenderFlag const* Flag = Data->Flags[Index];
                         b32 IsFlagged = FALSE;
 
                         for (
@@ -4744,7 +4938,7 @@ FLAPMap(FLAPMapParams* Params, r2f32 Rect)
                                     FLAPGraphStrFromTime(
                                         BuildMemPool,
                                         Params->Clock,
-                                        FLVTimeAt(&Time, Passes[Pass]),
+                                        FLVTimeAt(Time, Passes[Pass]),
                                         3,
                                         FALSE
                                     )
@@ -4772,7 +4966,7 @@ FLAPMap(FLAPMapParams* Params, r2f32 Rect)
                 CursorUSecs <= Map->Ranges[Index].Max
             ) {
                 RingSample = MIN(
-                    FLVLowerBoundU64(&Time, CursorUSecs),
+                    FLVLowerBoundU64(Time, CursorUSecs),
                     Count - 1
                 );
                 break;

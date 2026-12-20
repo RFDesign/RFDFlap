@@ -434,6 +434,19 @@
 #define WM_COMPAREITEM                              0x0039
 #define WM_POWER                                    0x0048
 
+#define MA_ACTIVATE                                 1
+#define MA_ACTIVATEANDEAT                           2
+#define MA_NOACTIVATE                               3
+#define MA_NOACTIVATEANDEAT                         4
+
+#define GW_HWNDFIRST                                0
+#define GW_HWNDLAST                                 1
+#define GW_HWNDNEXT                                 2
+#define GW_HWNDPREV                                 3
+#define GW_OWNER                                    4
+#define GW_CHILD                                    5
+#define GW_ENABLEDPOPUP                             6
+
 #define PWR_OK                                      1
 #define PWR_FAIL                                    (-1)
 #define PWR_SUSPENDREQUEST                          1
@@ -925,6 +938,8 @@
 
 #define WS_EX_APPWINDOW                             0x00040000L
 #define WS_EX_NOREDIRECTIONBITMAP                   0x00200000L
+#define WS_EX_TOOLWINDOW                            0x00000080L
+#define WS_EX_NOACTIVATE                            0x08000000L
 
 #define GWL_WNDPROC                                 (-4)
 #define GWL_HINSTANCE                               (-6)
@@ -3369,10 +3384,12 @@ DLL_IMPORT                    BOOL                              WinHttpQueryHead
 DLL_IMPORT                    BOOL                              WinHttpQueryDataAvailable(HINTERNET hRequest, LPDWORD lpdwNumberOfBytesAvailable);
 DLL_IMPORT                    BOOL                              WinHttpReadData(HINTERNET hRequest, LPVOID lpBuffer, DWORD dwNumberOfBytesToRead, LPDWORD lpdwNumberOfBytesRead);
 DLL_IMPORT                    BOOL                              WinHttpCloseHandle(HINTERNET hInternet);
-DLL_IMPORT                    MMRESULT                     WINAPI  timeBeginPeriod(UINT uPeriod);
-DLL_IMPORT                    MMRESULT                     WINAPI  timeEndPeriod(UINT uPeriod);
-DLL_IMPORT                    BOOL                         WINAPI  SystemTimeToTzSpecificLocalTime(LPCVOID lpTimeZoneInformation, SYSTEMTIME const* lpUniversalTime, LPSYSTEMTIME lpLocalTime);
-DLL_IMPORT                    BOOL                         WINAPI  MoveFileExW(LPCWSTR lpExistingFileName, LPCWSTR lpNewFileName, DWORD dwFlags);
+DLL_IMPORT                    MMRESULT                  WINAPI  timeBeginPeriod(UINT uPeriod);
+DLL_IMPORT                    MMRESULT                  WINAPI  timeEndPeriod(UINT uPeriod);
+DLL_IMPORT                    BOOL                      WINAPI  SystemTimeToTzSpecificLocalTime(LPCVOID lpTimeZoneInformation, SYSTEMTIME const* lpUniversalTime, LPSYSTEMTIME lpLocalTime);
+DLL_IMPORT                    BOOL                      WINAPI  MoveFileExW(LPCWSTR lpExistingFileName, LPCWSTR lpNewFileName, DWORD dwFlags);
+DLL_IMPORT                    BOOL                      WINAPI  IsWindowVisible(HWND hWnd);
+DLL_IMPORT                    HWND                      WINAPI  GetWindow(HWND hWnd, UINT uCmd);
 EXTERN_C_LINK_END
 
 // @runtime____________________________________________________________________

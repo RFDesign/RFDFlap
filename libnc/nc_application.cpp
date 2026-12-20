@@ -99,7 +99,7 @@ AppCommandKindInfo APP_COMMAND_KIND_INFO_TABLE[APP_COMMAND_KIND_COUNT] = {
     },
     {
         Str8Lit("inc_window_font_size"),
-        Str8Lit("Increases the window's font size by one point."),
+        Str8Lit("Increases the program's font size by one point."),
         Str8Lit(""),
         Str8Lit(""),
         0,
@@ -111,7 +111,7 @@ AppCommandKindInfo APP_COMMAND_KIND_INFO_TABLE[APP_COMMAND_KIND_COUNT] = {
     },
     {
         Str8Lit("dec_window_font_size"),
-        Str8Lit("Decreases the window's font size by one point."),
+        Str8Lit("Decreases the program's font size by one point."),
         Str8Lit(""),
         Str8Lit(""),
         0,
@@ -244,6 +244,13 @@ AppCommandKindInfo APP_COMMAND_KIND_INFO_TABLE[APP_COMMAND_KIND_COUNT] = {
         APP_COMMAND_KIND_FLAG_LIST_IN_UI
     },
     {
+        Str8Lit("parent_panel"),
+        Str8Lit("Focuses the parent of the currently selected panel"),
+        Str8Lit(""),
+        Str8Lit(""),
+        APP_COMMAND_KIND_FLAG_LIST_IN_UI
+    },
+    {
         Str8Lit("focus_panel"),
         Str8Lit("Focuses a new panel.")
     },
@@ -276,12 +283,40 @@ AppCommandKindInfo APP_COMMAND_KIND_INFO_TABLE[APP_COMMAND_KIND_COUNT] = {
         APP_COMMAND_KIND_FLAG_LIST_IN_UI
     },
     {
+        Str8Lit("zoom_panel"),
+        Str8Lit("Zooms a panel, making it occupy the entire window"),
+        Str8Lit(""),
+        Str8Lit(""),
+        APP_COMMAND_KIND_FLAG_LIST_IN_UI
+    },
+    {
+        Str8Lit("unzoom_panel"),
+        Str8Lit("Unzooms the currently zoomed panel"),
+        Str8Lit(""),
+        Str8Lit(""),
+        APP_COMMAND_KIND_FLAG_LIST_IN_UI
+    },
+    {
+        Str8Lit("toggle_zoom_panel"),
+        Str8Lit("Zooms a panel, making it occupy the entire window, or unzooms it, if already zoomed"),
+        Str8Lit(""),
+        Str8Lit(""),
+        APP_COMMAND_KIND_FLAG_LIST_IN_UI
+    },
+    {
         Str8Lit("undo"),
         Str8Lit("Undoes the previous action.")
     },
     {
         Str8Lit("redo"),
         Str8Lit("Redoes the first previously undone action.")
+    },
+    {
+        Str8Lit("save"),
+        Str8Lit("Saves the file that the tab is showing."),
+        Str8Lit("write,file"),
+        Str8Lit(""),
+        APP_COMMAND_KIND_FLAG_LIST_IN_UI
     },
     {
         Str8Lit("go_back"),
@@ -430,6 +465,18 @@ AppCommandKindInfo APP_COMMAND_KIND_INFO_TABLE[APP_COMMAND_KIND_COUNT] = {
                 APP_QUERY_KIND_FLOATING |
                  APP_QUERY_KIND_REQUIRED
             ),
+            APP_REGISTERS_SLOT_FILE_PATH,
+            Str8Lit("folder:\"$input\"")
+        }
+    },
+    {
+        Str8Lit("new_flv"),
+        Str8Lit("Creates a new FLV file, and opens its text in a tab."),
+        Str8Lit("new,create,file,flv,view,script"),
+        Str8Lit(""),
+        APP_COMMAND_KIND_FLAG_LIST_IN_UI,
+        {
+            APP_QUERY_KIND_ALLOW_FILES | APP_QUERY_KIND_FLOATING | APP_QUERY_KIND_REQUIRED,
             APP_REGISTERS_SLOT_FILE_PATH,
             Str8Lit("folder:\"$input\"")
         }
@@ -832,6 +879,18 @@ AppCommandKindInfo APP_COMMAND_KIND_INFO_TABLE[APP_COMMAND_KIND_COUNT] = {
         APP_COMMAND_KIND_FLAG_LIST_IN_UI
     },
     {
+        Str8Lit("goto_line"),
+        Str8Lit("Jumps to a line number in the current text file."),
+        Str8Lit("jump,seek"),
+        Str8Lit(""),
+        APP_COMMAND_KIND_FLAG_LIST_IN_UI | APP_COMMAND_KIND_FLAG_LIST_IN_FILE,
+        {
+            APP_QUERY_KIND_REQUIRED,
+            APP_REGISTERS_SLOT_LINE_NUMBER,
+            Str8Lit("")
+        }
+    },
+    {
         Str8Lit("goto_time"),
         Str8Lit("Goes to the first row at or after a time. The time is in seconds from the start of the flight."),
         Str8Lit("jump,seek,timestamp"),
@@ -1056,14 +1115,14 @@ AppCommandKindInfo APP_COMMAND_KIND_INFO_TABLE[APP_COMMAND_KIND_COUNT] = {
     },
     {
         Str8Lit("inc_view_font_size"),
-        Str8Lit("Increases the view's font size by one point."),
+        Str8Lit("Increases the source font size by one point."),
         Str8Lit(""),
         Str8Lit(""),
         APP_COMMAND_KIND_FLAG_LIST_IN_UI
     },
     {
         Str8Lit("dec_view_font_size"),
-        Str8Lit("Decreases the view's font size by one point."),
+        Str8Lit("Decreases the source font size by one point."),
         Str8Lit(""),
         Str8Lit(""),
         APP_COMMAND_KIND_FLAG_LIST_IN_UI
@@ -1131,7 +1190,14 @@ AppCommandKindInfo APP_COMMAND_KIND_INFO_TABLE[APP_COMMAND_KIND_COUNT] = {
         Str8Lit("Flips the tab between the analysis of its FLV file and the text of the file."),
         Str8Lit("source,text,code,flv,analysis,view"),
         Str8Lit("$tab,"),
-        APP_COMMAND_KIND_FLAG_LIST_IN_UI | APP_COMMAND_KIND_FLAG_LIST_IN_TAB
+        0
+    },
+    {
+        Str8Lit("toggle_view"),
+        Str8Lit("Flips the tab from the text of its FLV file back to the analysis of the file."),
+        Str8Lit("source,text,code,flv,analysis,view"),
+        Str8Lit("$tab,"),
+        0
     },
     {
         Str8Lit("pin_flight"),
@@ -1192,7 +1258,7 @@ AppCommandKindInfo APP_COMMAND_KIND_INFO_TABLE[APP_COMMAND_KIND_COUNT] = {
     }
 };
 
-BindingTableEntry APP_DEFAULT_BINDING_TABLE[92] = {
+BindingTableEntry APP_DEFAULT_BINDING_TABLE[93] = {
     {
         Str8Lit("inc_window_font_size"),
         {
@@ -1836,6 +1902,13 @@ BindingTableEntry APP_DEFAULT_BINDING_TABLE[92] = {
             INPUT_KIND_C,
             INPUT_MOD_KIND_CTRL | INPUT_MOD_KIND_ALT
         }
+    },
+    {
+        Str8Lit("save"),
+        {
+            INPUT_KIND_S,
+            INPUT_MOD_KIND_CTRL
+        }
     }
 };
 
@@ -1966,31 +2039,31 @@ Str8 APP_THEME_PRESET_CODE_STR_TABLE[APP_THEME_PRESET_COUNT] = {
 };
 
 Str8 APP_THEME_PRESET_CONFIG_STR_TABLE[APP_THEME_PRESET_COUNT] = {
-    Str8Lit("theme:\n{\n  theme_colour:{tags: background, value: 0x1b1b1bff}\n  theme_colour:{tags: \"alt background\", value: 0x222222ff}\n  theme_colour:{tags: \"pop background\", value: 0x355b6eff}\n                                                                         theme_colour:{tags: \"fresh background\", value: 0x31393dff}\n  theme_colour: {tags:\"match background\",                       value: 0x31393dff }\n  theme_colour: {tags:\"border\",                                 value: 0x404040ff }\n  theme_colour: {tags:\"text\",                                   value: 0xe5e5e5ff }\n  theme_colour: {tags:\"weak text\",                              value: 0xa4a4a4ff }\n  theme_colour: {tags:\"good text\",                              value: 0x32a852ff }\n  theme_colour: {tags:\"neutral text\",                           value: 0x3a90bbff }\n  theme_colour: {tags:\"bad text\",                               value: 0xcf5242ff }\n  theme_colour: {tags:\"hover\",                                  value: 0xffffffff }\n  theme_colour: {tags:\"focus overlay\",                          value: 0xfda20012 }\n  theme_colour: {tags:\"focus border\",                           value: 0xfda200ff }\n  theme_colour: {tags:\"cursor\",                                 value: 0x8aff00ff }\n  theme_colour: {tags:\"selection\",                              value: 0x99ccff0f }\n  theme_colour: {tags:\"inactive background\",                    value: 0x0000002f }\n  theme_colour: {tags:\"drop_shadow\",                            value: 0x0000007f }\n  theme_colour: {tags:\"good_pop background\",                    value: 0x2c5b36ff }\n  theme_colour: {tags:\"good_pop border\",                        value: 0x568761ff }\n  theme_colour: {tags:\"good_pop hover\",                         value: 0xe3f5d3ff }\n  theme_colour: {tags:\"good_pop weak text\",                     value: 0xe3f5d3ff }\n  theme_colour: {tags:\"bad_pop background\",                     value: 0x803425ff }\n  theme_colour: {tags:\"bad_pop hover\",                          value: 0xff825cff }\n  theme_colour: {tags:\"code_default\",                           value: 0xcbcbcbff }\n  theme_colour: {tags:\"code_symbol\",                            value: 0x42a2cfff }\n  theme_colour: {tags:\"code_type\",                              value: 0xfec746ff }\n  theme_colour: {tags:\"code_local\",                             value: 0x98bc80ff }\n  theme_colour: {tags:\"code_register\",                          value: 0xb7afd5ff }\n  theme_colour: {tags:\"code_keyword\",                           value: 0xb38d4cff }\n  theme_colour: {tags:\"code_delimiter_or_operator\",             value: 0x767676ff }\n  theme_colour: {tags:\"code_numeric\",                           value: 0x98abb1ff }\n  theme_colour: {tags:\"code_numeric_alt_digit_group\",           value: 0x738287ff }\n  theme_colour: {tags:\"code_string\",                            value: 0x98abb1ff }\n  theme_colour: {tags:\"code_meta\",                              value: 0xd96759ff }\n  theme_colour: {tags:\"code_comment\",                           value: 0x717171ff }\n  theme_colour: {tags:\"line_info_0\",                            value: 0x4f3022ff }\n  theme_colour: {tags:\"line_info_1\",                            value: 0x4f3e15ff }\n  theme_colour: {tags:\"line_info_2\",                            value: 0x434e2aff }\n  theme_colour: {tags:\"line_info_3\",                            value: 0x36241fff }\n  theme_colour: {tags:\"line_info_4\",                            value: 0x4f3022ff }\n  theme_colour: {tags:\"line_info_5\",                            value: 0x4f3e15ff }\n  theme_colour: {tags:\"line_info_6\",                            value: 0x434e2aff }\n  theme_colour: {tags:\"line_info_7\",                            value: 0x36241fff }\n  theme_colour: {tags:\"thread_0\",                               value: 0xffcb7fff }\n  theme_colour: {tags:\"thread_1\",                               value: 0xb2ff65ff }\n  theme_colour: {tags:\"thread_2\",                               value: 0xff99e5ff }\n  theme_colour: {tags:\"thread_3\",                               value: 0x6598ffff }\n  theme_colour: {tags:\"thread_4\",                               value: 0x65ffcbff }\n  theme_colour: {tags:\"thread_5\",                               value: 0xff9819ff }\n  theme_colour: {tags:\"thread_6\",                               value: 0x9932ffff }\n  theme_colour: {tags:\"thread_7\",                               value: 0x65ff4cff }\n  theme_colour: {tags:\"thread_unwound\",                         value: 0xb2ccd8ff }\n  theme_colour: {tags:\"thread_error\",                           value: 0xb23219ff }\n  theme_colour: {tags:\"breakpoint\",                             value: 0xa72911ff }\n  theme_colour: {tags:\"floating background\",                    value: 0x1b1b1baf }\n  theme_colour: {tags:\"floating background alt\",                value: 0x0000005f }\n  theme_colour: {tags:\"floating background fresh\",              value: 0x31393d5f }\n  theme_colour: {tags:\"floating border\",                        value: 0xbfbfbf1f }\n  theme_colour: {tags:\"floating scroll_bar background\",         value: 0x3b3b3b5f }\n  theme_colour: {tags:\"floating scroll_bar border\",             value: 0x5f5f5f5f }\n  theme_colour: {tags:\"menu_bar background\",                    value: 0x2b3740ff }\n  theme_colour: {tags:\"menu_bar border\",                        value: 0x3e4c57ff }\n  theme_colour: {tags:\"scroll_bar background\",                  value: 0x2b2b2bff }\n  theme_colour: {tags:\"scroll_bar border\",                      value: 0x3f3f3fff }\n  theme_colour: {tags:\"implicit background\",                    value: 0x00000000 }\n  theme_colour: {tags:\"implicit border\",                        value: 0x00000000 }\n  theme_colour: {tags:\"hollow background\",                      value: 0x00000000 }\n  theme_colour: {tags:\"hollow border\",                          value: 0xffffff1f }\n  theme_colour: {tags:\"tab background\",                         value: 0x6f5135ff }\n  theme_colour: {tags:\"tab border\",                             value: 0x8a6e54ff }\n  theme_colour: {tags:\"tab inactive background\",                value: 0x2b3740ff }\n  theme_colour: {tags:\"tab inactive border\",                    value: 0x3e4c57ff }\n  theme_colour: {tags:\"tab auto background\",                    value: 0x693847ff }\n  theme_colour: {tags:\"tab auto border\",                        value: 0x9e6274ff }\n  theme_colour: {tags:\"tab auto inactive background\",           value: 0x2f2633ff }\n  theme_colour: {tags:\"tab auto inactive border\",               value: 0x685073ff }\n  theme_colour: {tags:\"drop_site background\",                   value: 0xffffff05 }\n  theme_colour: {tags:\"drop_site border\",                       value: 0xffffff0f }\n  theme_colour:{tags: curve_0, value: 0x59c2ffff}\n  theme_colour:{tags: curve_1, value: 0xffb454ff}\n  theme_colour:{tags: curve_2, value: 0xc2d94cff}\n  theme_colour:{tags: curve_3, value: 0xf07178ff}\n  theme_colour:{tags: curve_4, value: 0xd2a6ffff}\n  theme_colour:{tags: curve_5, value: 0x95e6cbff}\n  theme_colour:{tags: curve_6, value: 0xffee99ff}\n  theme_colour:{tags: curve_7, value: 0xf29668ff}\n}\n"),
-    Str8Lit("theme:\n{\n  theme_colour:{tags: background, value: 0xffffffff}\n  theme_colour:{tags: \"alt background\", value: 0xf8f8f8ff}\n  theme_colour:{tags: \"pop background\", value: 0xcbe4f2ff}\n  theme_colour:{tags: \"menu_bar pop background\", value: 0x5aabd9ff}\n  theme_colour:{tags: \"fresh background\", value: 0xeaddceff}\n  theme_colour:{  tags: \"match background\"  , value: 0xc1e9c4ff }\n  theme_colour:{  tags: border  , value: 0xcbcbcbff }\n  theme_colour:{  tags: text  , value: 0xff }\n  theme_colour:{  tags: \"weak text\"  , value: 0x727272ff }\n  theme_colour:{  tags: \"good text\"  , value: 0x217538ff }\n  theme_colour:{  tags: \"neutral text\"  , value: 0x1a5b7cff }\n  theme_colour:{  tags: \"bad text\"  , value: 0x972717ff }\n  theme_colour:{  tags: hover  , value: 0xff }\n  theme_colour:{  tags: \"focus overlay\"  , value: 0x67ff4b }\n  theme_colour:{  tags: \"focus border\"  , value: 0x67ffff }\n  theme_colour:{  tags: cursor  , value: 0xff }\n  theme_colour:{  tags: selection  , value: 0x283d5166 }\n  theme_colour:{  tags: \"inactive background\"  , value: 0x8 }\n  theme_colour:{  tags: drop_shadow  , value: 0xb }\n  theme_colour:{  tags: \"good_pop background\"  , value: 0x90c09aff }\n  theme_colour:{  tags: \"good_pop border\"  , value: 0x1e7231ff }\n  theme_colour:{  tags: \"good_pop hover\"  , value: 0xe3f5d3ff }\n  theme_colour:{  tags: \"good_pop weak text\"  , value: 0xe3f5d3ff }\n  theme_colour:{  tags: \"good_pop text\"  , value: 0xe3f5d3ff }\n  theme_colour:{  tags: \"bad_pop background\"  , value: 0xa93620ff }\n  theme_colour:{  tags: \"bad_pop text\"  , value: 0xffffffff }\n  theme_colour:{  tags: \"bad_pop text weak\"  , value: 0xffffffff }\n  theme_colour:{  tags: \"menu_bar bad_pop background\"  , value: 0xff2a00ff }\n  theme_colour:{  tags: \"menu_bar bad_pop text\"  , value: 0xffffffff }\n  theme_colour:{  tags: \"bad_pop hover\"  , value: 0xff825cff }\n  theme_colour:{  tags: code_default  , value: 0x80808ff }\n  theme_colour:{  tags: code_symbol  , value: 0x4ac3ff }\n  theme_colour:{  tags: code_type  , value: 0xf46200ff }\n  theme_colour:{  tags: code_local  , value: 0x317c00ff }\n  theme_colour:{  tags: code_register  , value: 0x9a00ffff }\n  theme_colour:{  tags: code_keyword  , value: 0xff0600ff }\n  theme_colour:{  tags: code_delimiter_or_operator  , value: 0x8a8a8aff }\n  theme_colour:{  tags: code_numeric  , value: 0x7d49ff }\n  theme_colour:{  tags: code_numeric_alt_digit_group  , value: 0xb56aff }\n  theme_colour:{  tags: code_string  , value: 0x63549fff }\n  theme_colour:{  tags: code_meta  , value: 0xd96759ff }\n  theme_colour:{  tags: code_comment  , value: 0x717171ff }\n  theme_colour:{  tags: line_info_0  , value: 0xe6d5cdff }\n  theme_colour:{  tags: line_info_1  , value: 0xdbcfb2ff }\n  theme_colour:{  tags: line_info_2  , value: 0xddeac1ff }\n  theme_colour:{  tags: line_info_3  , value: 0xddc4bdff }\n  theme_colour:{  tags: line_info_4  , value: 0xba917eff }\n  theme_colour:{  tags: thread_0  , value: 0xffa700ff }\n  theme_colour:{  tags: thread_1  , value: 0xb41fff }\n  theme_colour:{  tags: thread_2  , value: 0xff99e5ff }\n  theme_colour:{  tags: thread_3  , value: 0x6598ffff }\n  theme_colour:{  tags: thread_4  , value: 0x65ffcbff }\n  theme_colour:{  tags: thread_5  , value: 0xff9819ff }\n  theme_colour:{  tags: thread_6  , value: 0x9932ffff }\n  theme_colour:{  tags: thread_7  , value: 0x65ff4cff }\n  theme_colour:{  tags: thread_unwound  , value: 0xb2ccd8ff }\n  theme_colour:{  tags: thread_error  , value: 0xb23219ff }\n  theme_colour:{  tags: breakpoint  , value: 0xff2800ff }\n  theme_colour:{  tags: \"floating background\"  , value: 0xffffffc7 }\n  theme_colour:{  tags: \"floating background alt\"  , value: 0x23 }\n  theme_colour:{  tags: \"floating background fresh\"  , value: 0xeaddceff }\n  theme_colour:{  tags: \"floating border\"  , value: 0x88888884 }\n  theme_colour:{  tags: \"scroll_bar background\"  , value: 0xe9e9e9ff }\n  theme_colour:{  tags: \"scroll_bar border\"  , value: 0x5f5f5f5f }\n  theme_colour:{  tags: \"floating scroll_bar background\"  , value: 0xe9e9e9ff }\n  theme_colour:{  tags: \"floating scroll_bar border\"  , value: 0x5f5f5f5f }\n  theme_colour:{  tags: \"menu_bar background\"  , value: 0x2b6b9aff }\n  theme_colour:{  tags: \"menu_bar border\"  , value: 0x4d }\n  theme_colour:{  tags: \"menu_bar text\"  , value: 0xffffffff }\n  theme_colour:{  tags: \"menu_bar text weak\"  , value: 0xffffffff }\n  theme_colour:{  tags: \"good menu_bar text\"  , value: 0x70db32dff }\n  theme_colour:{  tags: \"bad menu_bar text\"  , value: 0xffa79bff }\n  theme_colour:{  tags: \"neutral menu_bar text\"  , value: 0xc4dbe7ff }\n  theme_colour:{  tags: \"implicit background\"  , value: 0x00000000 }\n  theme_colour:{  tags: \"implicit border\"  , value: 0x00000000 }\n  theme_colour:{  tags: \"hollow background\"  , value: 0x00000000 }\n  theme_colour:{  tags: \"hollow border\"  , value: 0xffffff1f }\n  theme_colour:{  tags: \"tab text\"  , value: 0xffffffff }\n  theme_colour:{  tags: \"tab text weak\"  , value: 0xffffffff }\n  theme_colour:{  tags: \"tab background\"  , value: 0xb67e48ff }\n  theme_colour:{  tags: \"tab border\"  , value: 0x875b31ff }\n  theme_colour:{  tags: \"tab inactive background\"  , value: 0xcacacaff }\n  theme_colour:{  tags: \"tab inactive border\"  , value: 0xb5b5b5ff }\n  theme_colour:{  tags: \"tab auto background\"  , value: 0xc41c69ff }\n  theme_colour:{  tags: \"tab auto border\"  , value: 0x981039ff }\n  theme_colour:{  tags: \"tab auto inactive background\"  , value: 0x9b328a3ff }\n  theme_colour:{  tags: \"tab auto inactive border\"  , value: 0x373737ff }\n  theme_colour:{  tags: \"drop_site background\"  , value: 0xffffff05 }\n  theme_colour:{  tags: \"drop_site border\"  , value: 0xffffff0f }\n}\n"),
-    Str8Lit("theme:\n{\n  theme_colour:{tags: background, value: 0x1f1f1fff}\n  theme_colour:{tags: \"alt background\", value: 0x222222ff}\n  theme_colour:{tags: \"pop background\", value: 0x383167ff}\n                                                                         theme_colour:{tags: \"fresh background\", value: 0x31393dff}\n  theme_colour:{  tags: \"match background\"  , value: 0x31393dff }\n  theme_colour:{  tags: border  , value: 0x404040ff }\n  theme_colour:{  tags: text  , value: 0xe5e5e5ff }\n  theme_colour:{  tags: \"weak text\"  , value: 0xa4a4a4ff }\n  theme_colour:{  tags: \"good text\"  , value: 0x32a852ff }\n  theme_colour:{  tags: \"neutral text\"  , value: 0x3a90bbff }\n  theme_colour:{  tags: \"bad text\"  , value: 0xcf5242ff }\n  theme_colour:{  tags: hover  , value: 0xffffffff }\n  theme_colour:{  tags: \"focus overlay\"  , value: 0x7160e81e }\n  theme_colour:{  tags: \"focus border\"  , value: 0x7160e8ff }\n  theme_colour:{  tags: cursor  , value: 0x8aff00ff }\n  theme_colour:{  tags: selection  , value: 0x99ccff0f }\n  theme_colour:{  tags: \"inactive background\"  , value: 0x0000002f }\n  theme_colour:{  tags: drop_shadow  , value: 0x0000007f }\n  theme_colour:{  tags: \"good_pop background\"  , value: 0x2c5b36ff }\n  theme_colour:{  tags: \"good_pop border\"  , value: 0x568761ff }\n  theme_colour:{  tags: \"good_pop hover\"  , value: 0xe3f5d3ff }\n  theme_colour:{  tags: \"good_pop weak text\"  , value: 0xe3f5d3ff }\n  theme_colour:{  tags: \"bad_pop background\"  , value: 0x803425ff }\n  theme_colour:{  tags: \"bad_pop hover\"  , value: 0xff825cff }\n  theme_colour:{  tags: code_default  , value: 0xe0e0e0ff }\n  theme_colour:{  tags: code_symbol  , value: 0xdcdcaaff }\n  theme_colour:{  tags: code_type  , value: 0x4ec9b0ff }\n  theme_colour:{  tags: code_local  , value: 0x9cdcfeff }\n  theme_colour:{  tags: code_register  , value: 0xb7afd5ff }\n  theme_colour:{  tags: code_keyword  , value: 0x569cd6ff }\n  theme_colour:{  tags: code_delimiter_or_operator  , value: 0x767676ff }\n  theme_colour:{  tags: code_numeric  , value: 0xb5cea8ff }\n  theme_colour:{  tags: code_numeric_alt_digit_group  , value: 0x7c986dff }\n  theme_colour:{  tags: code_string  , value: 0xd69d85ff }\n  theme_colour:{  tags: code_meta  , value: 0x9b9b9bff }\n  theme_colour:{  tags: code_comment  , value: 0x51a644ff }\n  theme_colour:{  tags: line_info_0  , value: 0x4f3022ff }\n  theme_colour:{  tags: line_info_1  , value: 0x4f3e15ff }\n  theme_colour:{  tags: line_info_2  , value: 0x434e2aff }\n  theme_colour:{  tags: line_info_3  , value: 0x36241fff }\n  theme_colour:{  tags: line_info_4  , value: 0x4f3022ff }\n  theme_colour:{  tags: line_info_5  , value: 0x4f3e15ff }\n  theme_colour:{  tags: line_info_6  , value: 0x434e2aff }\n  theme_colour:{  tags: line_info_7  , value: 0x36241fff }\n  theme_colour:{  tags: thread_0  , value: 0xffdc48ff }\n  theme_colour:{  tags: thread_1  , value: 0xb2ff65ff }\n  theme_colour:{  tags: thread_2  , value: 0xff99e5ff }\n  theme_colour:{  tags: thread_3  , value: 0x6598ffff }\n  theme_colour:{  tags: thread_4  , value: 0x65ffcbff }\n  theme_colour:{  tags: thread_5  , value: 0xff9819ff }\n  theme_colour:{  tags: thread_6  , value: 0x9932ffff }\n  theme_colour:{  tags: thread_7  , value: 0x65ff4cff }\n  theme_colour:{  tags: thread_unwound  , value: 0xb2ccd8ff }\n  theme_colour:{  tags: thread_error  , value: 0xb23219ff }\n  theme_colour:{  tags: breakpoint  , value: 0xa72911ff }\n  theme_colour:{  tags: \"floating background\"  , value: 0x1b1b1baf }\n  theme_colour:{  tags: \"floating background alt\"  , value: 0x0000005f }\n  theme_colour:{  tags: \"floating background fresh\"  , value: 0x31393d5f }\n  theme_colour:{  tags: \"floating border\"  , value: 0xbfbfbf1f }\n  theme_colour:{  tags: \"floating scroll_bar background\"  , value: 0x3b3b3b5f }\n  theme_colour:{  tags: \"floating scroll_bar border\"  , value: 0x5f5f5f5f }\n  theme_colour:{  tags: \"scroll_bar background\"  , value: 0x2b2b2bff }\n  theme_colour:{  tags: \"scroll_bar border\"  , value: 0x3f3f3fff }\n  theme_colour:{  tags: \"implicit background\"  , value: 0x00000000 }\n  theme_colour:{  tags: \"implicit border\"  , value: 0x00000000 }\n  theme_colour:{  tags: \"hollow background\"  , value: 0x00000000 }\n  theme_colour:{  tags: \"hollow border\"  , value: 0xffffff1f }\n  theme_colour:{  tags: \"tab background\"  , value: 0x333333ff }\n  theme_colour:{  tags: \"tab border\"  , value: 0x7160e8ff }\n  theme_colour:{  tags: \"tab inactive background\"  , value: 0x171717ff }\n  theme_colour:{  tags: \"tab inactive border\"  , value: 0x3e4c57ff }\n  theme_colour:{  tags: \"tab auto background\"  , value: 0x3f386dff }\n  theme_colour:{  tags: \"tab auto border\"  , value: 0x7160e8ff }\n  theme_colour:{  tags: \"tab auto inactive background\"  , value: 0x2f2633ff }\n  theme_colour:{  tags: \"tab auto inactive border\"  , value: 0x685073ff }\n  theme_colour:{  tags: \"drop_site background\"  , value: 0xffffff05 }\n  theme_colour:{  tags: \"drop_site border\"  , value: 0xffffff0f }\n}\n"),
-    Str8Lit("theme:\n{\n  theme_colour:{tags: background, value: 0xffffffff}\n  theme_colour:{tags: \"alt background\", value: 0xefefefff}\n  theme_colour:{tags: \"pop background\", value: 0xe3eaf2ff}\n                                                                         theme_colour:{tags: \"fresh background\", value: 0xeccbbeff}\n  theme_colour:{tags: \"match background\", value: 0xedcbf9ff}\n  theme_colour:{tags: border, value: 0xe7e7e7ff}\n  theme_colour:{tags: text, value: 0xff}\n  theme_colour:{tags: \"weak text\", value: 0x353535ff}\n  theme_colour:{tags: \"good text\", value: 0x32a852ff}\n  theme_colour:{tags: \"neutral text\", value: 0x3a90bbff}\n  theme_colour:{tags: \"bad text\", value: 0xcf5242ff}\n  theme_colour:{tags: hover, value: 0xa7ffff}\n  theme_colour:{tags: \"focus overlay\", value: 0x8eff3f}\n  theme_colour:{tags: \"focus border\", value: 0x8effff}\n  theme_colour:{tags: cursor, value: 0xff}\n  theme_colour:{tags: selection, value: 0x56aaff77}\n  theme_colour:{tags: \"inactive background\", value: 0x17}\n  theme_colour:{tags: drop_shadow, value: 0xe7b27}\n  theme_colour:{tags: \"good_pop background\", value: 0x21a43dff}\n  theme_colour:{tags: \"good_pop border\", value: 0x21a43dff}\n  theme_colour:{tags: \"good_pop hover\", value: 0xe3f5d3ff}\n  theme_colour:{tags: \"good_pop weak text\", value: 0xe3f5d3ff}\n  theme_colour:{tags: \"good_pop text\", value: 0xe3f5d3ff}\n  theme_colour:{tags: \"bad_pop background\", value: 0xcb3f23ff}\n  theme_colour:{tags: \"bad_pop text\", value: 0xffcdc4ff}\n  theme_colour:{tags: \"bad_pop text weak\", value: 0xffcdc4ff}\n  theme_colour:{tags: \"bad_pop hover\", value: 0xff825cff}\n  theme_colour:{tags: code_default, value: 0x000000ff}\n  theme_colour:{tags: code_symbol, value: 0x74531fff}\n  theme_colour:{tags: code_type, value: 0x2b91afff}\n  theme_colour:{tags: code_local, value: 0x1f377fff}\n  theme_colour:{tags: code_register, value: 0x8a1bffff}\n  theme_colour:{tags: code_keyword, value: 0x0000ffff}\n  theme_colour:{tags: code_delimiter_or_operator, value: 0x767676ff}\n  theme_colour:{tags: code_numeric, value: 0xff}\n  theme_colour:{tags: code_numeric_alt_digit_group, value: 0x1d1d1dff}\n  theme_colour:{tags: code_string, value: 0xa61515ff}\n  theme_colour:{tags: code_meta, value: 0x808080ff}\n  theme_colour:{tags: code_comment, value: 0x008000ff}\n  theme_colour:{tags: line_info_0, value: 0xb5d9c8ff}\n  theme_colour:{tags: line_info_1, value: 0xa9c1d0ff}\n  theme_colour:{tags: line_info_2, value: 0x99abc5ff}\n  theme_colour:{tags: line_info_3, value: 0xc6bcd5ff}\n  theme_colour:{tags: thread_0, value: 0xffb141ff}\n  theme_colour:{tags: thread_1, value: 0x66c407ff}\n  theme_colour:{tags: thread_unwound, value: 0x67b3d7ff}\n  theme_colour:{tags: thread_error, value: 0xff2900ff}\n  theme_colour:{tags: breakpoint, value: 0xff2800ff}\n  theme_colour:{tags: \"floating background\", value: 0xffffffff}\n  theme_colour:{tags: \"floating background alt\", value: 0x11}\n  theme_colour:{tags: \"floating background fresh\", value: 0xa0c2d318}\n  theme_colour:{tags: \"floating border\", value: 0x50}\n  theme_colour:{tags: \"floating scroll_bar background\", value: 0x3b3b3b5f}\n  theme_colour:{tags: \"floating scroll_bar border\", value: 0x5f5f5f5f}\n  theme_colour:{tags: \"menu_bar background\", value: 0xccd5f0ff}\n  theme_colour:{tags: \"menu_bar border\", value: 0xbabdc3ff}\n  theme_colour:{tags: \"scroll_bar background\", value: 0xe4e4e4ff}\n  theme_colour:{tags: \"implicit background\", value: 0x00000000}\n  theme_colour:{tags: \"implicit border\", value: 0x00000000}\n  theme_colour:{tags: \"hollow background\", value: 0x00000000}\n  theme_colour:{tags: \"hollow border\", value: 0xffffff1f}\n  theme_colour:{tags: \"tab background\", value: 0xf5cc84ff}\n  theme_colour:{tags: \"tab border\", value: 0xae7718ff}\n  theme_colour:{tags: \"tab inactive background\", value: 0x3b4f81ff}\n  theme_colour:{tags: \"tab inactive text\", value: 0xffffffff}\n  theme_colour:{tags: \"tab inactive border\", value: 0x3b4f81ff}\n  theme_colour:{tags: \"tab auto background\", value: 0xe99595ff}\n  theme_colour:{tags: \"tab auto border\", value: 0xff6262ff}\n  theme_colour:{tags: \"tab auto inactive background\", value: 0xac6060ff}\n  theme_colour:{tags: \"tab auto inactive border\", value: 0xff6262ff}\n  theme_colour:{tags: \"drop_site background\", value: 0xffffff05}\n  theme_colour:{tags: \"drop_site border\", value: 0xa7ffff}\n}\n"),
-    Str8Lit("theme:\n{\n  theme_colour:{tags: background, value: 0x002a35ff}\n  theme_colour:{tags: \"alt background\", value: 0x053542ff}\n  theme_colour:{tags: \"pop background\", value: 0x355b6eff}\n                                                                         theme_colour:{tags: \"fresh background\", value: 0x31393dff}\n  theme_colour:{tags: \"match background\", value: 0x31393dff}\n  theme_colour:{tags: border, value: 0x65166ff}\n  theme_colour:{tags: text, value: 0xeee8d5ff}\n  theme_colour:{tags: \"weak text\", value: 0x93a1a1ff}\n  theme_colour:{tags: \"good text\", value: 0x32a852ff}\n  theme_colour:{tags: \"neutral text\", value: 0x3a90bbff}\n  theme_colour:{tags: \"bad text\", value: 0xcf5242ff}\n  theme_colour:{tags: hover, value: 0xca4b16ff}\n  theme_colour:{tags: \"focus overlay\", value: 0xca4b151f}\n  theme_colour:{tags: \"focus border\", value: 0xca4b16ff}\n  theme_colour:{tags: cursor, value: 0xca4b16ff}\n  theme_colour:{tags: selection, value: 0x99ccff0f}\n  theme_colour:{tags: \"inactive background\", value: 0x0000002f}\n  theme_colour:{tags: drop_shadow, value: 0x0000007f}\n  theme_colour:{tags: \"good_pop background\", value: 0x5f8700ff}\n  theme_colour:{tags: \"good_pop border\", value: 0x5f8700ff}\n  theme_colour:{tags: \"bad_pop background\", value: 0x810000ff}\n  theme_colour:{tags: code_default, value: 0x839496ff}\n  theme_colour:{tags: code_symbol, value: 0xb3880eff}\n  theme_colour:{tags: code_type, value: 0xb3880eff}\n  theme_colour:{tags: code_local, value: 0xeee8d5ff}\n  theme_colour:{tags: code_register, value: 0xeee8d5ff}\n  theme_colour:{tags: code_keyword, value: 0x849804ff}\n  theme_colour:{tags: code_delimiter_or_operator, value: 0x839496ff}\n  theme_colour:{tags: code_numeric, value: 0x2aa198ff}\n  theme_colour:{tags: code_numeric_alt_digit_group, value: 0x19766bff}\n  theme_colour:{tags: code_string, value: 0x2aa198ff}\n  theme_colour:{tags: code_meta, value: 0xca4b16ff}\n  theme_colour:{tags: code_comment, value: 0x586e75ff}\n  theme_colour:{tags: line_info_0, value: 0x4f3022ff}\n  theme_colour:{tags: line_info_1, value: 0x4f3e15ff}\n  theme_colour:{tags: line_info_2, value: 0x434e2aff}\n  theme_colour:{tags: line_info_3, value: 0x36241fff}\n  theme_colour:{tags: thread_0, value: 0xffcb7fff}\n  theme_colour:{tags: thread_1, value: 0xb2ff65ff}\n  theme_colour:{tags: thread_unwound, value: 0xb2ccd8ff}\n  theme_colour:{tags: thread_error, value: 0xb23219ff}\n  theme_colour:{tags: breakpoint, value: 0xa72911ff}\n  theme_colour:{tags: \"floating background\", value: 0x2a3574}\n  theme_colour:{tags: \"floating background alt\", value: 0x4f}\n  theme_colour:{tags: \"floating background fresh\", value: 0x31393d5f}\n  theme_colour:{tags: \"floating scroll_bar background\", value: 0x53542ff}\n  theme_colour:{tags: \"scroll_bar background\", value: 0x53542ff}\n  theme_colour:{tags: \"implicit background\", value: 0x00000000}\n  theme_colour:{tags: \"implicit border\", value: 0x00000000}\n  theme_colour:{tags: \"hollow background\", value: 0x00000000}\n  theme_colour:{tags: \"hollow border\", value: 0xffffff1f}\n  theme_colour:{tags: \"tab background\", value: 0x586e75ff}\n  theme_colour:{tags: \"tab border\", value: 0x90abb3ff}\n  theme_colour:{tags: \"tab inactive background\", value: 0x0}\n  theme_colour:{tags: \"tab inactive border\", value: 0x33494fff}\n  theme_colour:{tags: \"tab auto background\", value: 0x565ed2ff}\n  theme_colour:{tags: \"tab auto border\", value: 0xa2a6dfff}\n  theme_colour:{tags: \"tab auto inactive background\", value: 0}\n  theme_colour:{tags: \"tab auto inactive border\", value: 0x595fbcff}\n  theme_colour:{tags: \"drop_site background\", value: 0xffffff05}\n  theme_colour:{tags: \"drop_site border\", value: 0xffffff0f}\n}\n"),
-    Str8Lit("theme:\n{\n  theme_colour:{tags: background, value: 0xfdf6e3ff}\n  theme_colour:{tags: \"alt background\", value: 0xeee8d5ff}\n  theme_colour:{tags: \"pop background\", value: 0x29a19890}\n                                                                         theme_colour:{tags: \"fresh background\", value: 0xf7d38dff}\n  theme_colour:{tags: \"match background\", value: 0xdcddddff}\n  theme_colour:{tags: border, value: 0xd1ccbdff}\n  theme_colour:{tags: \"weak text\", value: 0x93a1a1ff}\n  theme_colour:{tags: text, value: 0x657b323ff}\n  theme_colour:{tags: \"good text\", value: 0x32a852ff}\n  theme_colour:{tags: \"neutral text\", value: 0x3a90bbff}\n  theme_colour:{tags: \"bad text\", value: 0xcf5242ff}\n  theme_colour:{tags: hover, value: 0xca4b16ff}\n  theme_colour:{tags: \"focus overlay\", value: 0xca4b1454}\n  theme_colour:{tags: \"focus border\", value: 0xca4b16ff}\n  theme_colour:{tags: cursor, value: 0xca4b16ff}\n  theme_colour:{tags: selection, value: 0x8594a264}\n  theme_colour:{tags: \"inactive background\", value: 0x14}\n  theme_colour:{tags: drop_shadow, value: 0x3a}\n  theme_colour:{tags: \"good_pop background\", value: 0xd1e99aff}\n  theme_colour:{tags: \"good_pop border\", value: 0xd1e99aff}\n  theme_colour:{tags: \"bad_pop background\", value: 0xd26c6cff}\n  theme_colour:{tags: \"bad_pop border\", value: 0xd26c6cff}\n  theme_colour:{tags: \"bad_pop weak text\", value: 0xffffffff}\n  theme_colour:{tags: \"bad_pop text\", value: 0xffffffff}\n  theme_colour:{tags: code_default, value: 0x839496ff}\n  theme_colour:{tags: code_symbol, value: 0xb3880eff}\n  theme_colour:{tags: code_type, value: 0xb3880eff}\n  theme_colour:{tags: code_local, value: 0x657b323ff}\n  theme_colour:{tags: code_register, value: 0x947298ff}\n  theme_colour:{tags: code_keyword, value: 0x849804ff}\n  theme_colour:{tags: code_delimiter_or_operator, value: 0x839496ff}\n  theme_colour:{tags: code_numeric, value: 0x2aa198ff}\n  theme_colour:{tags: code_numeric_alt_digit_group, value: 0x19766bff}\n  theme_colour:{tags: code_string, value: 0x2aa198ff}\n  theme_colour:{tags: code_meta, value: 0xca4b16ff}\n  theme_colour:{tags: code_comment, value: 0x586e75ff}\n  theme_colour:{tags: line_info_0, value: 0xeee1dbff}\n  theme_colour:{tags: line_info_1, value: 0xe5d5b1ff}\n  theme_colour:{tags: line_info_2, value: 0xd9e8b6ff}\n  theme_colour:{tags: line_info_3, value: 0xf5d5ccff}\n  theme_colour:{tags: thread_0, value: 0xffa100ff}\n  theme_colour:{tags: thread_1, value: 0x6edd00ff}\n  theme_colour:{tags: thread_unwound, value: 0x708f9eff}\n  theme_colour:{tags: thread_error, value: 0xff5231ff}\n  theme_colour:{tags: breakpoint, value: 0xff411dff}\n  theme_colour:{tags: \"floating background\", value: 0xfdf6e3b1}\n  theme_colour:{tags: \"floating background alt\", value: 0x22}\n  theme_colour:{tags: \"floating background fresh\", value: 0xf7d38dff}\n  theme_colour:{tags: \"scroll_bar background\", value: 0xeee6d0ff}\n  theme_colour:{tags: \"scroll_bar floating background\", value: 0xd5ccb5ff}\n  theme_colour:{tags: \"implicit background\", value: 0x00000000}\n  theme_colour:{tags: \"implicit border\", value: 0x00000000}\n  theme_colour:{tags: \"hollow background\", value: 0x00000000}\n  theme_colour:{tags: \"hollow border\", value: 0xffffff1f}\n  theme_colour:{tags: \"tab background\", value: 0xfdf6e3ff}\n  theme_colour:{tags: \"tab inactive background\", value: 0xe0d6bbff}\n  theme_colour:{tags: \"tab auto background\", value: 0xf5cfe1ff}\n  theme_colour:{tags: \"tab auto border\", value: 0xa2a6dfff}\n  theme_colour:{tags: \"tab auto inactive background\", value: 0xc8a5b5ff}\n  theme_colour:{tags: \"tab auto inactive border\", value: 0x595fbcff}\n  theme_colour:{tags: \"drop_site background\", value: 0x29a19890}\n  theme_colour:{tags: \"drop_site border\", value: 0x81ddd690}\n}\n"),
-    Str8Lit("theme:\n{\n  theme_colour:{tags: background, value: 0x0c0c0cff}\n  theme_colour:{tags: \"alt background\", value: 0x161616ff}\n  theme_colour:{tags: \"pop background\", value: 0x355b6eff}\n                                                                         theme_colour:{tags: \"fresh background\", value: 0x31393dff}\n  theme_colour:{tags: \"match background\", value: 0x31393dff}\n  theme_colour:{tags: border, value: 0x404040ff}\n  theme_colour:{tags: text, value: 0xcac1b6ff}\n  theme_colour:{tags: \"weak text\", value: 0xa08563ff}\n  theme_colour:{tags: \"good text\", value: 0x32a852ff}\n  theme_colour:{tags: \"neutral text\", value: 0x3a90bbff}\n  theme_colour:{tags: \"bad text\", value: 0xcf5242ff}\n  theme_colour:{tags: hover, value: 0xffffffff}\n  theme_colour:{tags: \"focus overlay\", value: 0x7485971e}\n  theme_colour:{tags: \"focus border\", value: 0x5e6b79ff}\n  theme_colour:{tags: cursor, value: 0x00ee00ff}\n  theme_colour:{tags: selection, value: 0x99ccff0f}\n  theme_colour:{tags: \"inactive background\", value: 0x0000002f}\n  theme_colour:{tags: drop_shadow, value: 0x0000007f}\n  theme_colour:{tags: \"good_pop background\", value: 0x2c5b36ff}\n  theme_colour:{tags: \"good_pop border\", value: 0x568761ff}\n  theme_colour:{tags: \"good_pop hover\", value: 0xe3f5d3ff}\n  theme_colour:{tags: \"good_pop weak text\", value: 0xe3f5d3ff}\n  theme_colour:{tags: \"bad_pop background\", value: 0x803425ff}\n  theme_colour:{tags: \"bad_pop hover\", value: 0xff825cff}\n  theme_colour:{tags: code_default, value: 0xa08563ff}\n  theme_colour:{tags: code_symbol, value: 0xcc5735ff}\n  theme_colour:{tags: code_type, value: 0xd8a51cff}\n  theme_colour:{tags: code_local, value: 0xd6b995ff}\n  theme_colour:{tags: code_register, value: 0xc04047ff}\n  theme_colour:{tags: code_keyword, value: 0xac7b0aff}\n  theme_colour:{tags: code_delimiter_or_operator, value: 0x907553ff}\n  theme_colour:{tags: code_numeric, value: 0x6b32e23f}\n  theme_colour:{tags: code_numeric_alt_digit_group, value: 0x4f681cff}\n  theme_colour:{tags: code_string, value: 0x6b32e23f}\n  theme_colour:{tags: code_meta, value: 0xdab98fff}\n  theme_colour:{tags: code_comment, value: 0x686868ff}\n  theme_colour:{tags: line_info_0, value: 0x4f3022ff}\n  theme_colour:{tags: line_info_1, value: 0x4f3e15ff}\n  theme_colour:{tags: line_info_2, value: 0x434e2aff}\n  theme_colour:{tags: line_info_3, value: 0x36241fff}\n  theme_colour:{tags: thread_0, value: 0xffcb7fff}\n  theme_colour:{tags: thread_1, value: 0xb2ff65ff}\n  theme_colour:{tags: thread_unwound, value: 0xb2ccd8ff}\n  theme_colour:{tags: thread_error, value: 0xb23219ff}\n  theme_colour:{tags: breakpoint, value: 0xa72911ff}\n  theme_colour:{tags: \"floating background\", value: 0x18181980}\n  theme_colour:{tags: \"floating background alt\", value: 0x0000005f}\n  theme_colour:{tags: \"floating background fresh\", value: 0x31393d5f}\n  theme_colour:{tags: \"floating border\", value: 0xbfbfbf1f}\n  theme_colour:{tags: \"floating scroll_bar background\", value: 0x3b3b3b5f}\n  theme_colour:{tags: \"floating scroll_bar border\", value: 0x5f5f5f5f}\n  theme_colour:{tags: \"menu_bar background\", value: 0x1f1f27ff}\n  theme_colour:{tags: \"menu_bar border\", value: 0x3d3d47ff}\n  theme_colour:{tags: \"scroll_bar background\", value: 0x2b2b2bff}\n  theme_colour:{tags: \"scroll_bar border\", value: 0x3f3f3fff}\n  theme_colour:{tags: \"implicit background\", value: 0x00000000}\n  theme_colour:{tags: \"implicit border\", value: 0x00000000}\n  theme_colour:{tags: \"hollow background\", value: 0x00000000}\n  theme_colour:{tags: \"hollow border\", value: 0xffffff1f}\n  theme_colour:{tags: \"tab background\", value: 0x1f1f27ff}\n  theme_colour:{tags: \"tab border\", value: 0x3d3d47ff}\n  theme_colour:{tags: \"tab text\", value: 0xca9301ff}\n  theme_colour:{tags: \"tab text weak\", value: 0x8c690eff}\n  theme_colour:{tags: \"tab inactive background\", value: 0x171718ff}\n  theme_colour:{tags: \"tab inactive border\", value: 0x1f1f27ff}\n  theme_colour:{tags: \"tab auto background\", value: 0x243b38ff}\n  theme_colour:{tags: \"tab auto border\", value: 0x478980ff}\n  theme_colour:{tags: \"tab auto inactive background\", value: 0x102623ff}\n  theme_colour:{tags: \"tab auto inactive border\", value: 0x1e5850ff}\n  theme_colour:{tags: \"drop_site background\", value: 0xffffff05}\n  theme_colour:{tags: \"drop_site border\", value: 0xffffff0f}\n}\n"),
-    Str8Lit("theme:\n{\n  theme_colour:{tags: background, value: 0x042327ff}\n  theme_colour:{tags: \"alt background\", value: 0x011b1fff}\n  theme_colour:{tags: \"pop background\", value: 0x355b6eff}\n  theme_colour:{tags: \"pop text\", value: 0xbad7e6ff}\n                 theme_colour:{tags: \"fresh background\", value: 0x31393dff}\n  theme_colour:{tags: \"match background\", value: 0x31393dff}\n  theme_colour:{tags: border, value: 0x334d50ff}\n  theme_colour:{tags: text, value: 0xdad3beff}\n  theme_colour:{tags: \"weak text\", value: 0xb0a688ff}\n  theme_colour:{tags: \"good text\", value: 0x32a852ff}\n  theme_colour:{tags: \"neutral text\", value: 0x3a90bbff}\n  theme_colour:{tags: \"bad text\", value: 0xcf5242ff}\n  theme_colour:{tags: \"menu_bar good text\", value: 0x2a8242ff}\n  theme_colour:{tags: \"menu_bar neutral text\", value: 0x5681ff}\n  theme_colour:{tags: \"menu_bar bad text\", value: 0xa21200ff}\n  theme_colour:{tags: \"menu_bar weak text\", value: 0x313131ff}\n  theme_colour:{tags: \"menu_bar bad_pop text weak\", value: 0xffffffff}\n  theme_colour:{tags: hover, value: 0xffffffff}\n  theme_colour:{tags: \"focus overlay\", value: 0x86e08e20}\n  theme_colour:{tags: \"focus border\", value: 0x86e08fff}\n  theme_colour:{tags: cursor, value: 0x86e08fff}\n  theme_colour:{tags: selection, value: 0x99ccff0f}\n  theme_colour:{tags: \"inactive background\", value: 0x0000002f}\n  theme_colour:{tags: drop_shadow, value: 0x0000007f}\n  theme_colour:{tags: \"good_pop background\", value: 0x2c5b36ff}\n  theme_colour:{tags: \"good_pop border\", value: 0x568761ff}\n  theme_colour:{tags: \"good_pop hover\", value: 0xe3f5d3ff}\n  theme_colour:{tags: \"good_pop weak text\", value: 0xe3f5d3ff}\n  theme_colour:{tags: \"bad_pop background\", value: 0x803425ff}\n  theme_colour:{tags: \"bad_pop hover\", value: 0xff825cff}\n  theme_colour:{tags: code_default, value: 0xbdb395ff}\n  theme_colour:{tags: code_symbol, value: 0xcbe0f5ff}\n  theme_colour:{tags: code_type, value: 0xcbe0f5ff}\n  theme_colour:{tags: code_local, value: 0xd9cfb3ff}\n  theme_colour:{tags: code_register, value: 0xb7afd5ff}\n  theme_colour:{tags: code_keyword, value: 0x9de3c0ff}\n  theme_colour:{tags: code_delimiter_or_operator, value: 0x767676ff}\n  theme_colour:{tags: code_numeric, value: 0x2ca198ff}\n  theme_colour:{tags: code_numeric_alt_digit_group, value: 0x217770ff}\n  theme_colour:{tags: code_string, value: 0x2ca198ff}\n  theme_colour:{tags: code_meta, value: 0xB0FFB0ff}\n  theme_colour:{tags: code_comment, value: 0x31b72cff}\n  theme_colour:{tags: line_info_0, value: 0x4f3022ff}\n  theme_colour:{tags: line_info_1, value: 0x4f3e15ff}\n  theme_colour:{tags: line_info_2, value: 0x434e2aff}\n  theme_colour:{tags: line_info_3, value: 0x36241fff}\n  theme_colour:{tags: thread_0, value: 0xffcb7fff}\n  theme_colour:{tags: thread_1, value: 0xb2ff65ff}\n  theme_colour:{tags: thread_unwound, value: 0xb2ccd8ff}\n  theme_colour:{tags: thread_error, value: 0xb23219ff}\n  theme_colour:{tags: breakpoint, value: 0xa72911ff}\n  theme_colour:{tags: \"floating background\", value: 0x3232792}\n  theme_colour:{tags: \"floating background alt\", value: 0x0000005f}\n  theme_colour:{tags: \"floating background fresh\", value: 0x31393d5f}\n  theme_colour:{tags: \"floating scroll_bar background\", value: 0xe363bff}\n  theme_colour:{tags: \"menu_bar background\", value: 0xb59e7aff}\n  theme_colour:{tags: \"menu_bar text\", value: 0xff}\n  theme_colour:{tags: \"menu_bar border\", value: 0x947d5aff}\n  theme_colour:{tags: \"scroll_bar background\", value: 0xe363bff}\n  theme_colour:{tags: \"implicit background\", value: 0x00000000}\n  theme_colour:{tags: \"implicit border\", value: 0x00000000}\n  theme_colour:{tags: \"hollow background\", value: 0x00000000}\n  theme_colour:{tags: \"hollow border\", value: 0xffffff1f}\n  theme_colour:{tags: \"tab background\", value: 0x13533aff}\n  theme_colour:{tags: \"tab border\", value: 0x6c9182ff}\n  theme_colour:{tags: \"tab inactive background\", value: 0x0}\n  theme_colour:{tags: \"tab inactive border\", value: 0x947d5a6c}\n  theme_colour:{tags: \"tab auto background\", value: 0x5b3939ff}\n  theme_colour:{tags: \"tab auto border\", value: 0x875c5cff}\n  theme_colour:{tags: \"tab auto inactive background\", value: 0x251b1bff}\n  theme_colour:{tags: \"tab auto inactive border\", value: 0x563d3dff}\n  theme_colour:{tags: \"drop_site background\", value: 0xffffff05}\n  theme_colour:{tags: \"drop_site border\", value: 0xffffff0f}\n}\n"),
-    Str8Lit("theme:\n{\n  theme_colour:{tags: background, value: 0x0c0c0cff}\n  theme_colour:{tags: \"alt background\", value: 0x131313ff}\n  theme_colour:{tags: \"pop background\", value: 0x004c00ff}\n                                                                         theme_colour:{tags: \"fresh background\", value: 0x004c00ff}\n  theme_colour:{tags: \"match background\", value: 0x4c00ff}\n  theme_colour:{tags: border, value: 0x272727ff}\n  theme_colour:{tags: text, value: 0x90b080ff}\n  theme_colour:{tags: \"weak text\", value: 0x6b3245fff}\n  theme_colour:{tags: \"menu_bar background\", value: 0x888888ff}\n  theme_colour:{tags: \"menu_bar text\", value: 0x20202ff}\n  theme_colour:{tags: \"menu_bar text weak\", value: 0x525252ff}\n  theme_colour:{tags: \"good text\", value: 0x32a852ff}\n  theme_colour:{tags: \"neutral text\", value: 0x3a90bbff}\n  theme_colour:{tags: \"bad text\", value: 0xcf5242ff}\n  theme_colour:{tags: hover, value: 0xee00ff}\n  theme_colour:{tags: \"focus overlay\", value: 0xee0012}\n  theme_colour:{tags: \"focus border\", value: 0x00ee00ff}\n  theme_colour:{tags: cursor, value: 0x00ee00ff}\n  theme_colour:{tags: selection, value: 0x99ccff0f}\n  theme_colour:{tags: \"inactive background\", value: 0x0000002f}\n  theme_colour:{tags: drop_shadow, value: 0x0000007f}\n  theme_colour:{tags: \"good_pop background\", value: 0x4900ff}\n  theme_colour:{tags: \"good_pop border\", value: 0x4900ff}\n  theme_colour:{tags: \"bad_pop background\", value: 0x430b00ff}\n  theme_colour:{tags: code_default, value: 0x90b080ff}\n  theme_colour:{tags: code_symbol, value: 0xbfd9b2ff}\n  theme_colour:{tags: code_type, value: 0xbfd9b2ff}\n  theme_colour:{tags: code_local, value: 0xbfd9b2ff}\n  theme_colour:{tags: code_register, value: 0xb324cffff}\n  theme_colour:{tags: code_keyword, value: 0xd08f1fff}\n  theme_colour:{tags: code_delimiter_or_operator, value: 0x90b080ff}\n  theme_colour:{tags: code_numeric, value: 0x50ff2fff}\n  theme_colour:{tags: code_numeric_alt_digit_group, value: 0x30af18ff}\n  theme_colour:{tags: code_string, value: 0x50ff2fff}\n  theme_colour:{tags: code_meta, value: 0x90b080ff}\n  theme_colour:{tags: code_comment, value: 0x1f90f0ff}\n  theme_colour:{tags: line_info_0, value: 0xa253dff}\n  theme_colour:{tags: line_info_1, value: 0x9103dff}\n  theme_colour:{tags: line_info_2, value: 0x1e083dff}\n  theme_colour:{tags: line_info_3, value: 0x1e083dff}\n  theme_colour:{tags: thread_0, value: 0xd08f1fff}\n  theme_colour:{tags: thread_1, value: 0x1ea5d0ff}\n  theme_colour:{tags: thread_unwound, value: 0xb2ccd8ff}\n  theme_colour:{tags: thread_error, value: 0xb23219ff}\n  theme_colour:{tags: breakpoint, value: 0xa72911ff}\n  theme_colour:{tags: \"scroll_bar background\", value: 0x1d1d1dff}\n  theme_colour:{tags: \"implicit background\", value: 0x00000000}\n  theme_colour:{tags: \"implicit border\", value: 0x00000000}\n  theme_colour:{tags: \"hollow background\", value: 0x00000000}\n  theme_colour:{tags: \"hollow border\", value: 0xffffff1f}\n  theme_colour:{tags: \"tab background\", value: 0x15490cff}\n  theme_colour:{tags: \"tab border\", value: 0x15490cff}\n  theme_colour:{tags: \"tab text\", value: 0x90b080ff}\n  theme_colour:{tags: \"tab text weak\", value: 0x90b080ff}\n  theme_colour:{tags: \"tab inactive background\", value: 0x21321eff}\n  theme_colour:{tags: \"tab inactive border\", value: 0x21321eff}\n  theme_colour:{tags: \"tab auto background\", value: 0x674f3eff}\n  theme_colour:{tags: \"tab auto border\", value: 0x674f3eff}\n  theme_colour:{tags: \"tab auto inactive background\", value: 0x47382eff}\n  theme_colour:{tags: \"tab auto inactive border\", value: 0x47382eff}\n  theme_colour:{tags: \"drop_site background\", value: 0xffffff05}\n  theme_colour:{tags: \"drop_site border\", value: 0xffffff0f}\n}\n"),
-    Str8Lit("theme:\n{\n  theme_colour:{tags: background, value: 0x1b1f22ff}\n  theme_colour:{tags: \"alt background\", value: 0x232929ff}\n  theme_colour:{tags: \"pop background\", value: 0x2f4838ff}\n                                                                         theme_colour:{tags: \"fresh background\", value: 0x31393dff}\n  theme_colour:{  tags: \"match background\"  , value: 0x31393dff }\n  theme_colour:{  tags: border  , value: 0x485347ff }\n  theme_colour:{  tags: text  , value: 0xffffffff }\n  theme_colour:{  tags: \"weak text\"  , value: 0xa2a2a2ff }\n  theme_colour:{  tags: \"good text\"  , value: 0x32a852ff }\n  theme_colour:{  tags: \"neutral text\"  , value: 0x3a90bbff }\n  theme_colour:{  tags: \"bad text\"  , value: 0xcf5242ff }\n  theme_colour:{  tags: hover  , value: 0xffffffff }\n  theme_colour:{  tags: \"focus overlay\"  , value: 0xfda20012 }\n  theme_colour:{  tags: \"focus border\"  , value: 0xfda200ff }\n  theme_colour:{  tags: cursor  , value: 0x8aff00ff }\n  theme_colour:{  tags: selection  , value: 0x99ccff0f }\n  theme_colour:{  tags: \"inactive background\"  , value: 0x0 }\n  theme_colour:{  tags: drop_shadow  , value: 0x0000007f }\n  theme_colour:{  tags: \"good_pop background\"  , value: 0x2c5b36ff }\n  theme_colour:{  tags: \"good_pop border\"  , value: 0x568761ff }\n  theme_colour:{  tags: \"good_pop hover\"  , value: 0xe3f5d3ff }\n  theme_colour:{  tags: \"good_pop weak text\"  , value: 0xe3f5d3ff }\n  theme_colour:{  tags: \"bad_pop background\"  , value: 0x803425ff }\n  theme_colour:{  tags: \"bad_pop hover\"  , value: 0xff825cff }\n  theme_colour:{  tags: code_default  , value: 0xad8b69ff }\n  theme_colour:{  tags: code_symbol  , value: 0x87ad6aff }\n  theme_colour:{  tags: code_type  , value: 0xb67474ff }\n  theme_colour:{  tags: code_local  , value: 0xe9bf95ff }\n  theme_colour:{  tags: code_register  , value: 0xa688b2ff }\n  theme_colour:{  tags: code_keyword  , value: 0xe49e17ff }\n  theme_colour:{  tags: code_delimiter_or_operator  , value: 0x795e43ff }\n  theme_colour:{  tags: code_numeric  , value: 0x98b19eff }\n  theme_colour:{  tags: code_numeric_alt_digit_group  , value: 0x688b71ff }\n  theme_colour:{  tags: code_string  , value: 0x98b19eff }\n  theme_colour:{  tags: code_meta  , value: 0xad5979ff }\n  theme_colour:{  tags: code_comment  , value: 0x52675dff }\n  theme_colour:{  tags: line_info_0  , value: 0x4f3022ff }\n  theme_colour:{  tags: line_info_1  , value: 0x4f3e15ff }\n  theme_colour:{  tags: line_info_2  , value: 0x434e2aff }\n  theme_colour:{  tags: line_info_3  , value: 0x36241fff }\n  theme_colour:{  tags: line_info_4  , value: 0x4f3022ff }\n  theme_colour:{  tags: line_info_5  , value: 0x4f3e15ff }\n  theme_colour:{  tags: line_info_6  , value: 0x434e2aff }\n  theme_colour:{  tags: line_info_7  , value: 0x36241fff }\n  theme_colour:{  tags: thread_0  , value: 0xffc258ff }\n  theme_colour:{  tags: thread_1  , value: 0x82d331ff }\n  theme_colour:{  tags: thread_2  , value: 0xff99e5ff }\n  theme_colour:{  tags: thread_3  , value: 0x6598ffff }\n  theme_colour:{  tags: thread_4  , value: 0x65ffcbff }\n  theme_colour:{  tags: thread_5  , value: 0xff9819ff }\n  theme_colour:{  tags: thread_6  , value: 0x9932ffff }\n  theme_colour:{  tags: thread_7  , value: 0x65ff4cff }\n  theme_colour:{  tags: thread_unwound  , value: 0xb2ccd8ff }\n  theme_colour:{  tags: thread_error  , value: 0xb23219ff }\n  theme_colour:{  tags: breakpoint  , value: 0xa72911ff }\n  theme_colour:{  tags: \"floating background\"  , value: 0x1b1f2276 }\n  theme_colour:{  tags: \"floating background alt\"  , value: 0x0000005f }\n  theme_colour:{  tags: \"floating background fresh\"  , value: 0x31393d5f }\n  theme_colour:{  tags: \"floating border\"  , value: 0xbfbfbf1f }\n  theme_colour:{  tags: \"floating scroll_bar background\"  , value: 0x3b3b3b5f }\n  theme_colour:{  tags: \"floating scroll_bar border\"  , value: 0x5f5f5f5f }\n  theme_colour:{  tags: \"menu_bar background\"  , value: 0x243d32ff }\n  theme_colour:{  tags: \"menu_bar border\"  , value: 0x597b63ff }\n  theme_colour:{  tags: \"scroll_bar background\"  , value: 0x232929ff }\n  theme_colour:{  tags: \"scroll_bar border\"  , value: 0x3c4a3fff }\n  theme_colour:{  tags: \"implicit background\"  , value: 0x00000000 }\n  theme_colour:{  tags: \"implicit border\"  , value: 0x00000000 }\n  theme_colour:{  tags: \"hollow background\"  , value: 0x00000000 }\n  theme_colour:{  tags: \"hollow border\"  , value: 0xffffff1f }\n  theme_colour:{  tags: \"tab background\"  , value: 0x243d32ff }\n  theme_colour:{  tags: \"tab border\"  , value: 0x597b63ff }\n  theme_colour:{  tags: \"tab inactive background\"  , value: 0x30383eff }\n  theme_colour:{  tags: \"tab inactive border\"  , value: 0x6b7680ff }\n  theme_colour:{  tags: \"tab auto background\"  , value: 0x30636dff }\n  theme_colour:{  tags: \"tab auto border\"  , value: 0x768f94ff }\n  theme_colour:{  tags: \"tab auto inactive background\"  , value: 0x2f2633ff }\n  theme_colour:{  tags: \"tab auto inactive border\"  , value: 0x685073ff }\n  theme_colour:{  tags: \"drop_site background\"  , value: 0xffffff05 }\n  theme_colour:{  tags: \"drop_site border\"  , value: 0xffffff0f }\n}\n"),
-    Str8Lit("theme:\n{\n  theme_colour:{tags: background, value: 0x000080ff}\n                                                                theme_colour:{tags: \"pop background\", value: 0x008080ff}\n                                                                         theme_colour:{tags: \"fresh background\", value: 0x31393dff}\n  theme_colour:{tags: \"match background\", value: 0x31393dff}\n  theme_colour:{tags: border, value: 0x8080ff}\n  theme_colour:{tags: text, value: 0xffffffff}\n  theme_colour:{tags: \"weak text\", value: 0xffffffff}\n  theme_colour:{tags: \"good text\", value: 0x00ff00ff}\n  theme_colour:{tags: \"neutral text\", value: 0x00ffffff}\n  theme_colour:{tags: \"bad text\", value: 0xff0000ff}\n  theme_colour:{tags: hover, value: 0xffffffff}\n  theme_colour:{tags: \"focus overlay\", value: 0xffff0012}\n  theme_colour:{tags: \"focus border\", value: 0xffff00ff}\n  theme_colour:{tags: cursor, value: 0xffff00ff}\n  theme_colour:{tags: selection, value: 0xffff0018}\n  theme_colour:{tags: \"inactive background\", value: 0x0000002f}\n  theme_colour:{tags: drop_shadow, value: 0x0000007f}\n  theme_colour:{tags: \"good_pop background\", value: 0x6c17ff}\n  theme_colour:{tags: \"good_pop border\", value: 0x6c17ff}\n  theme_colour:{tags: \"bad_pop background\", value: 0xff0000ff}\n  theme_colour:{tags: code_default, value: 0xffffffff}\n  theme_colour:{tags: code_symbol, value: 0xffffff}\n  theme_colour:{tags: code_type, value: 0x00ff00ff}\n  theme_colour:{tags: code_local, value: 0x00ffffff}\n  theme_colour:{tags: code_register, value: 0xff00ffff}\n  theme_colour:{tags: code_keyword, value: 0xffffffff}\n  theme_colour:{tags: code_delimiter_or_operator, value: 0xffffffff}\n  theme_colour:{tags: code_numeric, value: 0xffff00ff}\n  theme_colour:{tags: code_numeric_alt_digit_group, value: 0xffff00ff}\n  theme_colour:{tags: code_string, value: 0xffff00ff}\n  theme_colour:{tags: code_meta, value: 0xff0000ff}\n  theme_colour:{tags: code_comment, value: 0x008080ff}\n  theme_colour:{tags: line_info_0, value: 0x8080ff}\n  theme_colour:{tags: line_info_1, value: 0x800080ff}\n  theme_colour:{tags: line_info_2, value: 0x800000ff}\n  theme_colour:{tags: line_info_3, value: 0x08000ff}\n  theme_colour:{tags: thread_0, value: 0xffff00ff}\n  theme_colour:{tags: thread_1, value: 0x00ff00ff}\n  theme_colour:{tags: thread_unwound, value: 0x00ffffff}\n  theme_colour:{tags: thread_error, value: 0xff0000ff}\n  theme_colour:{tags: breakpoint, value: 0xff0000ff}\n  theme_colour:{tags: \"menu_bar background\", value: 0x008080ff}\n  theme_colour:{tags: \"menu_bar border\", value: 0x8080ff}\n  theme_colour:{tags: \"scroll_bar background\", value: 0x008080ff}\n  theme_colour:{tags: \"implicit background\", value: 0x00000000}\n  theme_colour:{tags: \"implicit border\", value: 0x00000000}\n  theme_colour:{tags: \"hollow background\", value: 0x00000000}\n  theme_colour:{tags: \"hollow border\", value: 0xffffff1f}\n  theme_colour:{tags: \"tab background\", value: 0x8080ff}\n  theme_colour:{tags: \"tab border\", value: 0x8080ff}\n  theme_colour:{tags: \"tab inactive background\", value:0}\n  theme_colour:{tags: \"tab auto background\", value: 0x800000ff}\n  theme_colour:{tags: \"tab auto border\", value: 0x8080ff}\n  theme_colour:{tags: \"tab auto inactive background\", value: 0x300000ff}\n  theme_colour:{tags: \"tab auto inactive border\", value: 0x8080ff}\n  theme_colour:{tags: \"drop_site background\", value: 0x80ff}\n  theme_colour:{tags: \"drop_site border\", value: 0xffffff}\n}\n"),
-    Str8Lit("theme:\n{\n  theme_colour:{tags: background, value: 0x0a0e14ff}\n  theme_colour:{tags: \"alt background\", value: 0x131721ff}\n  theme_colour:{tags: \"pop background\", value: 0x27374eff}\n                                                                         theme_colour:{tags: \"fresh background\", value: 0x1f2430ff}\n  theme_colour: {tags:\"match background\", value: 0x1f2430ff }\n  theme_colour: {tags:\"border\", value: 0x393F4Cff }\n  theme_colour: {tags:\"text\", value: 0xb3b1adff }\n  theme_colour: {tags:\"weak text\", value: 0x5c6773ff }\n  theme_colour: {tags:\"good text\", value: 0xc2d94cff }\n  theme_colour: {tags:\"neutral text\", value: 0x59c2ffff }\n  theme_colour: {tags:\"bad text\", value: 0xf07178ff }\n  theme_colour: {tags:\"hover\", value: 0xe6e4e1ff }\n  theme_colour: {tags:\"focus overlay\", value: 0xffb45418 }\n  theme_colour: {tags:\"focus border\", value: 0xffb454ff }\n  theme_colour: {tags:\"cursor\", value: 0xffb454ff }\n  theme_colour: {tags:\"selection\", value: 0x27374e40 }\n  theme_colour: {tags:\"inactive background\", value: 0x0000002f }\n  theme_colour: {tags:\"drop_shadow\", value: 0x0000007f }\n  theme_colour: {tags:\"good_pop background\", value: 0x3e572dff }\n  theme_colour: {tags:\"good_pop border\", value: 0x67894eff }\n  theme_colour: {tags:\"good_pop hover\", value: 0xe6e4e1ff }\n  theme_colour: {tags:\"good_pop weak text\", value: 0xb3b1adff }\n  theme_colour: {tags:\"bad_pop background\", value: 0x783a3fff }\n  theme_colour: {tags:\"bad_pop hover\", value: 0xe6e4e1ff }\n  theme_colour: {tags:\"code_default\", value: 0xb3b1adff }\n  theme_colour: {tags:\"code_symbol\", value: 0x59c2ffff }\n  theme_colour: {tags:\"code_type\", value: 0xe6b450ff }\n  theme_colour: {tags:\"code_local\", value: 0x95e6cbff }\n  theme_colour: {tags:\"code_register\", value: 0xd2a6ffff }\n  theme_colour: {tags:\"code_keyword\", value: 0xff7733ff }\n  theme_colour: {tags:\"code_delimiter_or_operator\", value: 0xe6e4e1ff }\n  theme_colour: {tags:\"code_numeric\", value: 0xd2a6ffff }\n  theme_colour: {tags:\"code_numeric_alt_digit_group\", value: 0xa885ccff }\n  theme_colour: {tags:\"code_string\", value: 0xc2d94cff }\n  theme_colour: {tags:\"code_meta\", value: 0xf07178ff }\n  theme_colour: {tags:\"code_comment\", value: 0x5c6773ff }\n  theme_colour: {tags:\"line_info_0\", value: 0x252b36ff }\n  theme_colour: {tags:\"line_info_1\", value: 0x2b2536ff }\n  theme_colour: {tags:\"line_info_2\", value: 0x25362bff }\n  theme_colour: {tags:\"line_info_3\", value: 0x362525ff }\n  theme_colour: {tags:\"line_info_4\", value: 0x252b36ff }\n  theme_colour: {tags:\"line_info_5\", value: 0x2b2536ff }\n  theme_colour: {tags:\"line_info_6\", value: 0x25362bff }\n  theme_colour: {tags:\"line_info_7\", value: 0x362525ff }\n  theme_colour: {tags:\"thread_0\", value: 0xff7733ff }\n  theme_colour: {tags:\"thread_1\", value: 0xc2d94Cff }\n  theme_colour: {tags:\"thread_2\", value: 0xd2a6ffff }\n  theme_colour: {tags:\"thread_3\", value: 0x59c2ffff }\n  theme_colour: {tags:\"thread_4\", value: 0x95e6cbff }\n  theme_colour: {tags:\"thread_5\", value: 0xe6b450ff }\n  theme_colour: {tags:\"thread_6\", value: 0xf07178ff }\n  theme_colour: {tags:\"thread_7\", value: 0xffb454ff }\n  theme_colour: {tags:\"thread_unwound\", value: 0x5c6773ff }\n  theme_colour: {tags:\"thread_error\", value: 0xf07178ff }\n  theme_colour: {tags:\"breakpoint\", value: 0xf07178ff }\n  theme_colour: {tags:\"floating background\", value: 0x0a0e14cc }\n  theme_colour: {tags:\"floating background alt\", value: 0x131721cc }\n  theme_colour: {tags:\"floating background fresh\", value: 0x1f2430cc }\n  theme_colour: {tags:\"floating border\", value: 0x393f4c7f }\n  theme_colour: {tags:\"floating scroll_bar background\", value: 0x1f24307f }\n  theme_colour: {tags:\"floating scroll_bar border\", value: 0x393f4c7f }\n  theme_colour: {tags:\"menu_bar background\", value: 0x131721ff }\n  theme_colour: {tags:\"menu_bar border\", value: 0x393f4cff }\n  theme_colour: {tags:\"scroll_bar background\", value: 0x1f2430ff }\n  theme_colour: {tags:\"scroll_bar border\", value: 0x393f4cff }\n  theme_colour: {tags:\"implicit background\", value: 0x00000000 }\n  theme_colour: {tags:\"implicit border\", value: 0x00000000 }\n  theme_colour: {tags:\"hollow background\", value: 0x00000000 }\n  theme_colour: {tags:\"hollow border\", value: 0xb3b1ad1f }\n  theme_colour: {tags:\"tab background\", value: 0xffb454ff }\n  theme_colour: {tags:\"tab border\", value: 0xd99a48ff }\n  theme_colour: {tags:\"tab text\", value: 0x0a0e14ff }\n  theme_colour: {tags:\"tab inactive background\", value: 0x131721ff }\n  theme_colour: {tags:\"tab inactive border\", value: 0x393f4cff }\n  theme_colour: {tags:\"tab auto background\", value: 0x59c2ffff }\n  theme_colour: {tags:\"tab auto border\", value: 0x4a9fd9ff }\n  theme_colour: {tags:\"tab auto inactive background\", value: 0x1a2c3bff }\n  theme_colour: {tags:\"tab auto inactive border\", value: 0x2d4a63ff }\n  theme_colour: {tags:\"drop_site background\", value: 0xffb4540f }\n  theme_colour: {tags:\"drop_site border\", value: 0xffb4542f }\n  theme_colour:{tags: curve_0, value: 0x59c2ffff}\n  theme_colour:{tags: curve_1, value: 0xffb454ff}\n  theme_colour:{tags: curve_2, value: 0xc2d94cff}\n  theme_colour:{tags: curve_3, value: 0xf07178ff}\n  theme_colour:{tags: curve_4, value: 0xd2a6ffff}\n  theme_colour:{tags: curve_5, value: 0x95e6cbff}\n  theme_colour:{tags: curve_6, value: 0xffee99ff}\n  theme_colour:{tags: curve_7, value: 0xf29668ff}\n}\n"),
-    Str8Lit("theme:\n{\n  theme_colour:{tags: background, value: 0x282828ff}\n  theme_colour:{tags: \"alt background\", value: 0x32302fff}\n  theme_colour:{tags: \"pop background\", value: 0x504945ff}\n  theme_colour:{tags: \"fresh background\", value: 0x3c3836ff}\n  theme_colour:{tags: \"match background\", value: 0x3c3836ff}\n  theme_colour:{tags: border, value: 0x504945ff}\n  theme_colour:{tags: text, value: 0xebdbb2ff}\n  theme_colour:{tags: \"weak text\", value: 0xa89984ff}\n  theme_colour:{tags: \"good text\", value: 0xb8bb26ff}\n  theme_colour:{tags: \"neutral text\", value: 0x83a598ff}\n  theme_colour:{tags: \"bad text\", value: 0xfb4934ff}\n  theme_colour:{tags: hover, value: 0xfbf1c7ff}\n  theme_colour:{tags: \"focus overlay\", value: 0xfabd2f1c}\n  theme_colour:{tags: \"focus border\", value: 0xfabd2fff}\n  theme_colour:{tags: cursor, value: 0xfe8019ff}\n  theme_colour:{tags: selection, value: 0xd3869b30}\n  theme_colour:{tags: \"inactive background\", value: 0x0000002f}\n  theme_colour:{tags: drop_shadow, value: 0x0000007f}\n  theme_colour:{tags: \"good_pop background\", value: 0x3a4a2eff}\n  theme_colour:{tags: \"good_pop border\", value: 0x79740eff}\n  theme_colour:{tags: \"good_pop hover\", value: 0xe3f5d3ff}\n  theme_colour:{tags: \"good_pop weak text\", value: 0xe3f5d3ff}\n  theme_colour:{tags: \"bad_pop background\", value: 0x5a1f1aff}\n  theme_colour:{tags: \"bad_pop hover\", value: 0xfb4934ff}\n  theme_colour:{tags: code_default, value: 0xebdbb2ff}\n  theme_colour:{tags: code_symbol, value: 0x83a598ff}\n  theme_colour:{tags: code_type, value: 0xfabd2fff}\n  theme_colour:{tags: code_local, value: 0x8ec07cff}\n  theme_colour:{tags: code_register, value: 0xd3869bff}\n  theme_colour:{tags: code_keyword, value: 0xfb4934ff}\n  theme_colour:{tags: code_delimiter_or_operator, value: 0xa89984ff}\n  theme_colour:{tags: code_numeric, value: 0xd3869bff}\n  theme_colour:{tags: code_numeric_alt_digit_group, value: 0xb16286ff}\n  theme_colour:{tags: code_string, value: 0xb8bb26ff}\n  theme_colour:{tags: code_meta, value: 0xfe8019ff}\n  theme_colour:{tags: code_comment, value: 0x928374ff}\n  theme_colour:{tags: line_info_0, value: 0x4a3622ff}\n  theme_colour:{tags: line_info_1, value: 0x4a3e15ff}\n  theme_colour:{tags: line_info_2, value: 0x3e4a2aff}\n  theme_colour:{tags: line_info_3, value: 0x3a2820ff}\n  theme_colour:{tags: line_info_4, value: 0x4a3622ff}\n  theme_colour:{tags: line_info_5, value: 0x4a3e15ff}\n  theme_colour:{tags: line_info_6, value: 0x3e4a2aff}\n  theme_colour:{tags: line_info_7, value: 0x3a2820ff}\n  theme_colour:{tags: thread_0, value: 0xfabd2fff}\n  theme_colour:{tags: thread_1, value: 0xb8bb26ff}\n  theme_colour:{tags: thread_2, value: 0xd3869bff}\n  theme_colour:{tags: thread_3, value: 0x83a598ff}\n  theme_colour:{tags: thread_4, value: 0x8ec07cff}\n  theme_colour:{tags: thread_5, value: 0xfe8019ff}\n  theme_colour:{tags: thread_6, value: 0xb16286ff}\n  theme_colour:{tags: thread_7, value: 0x689d6aff}\n  theme_colour:{tags: thread_unwound, value: 0xa89984ff}\n  theme_colour:{tags: thread_error, value: 0xcc241dff}\n  theme_colour:{tags: breakpoint, value: 0xcc241dff}\n  theme_colour:{tags: \"floating background\", value: 0x282828c8}\n  theme_colour:{tags: \"floating background alt\", value: 0x1d20218c}\n  theme_colour:{tags: \"floating background fresh\", value: 0x3c38365f}\n  theme_colour:{tags: \"floating border\", value: 0xa899841f}\n  theme_colour:{tags: \"floating scroll_bar background\", value: 0x3b3b3b5f}\n  theme_colour:{tags: \"floating scroll_bar border\", value: 0x5f5f5f5f}\n  theme_colour:{tags: \"menu_bar background\", value: 0x3c3836ff}\n  theme_colour:{tags: \"menu_bar border\", value: 0x504945ff}\n  theme_colour:{tags: \"scroll_bar background\", value: 0x32302fff}\n  theme_colour:{tags: \"scroll_bar border\", value: 0x504945ff}\n  theme_colour:{tags: \"implicit background\", value: 0x00000000}\n  theme_colour:{tags: \"implicit border\", value: 0x00000000}\n  theme_colour:{tags: \"hollow background\", value: 0x00000000}\n  theme_colour:{tags: \"hollow border\", value: 0xffffff1f}\n  theme_colour:{tags: \"tab background\", value: 0x504945ff}\n  theme_colour:{tags: \"tab border\", value: 0x7c6f64ff}\n  theme_colour:{tags: \"tab inactive background\", value: 0x32302fff}\n  theme_colour:{tags: \"tab inactive border\", value: 0x504945ff}\n  theme_colour:{tags: \"tab auto background\", value: 0x5a3c3cff}\n  theme_colour:{tags: \"tab auto border\", value: 0xcc241dff}\n  theme_colour:{tags: \"tab auto inactive background\", value: 0x2c2222ff}\n  theme_colour:{tags: \"tab auto inactive border\", value: 0x7c2828ff}\n  theme_colour:{tags: \"drop_site background\", value: 0xffffff05}\n  theme_colour:{tags: \"drop_site border\", value: 0xffffff0f}\n}\n"),
-    Str8Lit("theme:\n{\n  theme_colour:{tags: background, value: 0x1a1b26ff}\n  theme_colour:{tags: \"alt background\", value: 0x16161eff}\n  theme_colour:{tags: \"pop background\", value: 0x292e42ff}\n  theme_colour:{tags: \"fresh background\", value: 0x24283bff}\n  theme_colour:{tags: \"match background\", value: 0x292e42ff}\n  theme_colour:{tags: border, value: 0x2c3147ff}\n  theme_colour:{tags: text, value: 0xc0caf5ff}\n  theme_colour:{tags: \"weak text\", value: 0xa9b1d6ff}\n  theme_colour:{tags: \"good text\", value: 0x9ece6aff}\n  theme_colour:{tags: \"neutral text\", value: 0x7aa2f7ff}\n  theme_colour:{tags: \"bad text\", value: 0xf7768eff}\n  theme_colour:{tags: hover, value: 0xffffffff}\n  theme_colour:{tags: \"focus overlay\", value: 0x7aa2f71c}\n  theme_colour:{tags: \"focus border\", value: 0x7aa2f7ff}\n  theme_colour:{tags: cursor, value: 0xc0caf5ff}\n  theme_colour:{tags: selection, value: 0x7aa2f733}\n  theme_colour:{tags: \"inactive background\", value: 0x0000002f}\n  theme_colour:{tags: drop_shadow, value: 0x0000007f}\n  theme_colour:{tags: \"good_pop background\", value: 0x1f3d3aff}\n  theme_colour:{tags: \"good_pop border\", value: 0x73daca80}\n  theme_colour:{tags: \"good_pop hover\", value: 0xe3f5d3ff}\n  theme_colour:{tags: \"good_pop weak text\", value: 0xe3f5d3ff}\n  theme_colour:{tags: \"bad_pop background\", value: 0x4a1d2bff}\n  theme_colour:{tags: \"bad_pop hover\", value: 0xf7768eff}\n  theme_colour:{tags: code_default, value: 0xc0caf5ff}\n  theme_colour:{tags: code_symbol, value: 0x7dcfffff}\n  theme_colour:{tags: code_type, value: 0x2ac3deff}\n  theme_colour:{tags: code_local, value: 0xa9b1d6ff}\n  theme_colour:{tags: code_register, value: 0xbb9af7ff}\n  theme_colour:{tags: code_keyword, value: 0xbb9af7ff}\n  theme_colour:{tags: code_delimiter_or_operator, value: 0x89ddffff}\n  theme_colour:{tags: code_numeric, value: 0xff9e64ff}\n  theme_colour:{tags: code_numeric_alt_digit_group, value: 0xb8723bff}\n  theme_colour:{tags: code_string, value: 0x9ece6aff}\n  theme_colour:{tags: code_meta, value: 0xf7768eff}\n  theme_colour:{tags: code_comment, value: 0x565f89ff}\n  theme_colour:{tags: line_info_0, value: 0x2a2632ff}\n  theme_colour:{tags: line_info_1, value: 0x332b1eff}\n  theme_colour:{tags: line_info_2, value: 0x1f2e22ff}\n  theme_colour:{tags: line_info_3, value: 0x2e1f23ff}\n  theme_colour:{tags: line_info_4, value: 0x2a2632ff}\n  theme_colour:{tags: line_info_5, value: 0x332b1eff}\n  theme_colour:{tags: line_info_6, value: 0x1f2e22ff}\n  theme_colour:{tags: line_info_7, value: 0x2e1f23ff}\n  theme_colour:{tags: thread_0, value: 0xff9e64ff}\n  theme_colour:{tags: thread_1, value: 0x9ece6aff}\n  theme_colour:{tags: thread_2, value: 0xbb9af7ff}\n  theme_colour:{tags: thread_3, value: 0x7aa2f7ff}\n  theme_colour:{tags: thread_4, value: 0x7dcfffff}\n  theme_colour:{tags: thread_5, value: 0xe0af68ff}\n  theme_colour:{tags: thread_6, value: 0xf7768eff}\n  theme_colour:{tags: thread_7, value: 0x73daca0ff}\n  theme_colour:{tags: thread_unwound, value: 0x565f89ff}\n  theme_colour:{tags: thread_error, value: 0xf7768eff}\n  theme_colour:{tags: breakpoint, value: 0xdb4b4bff}\n  theme_colour:{tags: \"floating background\", value: 0x1a1b26c8}\n  theme_colour:{tags: \"floating background alt\", value: 0x13131a8c}\n  theme_colour:{tags: \"floating background fresh\", value: 0x24283b5f}\n  theme_colour:{tags: \"floating border\", value: 0x7aa2f72f}\n  theme_colour:{tags: \"floating scroll_bar background\", value: 0x3b3b3b5f}\n  theme_colour:{tags: \"floating scroll_bar border\", value: 0x5f5f5f5f}\n  theme_colour:{tags: \"menu_bar background\", value: 0x16161eff}\n  theme_colour:{tags: \"menu_bar border\", value: 0x2c3147ff}\n  theme_colour:{tags: \"scroll_bar background\", value: 0x1a1b26ff}\n  theme_colour:{tags: \"scroll_bar border\", value: 0x2c3147ff}\n  theme_colour:{tags: \"implicit background\", value: 0x00000000}\n  theme_colour:{tags: \"implicit border\", value: 0x00000000}\n  theme_colour:{tags: \"hollow background\", value: 0x00000000}\n  theme_colour:{tags: \"hollow border\", value: 0xffffff1f}\n  theme_colour:{tags: \"tab background\", value: 0x7aa2f7ff}\n  theme_colour:{tags: \"tab border\", value: 0x5a82c7ff}\n  theme_colour:{tags: \"tab inactive background\", value: 0x16161eff}\n  theme_colour:{tags: \"tab inactive border\", value: 0x2c3147ff}\n  theme_colour:{tags: \"tab auto background\", value: 0x2d2541ff}\n  theme_colour:{tags: \"tab auto border\", value: 0xbb9af7ff}\n  theme_colour:{tags: \"tab auto inactive background\", value: 0x1a1727ff}\n  theme_colour:{tags: \"tab auto inactive border\", value: 0x5a4682ff}\n  theme_colour:{tags: \"drop_site background\", value: 0xffffff05}\n  theme_colour:{tags: \"drop_site border\", value: 0xffffff0f}\n}\n"),
-    Str8Lit("theme:\n{\n  theme_colour:{tags: background, value: 0x282a36ff}\n  theme_colour:{tags: \"alt background\", value: 0x21222cff}\n  theme_colour:{tags: \"pop background\", value: 0x44475aff}\n  theme_colour:{tags: \"fresh background\", value: 0x343746ff}\n  theme_colour:{tags: \"match background\", value: 0x44475aff}\n  theme_colour:{tags: border, value: 0x44475aff}\n  theme_colour:{tags: text, value: 0xf8f8f2ff}\n  theme_colour:{tags: \"weak text\", value: 0xb8b9c2ff}\n  theme_colour:{tags: \"good text\", value: 0x50fa7bff}\n  theme_colour:{tags: \"neutral text\", value: 0x8be9fdff}\n  theme_colour:{tags: \"bad text\", value: 0xff5555ff}\n  theme_colour:{tags: hover, value: 0xffffffff}\n  theme_colour:{tags: \"focus overlay\", value: 0xbd93f91c}\n  theme_colour:{tags: \"focus border\", value: 0xbd93f9ff}\n  theme_colour:{tags: cursor, value: 0xf8f8f2ff}\n  theme_colour:{tags: selection, value: 0xbd93f933}\n  theme_colour:{tags: \"inactive background\", value: 0x0000002f}\n  theme_colour:{tags: drop_shadow, value: 0x0000007f}\n  theme_colour:{tags: \"good_pop background\", value: 0x234d2eff}\n  theme_colour:{tags: \"good_pop border\", value: 0x50fa7b80}\n  theme_colour:{tags: \"good_pop hover\", value: 0xe3f5d3ff}\n  theme_colour:{tags: \"good_pop weak text\", value: 0xe3f5d3ff}\n  theme_colour:{tags: \"bad_pop background\", value: 0x5a1d24ff}\n  theme_colour:{tags: \"bad_pop hover\", value: 0xff5555ff}\n  theme_colour:{tags: code_default, value: 0xf8f8f2ff}\n  theme_colour:{tags: code_symbol, value: 0x8be9fdff}\n  theme_colour:{tags: code_type, value: 0x8be9fdff}\n  theme_colour:{tags: code_local, value: 0xf8f8f2ff}\n  theme_colour:{tags: code_register, value: 0xbd93f9ff}\n  theme_colour:{tags: code_keyword, value: 0xff79c6ff}\n  theme_colour:{tags: code_delimiter_or_operator, value: 0xff79c6ff}\n  theme_colour:{tags: code_numeric, value: 0xbd93f9ff}\n  theme_colour:{tags: code_numeric_alt_digit_group, value: 0x8a6dc1ff}\n  theme_colour:{tags: code_string, value: 0xf1fa8cff}\n  theme_colour:{tags: code_meta, value: 0xffb86cff}\n  theme_colour:{tags: code_comment, value: 0x6272a4ff}\n  theme_colour:{tags: line_info_0, value: 0x3a2c2cff}\n  theme_colour:{tags: line_info_1, value: 0x3a3624ff}\n  theme_colour:{tags: line_info_2, value: 0x253a2eff}\n  theme_colour:{tags: line_info_3, value: 0x2e253aff}\n  theme_colour:{tags: line_info_4, value: 0x3a2c2cff}\n  theme_colour:{tags: line_info_5, value: 0x3a3624ff}\n  theme_colour:{tags: line_info_6, value: 0x253a2eff}\n  theme_colour:{tags: line_info_7, value: 0x2e253aff}\n  theme_colour:{tags: thread_0, value: 0xffb86cff}\n  theme_colour:{tags: thread_1, value: 0x50fa7bff}\n  theme_colour:{tags: thread_2, value: 0xff79c6ff}\n  theme_colour:{tags: thread_3, value: 0x8be9fdff}\n  theme_colour:{tags: thread_4, value: 0xbd93f9ff}\n  theme_colour:{tags: thread_5, value: 0xf1fa8cff}\n  theme_colour:{tags: thread_6, value: 0xff5555ff}\n  theme_colour:{tags: thread_7, value: 0x6272a4ff}\n  theme_colour:{tags: thread_unwound, value: 0x6272a4ff}\n  theme_colour:{tags: thread_error, value: 0xff5555ff}\n  theme_colour:{tags: breakpoint, value: 0xff5555ff}\n  theme_colour:{tags: \"floating background\", value: 0x282a36c8}\n  theme_colour:{tags: \"floating background alt\", value: 0x1c1d258c}\n  theme_colour:{tags: \"floating background fresh\", value: 0x343746af}\n  theme_colour:{tags: \"floating border\", value: 0xbd93f92f}\n  theme_colour:{tags: \"floating scroll_bar background\", value: 0x3b3b3b5f}\n  theme_colour:{tags: \"floating scroll_bar border\", value: 0x5f5f5f5f}\n  theme_colour:{tags: \"menu_bar background\", value: 0x21222cff}\n  theme_colour:{tags: \"menu_bar border\", value: 0x44475aff}\n  theme_colour:{tags: \"scroll_bar background\", value: 0x21222cff}\n  theme_colour:{tags: \"scroll_bar border\", value: 0x44475aff}\n  theme_colour:{tags: \"implicit background\", value: 0x00000000}\n  theme_colour:{tags: \"implicit border\", value: 0x00000000}\n  theme_colour:{tags: \"hollow background\", value: 0x00000000}\n  theme_colour:{tags: \"hollow border\", value: 0xffffff1f}\n  theme_colour:{tags: \"tab background\", value: 0xbd93f9ff}\n  theme_colour:{tags: \"tab border\", value: 0x9779cdff}\n  theme_colour:{tags: \"tab inactive background\", value: 0x21222cff}\n  theme_colour:{tags: \"tab inactive border\", value: 0x44475aff}\n  theme_colour:{tags: \"tab auto background\", value: 0x4a3a52ff}\n  theme_colour:{tags: \"tab auto border\", value: 0xff79c6ff}\n  theme_colour:{tags: \"tab auto inactive background\", value: 0x2a212eff}\n  theme_colour:{tags: \"tab auto inactive border\", value: 0x8b3f6dff}\n  theme_colour:{tags: \"drop_site background\", value: 0xffffff05}\n  theme_colour:{tags: \"drop_site border\", value: 0xffffff0f}\n}\n"),
-    Str8Lit("theme:\n{\n  theme_colour:{tags: background, value: 0x2e3440ff}\n  theme_colour:{tags: \"alt background\", value: 0x3b4252ff}\n  theme_colour:{tags: \"pop background\", value: 0x434c5eff}\n  theme_colour:{tags: \"fresh background\", value: 0x3b4252ff}\n  theme_colour:{tags: \"match background\", value: 0x434c5eff}\n  theme_colour:{tags: border, value: 0x4c566aff}\n  theme_colour:{tags: text, value: 0xeceff4ff}\n  theme_colour:{tags: \"weak text\", value: 0xd8dee9ff}\n  theme_colour:{tags: \"good text\", value: 0xa3be8cff}\n  theme_colour:{tags: \"neutral text\", value: 0x88c0d0ff}\n  theme_colour:{tags: \"bad text\", value: 0xbf616aff}\n  theme_colour:{tags: hover, value: 0xeceff4ff}\n  theme_colour:{tags: \"focus overlay\", value: 0x88c0d01c}\n  theme_colour:{tags: \"focus border\", value: 0x88c0d0ff}\n  theme_colour:{tags: cursor, value: 0xd8dee9ff}\n  theme_colour:{tags: selection, value: 0x434c5e80}\n  theme_colour:{tags: \"inactive background\", value: 0x0000002f}\n  theme_colour:{tags: drop_shadow, value: 0x0000007f}\n  theme_colour:{tags: \"good_pop background\", value: 0x3a4a3aff}\n  theme_colour:{tags: \"good_pop border\", value: 0xa3be8c80}\n  theme_colour:{tags: \"good_pop hover\", value: 0xe3f5d3ff}\n  theme_colour:{tags: \"good_pop weak text\", value: 0xe3f5d3ff}\n  theme_colour:{tags: \"bad_pop background\", value: 0x4a2c30ff}\n  theme_colour:{tags: \"bad_pop hover\", value: 0xbf616aff}\n  theme_colour:{tags: code_default, value: 0xd8dee9ff}\n  theme_colour:{tags: code_symbol, value: 0x8fbcbbff}\n  theme_colour:{tags: code_type, value: 0x8fbcbbff}\n  theme_colour:{tags: code_local, value: 0xd8dee9ff}\n  theme_colour:{tags: code_register, value: 0xb48eadff}\n  theme_colour:{tags: code_keyword, value: 0x81a1c1ff}\n  theme_colour:{tags: code_delimiter_or_operator, value: 0x81a1c1ff}\n  theme_colour:{tags: code_numeric, value: 0xb48eadff}\n  theme_colour:{tags: code_numeric_alt_digit_group, value: 0x8a6f87ff}\n  theme_colour:{tags: code_string, value: 0xa3be8cff}\n  theme_colour:{tags: code_meta, value: 0xd08770ff}\n  theme_colour:{tags: code_comment, value: 0x616e88ff}\n  theme_colour:{tags: line_info_0, value: 0x3e342aff}\n  theme_colour:{tags: line_info_1, value: 0x3e3624ff}\n  theme_colour:{tags: line_info_2, value: 0x34402aff}\n  theme_colour:{tags: line_info_3, value: 0x2e2a3aff}\n  theme_colour:{tags: line_info_4, value: 0x3e342aff}\n  theme_colour:{tags: line_info_5, value: 0x3e3624ff}\n  theme_colour:{tags: line_info_6, value: 0x34402aff}\n  theme_colour:{tags: line_info_7, value: 0x2e2a3aff}\n  theme_colour:{tags: thread_0, value: 0xd08770ff}\n  theme_colour:{tags: thread_1, value: 0xa3be8cff}\n  theme_colour:{tags: thread_2, value: 0xb48eadff}\n  theme_colour:{tags: thread_3, value: 0x81a1c1ff}\n  theme_colour:{tags: thread_4, value: 0x88c0d0ff}\n  theme_colour:{tags: thread_5, value: 0xebcb8bff}\n  theme_colour:{tags: thread_6, value: 0xbf616aff}\n  theme_colour:{tags: thread_7, value: 0x8fbcbbff}\n  theme_colour:{tags: thread_unwound, value: 0x4c566aff}\n  theme_colour:{tags: thread_error, value: 0xbf616aff}\n  theme_colour:{tags: breakpoint, value: 0xbf616aff}\n  theme_colour:{tags: \"floating background\", value: 0x2e3440c8}\n  theme_colour:{tags: \"floating background alt\", value: 0x242832af}\n  theme_colour:{tags: \"floating background fresh\", value: 0x3b42525f}\n  theme_colour:{tags: \"floating border\", value: 0x88c0d02f}\n  theme_colour:{tags: \"floating scroll_bar background\", value: 0x3b3b3b5f}\n  theme_colour:{tags: \"floating scroll_bar border\", value: 0x5f5f5f5f}\n  theme_colour:{tags: \"menu_bar background\", value: 0x3b4252ff}\n  theme_colour:{tags: \"menu_bar border\", value: 0x4c566aff}\n  theme_colour:{tags: \"scroll_bar background\", value: 0x3b4252ff}\n  theme_colour:{tags: \"scroll_bar border\", value: 0x4c566aff}\n  theme_colour:{tags: \"implicit background\", value: 0x00000000}\n  theme_colour:{tags: \"implicit border\", value: 0x00000000}\n  theme_colour:{tags: \"hollow background\", value: 0x00000000}\n  theme_colour:{tags: \"hollow border\", value: 0xffffff1f}\n  theme_colour:{tags: \"tab background\", value: 0x88c0d0ff}\n  theme_colour:{tags: \"tab border\", value: 0x5e81acff}\n  theme_colour:{tags: \"tab inactive background\", value: 0x3b4252ff}\n  theme_colour:{tags: \"tab inactive border\", value: 0x4c566aff}\n  theme_colour:{tags: \"tab auto background\", value: 0x4a3a4eff}\n  theme_colour:{tags: \"tab auto border\", value: 0xb48eadff}\n  theme_colour:{tags: \"tab auto inactive background\", value: 0x2c252eff}\n  theme_colour:{tags: \"tab auto inactive border\", value: 0x6a4d68ff}\n  theme_colour:{tags: \"drop_site background\", value: 0xffffff05}\n  theme_colour:{tags: \"drop_site border\", value: 0xffffff0f}\n}\n"),
-    Str8Lit("theme:\n{\n  theme_colour:{tags: background, value: 0x1e1e2eff}\n  theme_colour:{tags: \"alt background\", value: 0x181825ff}\n  theme_colour:{tags: \"pop background\", value: 0x313244ff}\n  theme_colour:{tags: \"fresh background\", value: 0x313244ff}\n  theme_colour:{tags: \"match background\", value: 0x45475aff}\n  theme_colour:{tags: border, value: 0x45475aff}\n  theme_colour:{tags: text, value: 0xcdd6f4ff}\n  theme_colour:{tags: \"weak text\", value: 0xa6adc8ff}\n  theme_colour:{tags: \"good text\", value: 0xa6e3a1ff}\n  theme_colour:{tags: \"neutral text\", value: 0x89b4faff}\n  theme_colour:{tags: \"bad text\", value: 0xf38ba8ff}\n  theme_colour:{tags: hover, value: 0xffffffff}\n  theme_colour:{tags: \"focus overlay\", value: 0xcba6f71c}\n  theme_colour:{tags: \"focus border\", value: 0xcba6f7ff}\n  theme_colour:{tags: cursor, value: 0xf5e0dcff}\n  theme_colour:{tags: selection, value: 0x585b7033}\n  theme_colour:{tags: \"inactive background\", value: 0x0000002f}\n  theme_colour:{tags: drop_shadow, value: 0x0000007f}\n  theme_colour:{tags: \"good_pop background\", value: 0x2d3a2cff}\n  theme_colour:{tags: \"good_pop border\", value: 0xa6e3a180}\n  theme_colour:{tags: \"good_pop hover\", value: 0xe3f5d3ff}\n  theme_colour:{tags: \"good_pop weak text\", value: 0xe3f5d3ff}\n  theme_colour:{tags: \"bad_pop background\", value: 0x4a1d2eff}\n  theme_colour:{tags: \"bad_pop hover\", value: 0xf38ba8ff}\n  theme_colour:{tags: code_default, value: 0xcdd6f4ff}\n  theme_colour:{tags: code_symbol, value: 0x89dceeff}\n  theme_colour:{tags: code_type, value: 0xf9e2afff}\n  theme_colour:{tags: code_local, value: 0xcdd6f4ff}\n  theme_colour:{tags: code_register, value: 0xcba6f7ff}\n  theme_colour:{tags: code_keyword, value: 0xcba6f7ff}\n  theme_colour:{tags: code_delimiter_or_operator, value: 0x94e2d5ff}\n  theme_colour:{tags: code_numeric, value: 0xfab387ff}\n  theme_colour:{tags: code_numeric_alt_digit_group, value: 0xb07f4dff}\n  theme_colour:{tags: code_string, value: 0xa6e3a1ff}\n  theme_colour:{tags: code_meta, value: 0xf5c2e7ff}\n  theme_colour:{tags: code_comment, value: 0x6c7086ff}\n  theme_colour:{tags: line_info_0, value: 0x3a2e2aff}\n  theme_colour:{tags: line_info_1, value: 0x3a3624ff}\n  theme_colour:{tags: line_info_2, value: 0x2e3a2cff}\n  theme_colour:{tags: line_info_3, value: 0x2e253aff}\n  theme_colour:{tags: line_info_4, value: 0x3a2e2aff}\n  theme_colour:{tags: line_info_5, value: 0x3a3624ff}\n  theme_colour:{tags: line_info_6, value: 0x2e3a2cff}\n  theme_colour:{tags: line_info_7, value: 0x2e253aff}\n  theme_colour:{tags: thread_0, value: 0xfab387ff}\n  theme_colour:{tags: thread_1, value: 0xa6e3a1ff}\n  theme_colour:{tags: thread_2, value: 0xf5c2e7ff}\n  theme_colour:{tags: thread_3, value: 0x89b4faff}\n  theme_colour:{tags: thread_4, value: 0x94e2d5ff}\n  theme_colour:{tags: thread_5, value: 0xf9e2afff}\n  theme_colour:{tags: thread_6, value: 0xf38ba8ff}\n  theme_colour:{tags: thread_7, value: 0xcba6f7ff}\n  theme_colour:{tags: thread_unwound, value: 0x6c7086ff}\n  theme_colour:{tags: thread_error, value: 0xf38ba8ff}\n  theme_colour:{tags: breakpoint, value: 0xf38ba8ff}\n  theme_colour:{tags: \"floating background\", value: 0x1e1e2ec8}\n  theme_colour:{tags: \"floating background alt\", value: 0x11111baf}\n  theme_colour:{tags: \"floating background fresh\", value: 0x313244af}\n  theme_colour:{tags: \"floating border\", value: 0xcba6f72f}\n  theme_colour:{tags: \"floating scroll_bar background\", value: 0x3b3b3b5f}\n  theme_colour:{tags: \"floating scroll_bar border\", value: 0x5f5f5f5f}\n  theme_colour:{tags: \"menu_bar background\", value: 0x181825ff}\n  theme_colour:{tags: \"menu_bar border\", value: 0x45475aff}\n  theme_colour:{tags: \"scroll_bar background\", value: 0x181825ff}\n  theme_colour:{tags: \"scroll_bar border\", value: 0x45475aff}\n  theme_colour:{tags: \"implicit background\", value: 0x00000000}\n  theme_colour:{tags: \"implicit border\", value: 0x00000000}\n  theme_colour:{tags: \"hollow background\", value: 0x00000000}\n  theme_colour:{tags: \"hollow border\", value: 0xffffff1f}\n  theme_colour:{tags: \"tab background\", value: 0xcba6f7ff}\n  theme_colour:{tags: \"tab border\", value: 0xa685cdff}\n  theme_colour:{tags: \"tab inactive background\", value: 0x181825ff}\n  theme_colour:{tags: \"tab inactive border\", value: 0x313244ff}\n  theme_colour:{tags: \"tab auto background\", value: 0x4a2e3aff}\n  theme_colour:{tags: \"tab auto border\", value: 0xf5c2e7ff}\n  theme_colour:{tags: \"tab auto inactive background\", value: 0x2a1d24ff}\n  theme_colour:{tags: \"tab auto inactive border\", value: 0x8b5670ff}\n  theme_colour:{tags: \"drop_site background\", value: 0xffffff05}\n  theme_colour:{tags: \"drop_site border\", value: 0xffffff0f}\n}\n"),
-    Str8Lit("theme:\n{\n  theme_colour:{tags: background, value: 0x272822ff}\n  theme_colour:{tags: \"alt background\", value: 0x2d2e27ff}\n  theme_colour:{tags: \"pop background\", value: 0x3e3d32ff}\n  theme_colour:{tags: \"fresh background\", value: 0x3e3d32ff}\n  theme_colour:{tags: \"match background\", value: 0x49483eff}\n  theme_colour:{tags: border, value: 0x49483eff}\n  theme_colour:{tags: text, value: 0xf8f8f2ff}\n  theme_colour:{tags: \"weak text\", value: 0xcfcfc2ff}\n  theme_colour:{tags: \"good text\", value: 0xa6e22eff}\n  theme_colour:{tags: \"neutral text\", value: 0x66d9efff}\n  theme_colour:{tags: \"bad text\", value: 0xf92672ff}\n  theme_colour:{tags: hover, value: 0xffffffff}\n  theme_colour:{tags: \"focus overlay\", value: 0xfd971f1c}\n  theme_colour:{tags: \"focus border\", value: 0xfd971fff}\n  theme_colour:{tags: cursor, value: 0xf8f8f0ff}\n  theme_colour:{tags: selection, value: 0x49483eff}\n  theme_colour:{tags: \"inactive background\", value: 0x0000002f}\n  theme_colour:{tags: drop_shadow, value: 0x0000007f}\n  theme_colour:{tags: \"good_pop background\", value: 0x3a4a23ff}\n  theme_colour:{tags: \"good_pop border\", value: 0xa6e22e80}\n  theme_colour:{tags: \"good_pop hover\", value: 0xe3f5d3ff}\n  theme_colour:{tags: \"good_pop weak text\", value: 0xe3f5d3ff}\n  theme_colour:{tags: \"bad_pop background\", value: 0x5a1d2cff}\n  theme_colour:{tags: \"bad_pop hover\", value: 0xf92672ff}\n  theme_colour:{tags: code_default, value: 0xf8f8f2ff}\n  theme_colour:{tags: code_symbol, value: 0xa6e22eff}\n  theme_colour:{tags: code_type, value: 0x66d9efff}\n  theme_colour:{tags: code_local, value: 0xf8f8f2ff}\n  theme_colour:{tags: code_register, value: 0xae81ffff}\n  theme_colour:{tags: code_keyword, value: 0xf92672ff}\n  theme_colour:{tags: code_delimiter_or_operator, value: 0xf92672ff}\n  theme_colour:{tags: code_numeric, value: 0xae81ffff}\n  theme_colour:{tags: code_numeric_alt_digit_group, value: 0x7e5fc1ff}\n  theme_colour:{tags: code_string, value: 0xe6db74ff}\n  theme_colour:{tags: code_meta, value: 0xfd971fff}\n  theme_colour:{tags: code_comment, value: 0x75715eff}\n  theme_colour:{tags: line_info_0, value: 0x3e3022ff}\n  theme_colour:{tags: line_info_1, value: 0x3e3a15ff}\n  theme_colour:{tags: line_info_2, value: 0x334a2aff}\n  theme_colour:{tags: line_info_3, value: 0x2e221fff}\n  theme_colour:{tags: line_info_4, value: 0x3e3022ff}\n  theme_colour:{tags: line_info_5, value: 0x3e3a15ff}\n  theme_colour:{tags: line_info_6, value: 0x334a2aff}\n  theme_colour:{tags: line_info_7, value: 0x2e221fff}\n  theme_colour:{tags: thread_0, value: 0xfd971fff}\n  theme_colour:{tags: thread_1, value: 0xa6e22eff}\n  theme_colour:{tags: thread_2, value: 0xf92672ff}\n  theme_colour:{tags: thread_3, value: 0x66d9efff}\n  theme_colour:{tags: thread_4, value: 0xae81ffff}\n  theme_colour:{tags: thread_5, value: 0xe6db74ff}\n  theme_colour:{tags: thread_6, value: 0xfd5ff8ff}\n  theme_colour:{tags: thread_7, value: 0xa6e22eff}\n  theme_colour:{tags: thread_unwound, value: 0x75715eff}\n  theme_colour:{tags: thread_error, value: 0xf92672ff}\n  theme_colour:{tags: breakpoint, value: 0xf92672ff}\n  theme_colour:{tags: \"floating background\", value: 0x272822c8}\n  theme_colour:{tags: \"floating background alt\", value: 0x1c1d188c}\n  theme_colour:{tags: \"floating background fresh\", value: 0x3e3d325f}\n  theme_colour:{tags: \"floating border\", value: 0xfd971f2f}\n  theme_colour:{tags: \"floating scroll_bar background\", value: 0x3b3b3b5f}\n  theme_colour:{tags: \"floating scroll_bar border\", value: 0x5f5f5f5f}\n  theme_colour:{tags: \"menu_bar background\", value: 0x2d2e27ff}\n  theme_colour:{tags: \"menu_bar border\", value: 0x49483eff}\n  theme_colour:{tags: \"scroll_bar background\", value: 0x2d2e27ff}\n  theme_colour:{tags: \"scroll_bar border\", value: 0x49483eff}\n  theme_colour:{tags: \"implicit background\", value: 0x00000000}\n  theme_colour:{tags: \"implicit border\", value: 0x00000000}\n  theme_colour:{tags: \"hollow background\", value: 0x00000000}\n  theme_colour:{tags: \"hollow border\", value: 0xffffff1f}\n  theme_colour:{tags: \"tab background\", value: 0xfd971fff}\n  theme_colour:{tags: \"tab border\", value: 0xcd771fff}\n  theme_colour:{tags: \"tab inactive background\", value: 0x2d2e27ff}\n  theme_colour:{tags: \"tab inactive border\", value: 0x49483eff}\n  theme_colour:{tags: \"tab auto background\", value: 0x4a2c44ff}\n  theme_colour:{tags: \"tab auto border\", value: 0xf92672ff}\n  theme_colour:{tags: \"tab auto inactive background\", value: 0x2a1d27ff}\n  theme_colour:{tags: \"tab auto inactive border\", value: 0x8b3f5cff}\n  theme_colour:{tags: \"drop_site background\", value: 0xffffff05}\n  theme_colour:{tags: \"drop_site border\", value: 0xffffff0f}\n}\n")
+    Str8Lit("theme:\n{\n  theme_colour:{tags: background, value: 0x1b1b1bff}\n  theme_colour:{tags: \"alt background\", value: 0x222222ff}\n  theme_colour:{tags: \"pop background\", value: 0x355b6eff}\n  theme_colour:{tags: \"fresh background\", value: 0x31393dff}\n  theme_colour:{tags: \"match background\", value: 0x31393dff}\n  theme_colour:{tags: border, value: 0x404040ff}\n  theme_colour:{tags: text, value: 0xe5e5e5ff}\n  theme_colour:{tags: \"weak text\", value: 0xa4a4a4ff}\n  theme_colour:{tags: \"good text\", value: 0x32a852ff}\n  theme_colour:{tags: \"neutral text\", value: 0x3a90bbff}\n  theme_colour:{tags: \"bad text\", value: 0xcf5242ff}\n  theme_colour:{tags: hover, value: 0xffffffff}\n  theme_colour:{tags: \"focus overlay\", value: 0xfda20012}\n  theme_colour:{tags: \"focus border\", value: 0xfda200ff}\n  theme_colour:{tags: cursor, value: 0x8aff00ff}\n  theme_colour:{tags: selection, value: 0x99ccff0f}\n  theme_colour:{tags: \"inactive background\", value: 0x0000002f}\n  theme_colour:{tags: drop_shadow, value: 0x0000007f}\n  theme_colour:{tags: \"good_pop background\", value: 0x2c5b36ff}\n  theme_colour:{tags: \"good_pop border\", value: 0x568761ff}\n  theme_colour:{tags: \"good_pop hover\", value: 0xe3f5d3ff}\n  theme_colour:{tags: \"good_pop weak text\", value: 0xe3f5d3ff}\n  theme_colour:{tags: \"bad_pop background\", value: 0x803425ff}\n  theme_colour:{tags: \"bad_pop hover\", value: 0xff825cff}\n  theme_colour:{tags: code_default, value: 0xcbcbcbff}\n  theme_colour:{tags: code_symbol, value: 0x42a2cfff}\n  theme_colour:{tags: code_type, value: 0xfec746ff}\n  theme_colour:{tags: code_local, value: 0x98bc80ff}\n  theme_colour:{tags: code_register, value: 0xb7afd5ff}\n  theme_colour:{tags: code_keyword, value: 0xb38d4cff}\n  theme_colour:{tags: code_delimiter_or_operator, value: 0x767676ff}\n  theme_colour:{tags: code_numeric, value: 0x98abb1ff}\n  theme_colour:{tags: code_numeric_alt_digit_group, value: 0x738287ff}\n  theme_colour:{tags: code_string, value: 0x98abb1ff}\n  theme_colour:{tags: code_meta, value: 0xd96759ff}\n  theme_colour:{tags: code_comment, value: 0x717171ff}\n  theme_colour:{tags: line_info_0, value: 0x4f3022ff}\n  theme_colour:{tags: line_info_1, value: 0x4f3e15ff}\n  theme_colour:{tags: line_info_2, value: 0x434e2aff}\n  theme_colour:{tags: line_info_3, value: 0x36241fff}\n  theme_colour:{tags: line_info_4, value: 0x4f3022ff}\n  theme_colour:{tags: line_info_5, value: 0x4f3e15ff}\n  theme_colour:{tags: line_info_6, value: 0x434e2aff}\n  theme_colour:{tags: line_info_7, value: 0x36241fff}\n  theme_colour:{tags: thread_0, value: 0xffcb7fff}\n  theme_colour:{tags: thread_1, value: 0xb2ff65ff}\n  theme_colour:{tags: thread_2, value: 0xff99e5ff}\n  theme_colour:{tags: thread_3, value: 0x6598ffff}\n  theme_colour:{tags: thread_4, value: 0x65ffcbff}\n  theme_colour:{tags: thread_5, value: 0xff9819ff}\n  theme_colour:{tags: thread_6, value: 0x9932ffff}\n  theme_colour:{tags: thread_7, value: 0x65ff4cff}\n  theme_colour:{tags: thread_unwound, value: 0xb2ccd8ff}\n  theme_colour:{tags: thread_error, value: 0xb23219ff}\n  theme_colour:{tags: breakpoint, value: 0xa72911ff}\n  theme_colour:{tags: \"floating background\", value: 0x1b1b1baf}\n  theme_colour:{tags: \"floating background alt\", value: 0x0000005f}\n  theme_colour:{tags: \"floating background fresh\", value: 0x31393d5f}\n  theme_colour:{tags: \"floating border\", value: 0xbfbfbf1f}\n  theme_colour:{tags: \"floating scroll_bar background\", value: 0x3b3b3b5f}\n  theme_colour:{tags: \"floating scroll_bar border\", value: 0x5f5f5f5f}\n  theme_colour:{tags: \"menu_bar background\", value: 0x2b3740ff}\n  theme_colour:{tags: \"menu_bar border\", value: 0x3e4c57ff}\n  theme_colour:{tags: \"scroll_bar background\", value: 0x2b2b2bff}\n  theme_colour:{tags: \"scroll_bar border\", value: 0x3f3f3fff}\n  theme_colour:{tags: \"implicit background\", value: 0x00000000}\n  theme_colour:{tags: \"implicit border\", value: 0x00000000}\n  theme_colour:{tags: \"hollow background\", value: 0x00000000}\n  theme_colour:{tags: \"hollow border\", value: 0xffffff1f}\n  theme_colour:{tags: \"tab background\", value: 0x6f5135ff}\n  theme_colour:{tags: \"tab border\", value: 0x8a6e54ff}\n  theme_colour:{tags: \"tab inactive background\", value: 0x2b3740ff}\n  theme_colour:{tags: \"tab inactive border\", value: 0x3e4c57ff}\n  theme_colour:{tags: \"tab auto background\", value: 0x693847ff}\n  theme_colour:{tags: \"tab auto border\", value: 0x9e6274ff}\n  theme_colour:{tags: \"tab auto inactive background\", value: 0x2f2633ff}\n  theme_colour:{tags: \"tab auto inactive border\", value: 0x685073ff}\n  theme_colour:{tags: \"drop_site background\", value: 0xffffff05}\n  theme_colour:{tags: \"drop_site border\", value: 0xffffff0f}\n  theme_colour:{tags: curve_0, value: 0x59c2ffff}\n  theme_colour:{tags: curve_1, value: 0xffb454ff}\n  theme_colour:{tags: curve_2, value: 0xc2d94cff}\n  theme_colour:{tags: curve_3, value: 0xf07178ff}\n  theme_colour:{tags: curve_4, value: 0xd2a6ffff}\n  theme_colour:{tags: curve_5, value: 0x95e6cbff}\n  theme_colour:{tags: curve_6, value: 0xffee99ff}\n  theme_colour:{tags: curve_7, value: 0xf29668ff}\n  theme_colour:{tags: accent, value: 0xfda200ff}\n  theme_colour:{tags: \"pop weak text\", value: 0xaab9c0ff}\n  theme_colour:{tags: \"tab weak text\", value: 0xc1b5aaff}\n  theme_colour:{tags: \"menu_bar bad text\", value: 0xe06250ff}\n}\n"),
+    Str8Lit("theme:\n{\n  theme_colour:{tags: background, value: 0xf2f3f5ff}\n  theme_colour:{tags: \"alt background\", value: 0xe6e8ecff}\n  theme_colour:{tags: \"pop background\", value: 0xcfe0f5ff}\n  theme_colour:{tags: \"menu_bar pop background\", value: 0x5aabd9ff}\n  theme_colour:{tags: \"fresh background\", value: 0xf3e3cdff}\n  theme_colour:{tags: \"match background\", value: 0xc9ecc9ff}\n  theme_colour:{tags: border, value: 0xb6bcc6ff}\n  theme_colour:{tags: text, value: 0x16181dff}\n  theme_colour:{tags: \"weak text\", value: 0x5d6470ff}\n  theme_colour:{tags: \"good text\", value: 0x1d7a3aff}\n  theme_colour:{tags: \"neutral text\", value: 0x17618aff}\n  theme_colour:{tags: \"bad text\", value: 0xa3281aff}\n  theme_colour:{tags: hover, value: 0x000000ff}\n  theme_colour:{tags: \"focus overlay\", value: 0x0067ff2a}\n  theme_colour:{tags: \"focus border\", value: 0x0067ffff}\n  theme_colour:{tags: cursor, value: 0x16181dff}\n  theme_colour:{tags: selection, value: 0x2b6b9a66}\n  theme_colour:{tags: \"inactive background\", value: 0x00000010}\n  theme_colour:{tags: drop_shadow, value: 0x00000038}\n  theme_colour:{tags: \"good_pop background\", value: 0x2e7d46ff}\n  theme_colour:{tags: \"good_pop border\", value: 0x1e6233ff}\n  theme_colour:{tags: \"good_pop hover\", value: 0xe3f5d3ff}\n  theme_colour:{tags: \"good_pop weak text\", value: 0xe3f5d3ff}\n  theme_colour:{tags: \"good_pop text\", value: 0xffffffff}\n  theme_colour:{tags: \"bad_pop background\", value: 0xb3361fff}\n  theme_colour:{tags: \"bad_pop text\", value: 0xffffffff}\n  theme_colour:{tags: \"bad_pop text weak\", value: 0xffd9d2ff}\n  theme_colour:{tags: \"menu_bar bad_pop background\", value: 0xff2a00ff}\n  theme_colour:{tags: \"menu_bar bad_pop text\", value: 0xffffffff}\n  theme_colour:{tags: \"bad_pop hover\", value: 0xff825cff}\n  theme_colour:{tags: code_default, value: 0x080808ff}\n  theme_colour:{tags: code_symbol, value: 0x004ac3ff}\n  theme_colour:{tags: code_type, value: 0xea631aff}\n  theme_colour:{tags: code_local, value: 0x317c00ff}\n  theme_colour:{tags: code_register, value: 0x9a00ffff}\n  theme_colour:{tags: code_keyword, value: 0xff0600ff}\n  theme_colour:{tags: code_delimiter_or_operator, value: 0x8a8a8aff}\n  theme_colour:{tags: code_numeric, value: 0x007d49ff}\n  theme_colour:{tags: code_numeric_alt_digit_group, value: 0x1fa061ff}\n  theme_colour:{tags: code_string, value: 0x63549fff}\n  theme_colour:{tags: code_meta, value: 0xd96759ff}\n  theme_colour:{tags: code_comment, value: 0x717171ff}\n  theme_colour:{tags: line_info_0, value: 0xe6d5cdff}\n  theme_colour:{tags: line_info_1, value: 0xdbcfb2ff}\n  theme_colour:{tags: line_info_2, value: 0xddeac1ff}\n  theme_colour:{tags: line_info_3, value: 0xddc4bdff}\n  theme_colour:{tags: line_info_4, value: 0xba917eff}\n  theme_colour:{tags: thread_0, value: 0xffa700ff}\n  theme_colour:{tags: thread_1, value: 0x00b41fff}\n  theme_colour:{tags: thread_2, value: 0xff99e5ff}\n  theme_colour:{tags: thread_3, value: 0x6598ffff}\n  theme_colour:{tags: thread_4, value: 0x65ffcbff}\n  theme_colour:{tags: thread_5, value: 0xff9819ff}\n  theme_colour:{tags: thread_6, value: 0x9932ffff}\n  theme_colour:{tags: thread_7, value: 0x65ff4cff}\n  theme_colour:{tags: thread_unwound, value: 0xb2ccd8ff}\n  theme_colour:{tags: thread_error, value: 0xb23219ff}\n  theme_colour:{tags: breakpoint, value: 0xff2800ff}\n  theme_colour:{tags: \"floating background\", value: 0xffffffe6}\n  theme_colour:{tags: \"floating background alt\", value: 0x00000012}\n  theme_colour:{tags: \"floating background fresh\", value: 0xf3e3cdff}\n  theme_colour:{tags: \"floating border\", value: 0x00000048}\n  theme_colour:{tags: \"scroll_bar background\", value: 0xdde0e6ff}\n  theme_colour:{tags: \"scroll_bar border\", value: 0x0000002a}\n  theme_colour:{tags: \"floating scroll_bar background\", value: 0xdde0e6ff}\n  theme_colour:{tags: \"floating scroll_bar border\", value: 0x0000002a}\n  theme_colour:{tags: \"menu_bar background\", value: 0x2b6b9aff}\n  theme_colour:{tags: \"menu_bar border\", value: 0x0000004d}\n  theme_colour:{tags: \"menu_bar text\", value: 0xffffffff}\n  theme_colour:{tags: \"menu_bar text weak\", value: 0xd6e4efff}\n  theme_colour:{tags: \"good menu_bar text\", value: 0x70db8dff}\n  theme_colour:{tags: \"bad menu_bar text\", value: 0xffa79bff}\n  theme_colour:{tags: \"neutral menu_bar text\", value: 0xc4dbe7ff}\n  theme_colour:{tags: \"implicit background\", value: 0x00000000}\n  theme_colour:{tags: \"implicit border\", value: 0x00000000}\n  theme_colour:{tags: \"hollow background\", value: 0x00000000}\n  theme_colour:{tags: \"hollow border\", value: 0x00000050}\n  theme_colour:{tags: \"tab text\", value: 0x16181dff}\n  theme_colour:{tags: \"tab text weak\", value: 0x3c4a5eff}\n  theme_colour:{tags: \"tab background\", value: 0xc9dcf3ff}\n  theme_colour:{tags: \"tab border\", value: 0x6b9bd1ff}\n  theme_colour:{tags: \"tab inactive background\", value: 0xdde0e6ff}\n  theme_colour:{tags: \"tab inactive border\", value: 0xb6bcc6ff}\n  theme_colour:{tags: \"tab auto background\", value: 0xf3cfddff}\n  theme_colour:{tags: \"tab auto border\", value: 0xc56a94ff}\n  theme_colour:{tags: \"tab auto inactive background\", value: 0xe6d9dfff}\n  theme_colour:{tags: \"tab auto inactive border\", value: 0xc9aebbff}\n  theme_colour:{tags: \"drop_site background\", value: 0x0067ff14}\n  theme_colour:{tags: \"drop_site border\", value: 0x0067ff60}\n  theme_colour:{tags: accent, value: 0x0067ffff}\n  theme_colour:{tags: curve_0, value: 0x1f77b4ff}\n  theme_colour:{tags: curve_1, value: 0xd9620aff}\n  theme_colour:{tags: curve_2, value: 0x2a8f3cff}\n  theme_colour:{tags: curve_3, value: 0xd1322dff}\n  theme_colour:{tags: curve_4, value: 0x8448b8ff}\n  theme_colour:{tags: curve_5, value: 0x0c8a8aff}\n  theme_colour:{tags: curve_6, value: 0xa67c00ff}\n  theme_colour:{tags: curve_7, value: 0xc2337fff}\n}\n"),
+    Str8Lit("theme:\n{\n  theme_colour:{tags: background, value: 0x1f1f1fff}\n  theme_colour:{tags: \"alt background\", value: 0x2a2a2aff}\n  theme_colour:{tags: \"pop background\", value: 0x383167ff}\n  theme_colour:{tags: \"fresh background\", value: 0x31393dff}\n  theme_colour:{tags: \"match background\", value: 0x31393dff}\n  theme_colour:{tags: border, value: 0x404040ff}\n  theme_colour:{tags: text, value: 0xe5e5e5ff}\n  theme_colour:{tags: \"weak text\", value: 0xa4a4a4ff}\n  theme_colour:{tags: \"good text\", value: 0x32a852ff}\n  theme_colour:{tags: \"neutral text\", value: 0x3a90bbff}\n  theme_colour:{tags: \"bad text\", value: 0xcf5242ff}\n  theme_colour:{tags: hover, value: 0xffffffff}\n  theme_colour:{tags: \"focus overlay\", value: 0x7160e81e}\n  theme_colour:{tags: \"focus border\", value: 0x7160e8ff}\n  theme_colour:{tags: cursor, value: 0x8aff00ff}\n  theme_colour:{tags: selection, value: 0x99ccff0f}\n  theme_colour:{tags: \"inactive background\", value: 0x0000002f}\n  theme_colour:{tags: drop_shadow, value: 0x0000007f}\n  theme_colour:{tags: \"good_pop background\", value: 0x2c5b36ff}\n  theme_colour:{tags: \"good_pop border\", value: 0x568761ff}\n  theme_colour:{tags: \"good_pop hover\", value: 0xe3f5d3ff}\n  theme_colour:{tags: \"good_pop weak text\", value: 0xe3f5d3ff}\n  theme_colour:{tags: \"bad_pop background\", value: 0x803425ff}\n  theme_colour:{tags: \"bad_pop hover\", value: 0xff825cff}\n  theme_colour:{tags: code_default, value: 0xe0e0e0ff}\n  theme_colour:{tags: code_symbol, value: 0xdcdcaaff}\n  theme_colour:{tags: code_type, value: 0x4ec9b0ff}\n  theme_colour:{tags: code_local, value: 0x9cdcfeff}\n  theme_colour:{tags: code_register, value: 0xb7afd5ff}\n  theme_colour:{tags: code_keyword, value: 0x569cd6ff}\n  theme_colour:{tags: code_delimiter_or_operator, value: 0x767676ff}\n  theme_colour:{tags: code_numeric, value: 0xb5cea8ff}\n  theme_colour:{tags: code_numeric_alt_digit_group, value: 0x7c986dff}\n  theme_colour:{tags: code_string, value: 0xd69d85ff}\n  theme_colour:{tags: code_meta, value: 0x9b9b9bff}\n  theme_colour:{tags: code_comment, value: 0x51a644ff}\n  theme_colour:{tags: line_info_0, value: 0x4f3022ff}\n  theme_colour:{tags: line_info_1, value: 0x4f3e15ff}\n  theme_colour:{tags: line_info_2, value: 0x434e2aff}\n  theme_colour:{tags: line_info_3, value: 0x36241fff}\n  theme_colour:{tags: line_info_4, value: 0x4f3022ff}\n  theme_colour:{tags: line_info_5, value: 0x4f3e15ff}\n  theme_colour:{tags: line_info_6, value: 0x434e2aff}\n  theme_colour:{tags: line_info_7, value: 0x36241fff}\n  theme_colour:{tags: thread_0, value: 0xffdc48ff}\n  theme_colour:{tags: thread_1, value: 0xb2ff65ff}\n  theme_colour:{tags: thread_2, value: 0xff99e5ff}\n  theme_colour:{tags: thread_3, value: 0x6598ffff}\n  theme_colour:{tags: thread_4, value: 0x65ffcbff}\n  theme_colour:{tags: thread_5, value: 0xff9819ff}\n  theme_colour:{tags: thread_6, value: 0x9932ffff}\n  theme_colour:{tags: thread_7, value: 0x65ff4cff}\n  theme_colour:{tags: thread_unwound, value: 0xb2ccd8ff}\n  theme_colour:{tags: thread_error, value: 0xb23219ff}\n  theme_colour:{tags: breakpoint, value: 0xa72911ff}\n  theme_colour:{tags: \"floating background\", value: 0x1b1b1baf}\n  theme_colour:{tags: \"floating background alt\", value: 0x0000005f}\n  theme_colour:{tags: \"floating background fresh\", value: 0x31393d5f}\n  theme_colour:{tags: \"floating border\", value: 0xbfbfbf1f}\n  theme_colour:{tags: \"floating scroll_bar background\", value: 0x3b3b3b5f}\n  theme_colour:{tags: \"floating scroll_bar border\", value: 0x5f5f5f5f}\n  theme_colour:{tags: \"scroll_bar background\", value: 0x2b2b2bff}\n  theme_colour:{tags: \"scroll_bar border\", value: 0x3f3f3fff}\n  theme_colour:{tags: \"implicit background\", value: 0x00000000}\n  theme_colour:{tags: \"implicit border\", value: 0x00000000}\n  theme_colour:{tags: \"hollow background\", value: 0x00000000}\n  theme_colour:{tags: \"hollow border\", value: 0xffffff1f}\n  theme_colour:{tags: \"tab background\", value: 0x333333ff}\n  theme_colour:{tags: \"tab border\", value: 0x7160e8ff}\n  theme_colour:{tags: \"tab inactive background\", value: 0x171717ff}\n  theme_colour:{tags: \"tab inactive border\", value: 0x3e4c57ff}\n  theme_colour:{tags: \"tab auto background\", value: 0x3f386dff}\n  theme_colour:{tags: \"tab auto border\", value: 0x7160e8ff}\n  theme_colour:{tags: \"tab auto inactive background\", value: 0x2f2633ff}\n  theme_colour:{tags: \"tab auto inactive border\", value: 0x685073ff}\n  theme_colour:{tags: \"drop_site background\", value: 0xffffff05}\n  theme_colour:{tags: \"drop_site border\", value: 0xffffff0f}\n  theme_colour:{tags: accent, value: 0x7160e8ff}\n  theme_colour:{tags: curve_0, value: 0x569cd6ff}\n  theme_colour:{tags: curve_1, value: 0xe8a25cff}\n  theme_colour:{tags: curve_2, value: 0x6fbf73ff}\n  theme_colour:{tags: curve_3, value: 0xf1666aff}\n  theme_colour:{tags: curve_4, value: 0xc586c0ff}\n  theme_colour:{tags: curve_5, value: 0x4ec9b0ff}\n  theme_colour:{tags: curve_6, value: 0xdcdcaaff}\n  theme_colour:{tags: curve_7, value: 0x9cdcfeff}\n}\n"),
+    Str8Lit("theme:\n{\n  theme_colour:{tags: background, value: 0xfbfbfdff}\n  theme_colour:{tags: \"alt background\", value: 0xebedf5ff}\n  theme_colour:{tags: \"pop background\", value: 0xd5e1f5ff}\n  theme_colour:{tags: \"fresh background\", value: 0xf3d6c8ff}\n  theme_colour:{tags: \"match background\", value: 0xe9cdf7ff}\n  theme_colour:{tags: border, value: 0xbfc5d8ff}\n  theme_colour:{tags: text, value: 0x1e1e1eff}\n  theme_colour:{tags: \"weak text\", value: 0x505665ff}\n  theme_colour:{tags: \"good text\", value: 0x1b7a34ff}\n  theme_colour:{tags: \"neutral text\", value: 0x1c6f9cff}\n  theme_colour:{tags: \"bad text\", value: 0xb5301cff}\n  theme_colour:{tags: hover, value: 0x007accff}\n  theme_colour:{tags: \"focus overlay\", value: 0x007acc30}\n  theme_colour:{tags: \"focus border\", value: 0x007accff}\n  theme_colour:{tags: cursor, value: 0x000000ff}\n  theme_colour:{tags: selection, value: 0x3399ff66}\n  theme_colour:{tags: \"inactive background\", value: 0x00000017}\n  theme_colour:{tags: drop_shadow, value: 0x0e1b3a38}\n  theme_colour:{tags: \"good_pop background\", value: 0x237a3bff}\n  theme_colour:{tags: \"good_pop border\", value: 0x185c2bff}\n  theme_colour:{tags: \"good_pop hover\", value: 0xe3f5d3ff}\n  theme_colour:{tags: \"good_pop weak text\", value: 0xe3f5d3ff}\n  theme_colour:{tags: \"good_pop text\", value: 0xffffffff}\n  theme_colour:{tags: \"bad_pop background\", value: 0xc13a20ff}\n  theme_colour:{tags: \"bad_pop text\", value: 0xffffffff}\n  theme_colour:{tags: \"bad_pop text weak\", value: 0xffd9d2ff}\n  theme_colour:{tags: \"bad_pop hover\", value: 0xff825cff}\n  theme_colour:{tags: code_default, value: 0x000000ff}\n  theme_colour:{tags: code_symbol, value: 0x74531fff}\n  theme_colour:{tags: code_type, value: 0x2b91afff}\n  theme_colour:{tags: code_local, value: 0x1f377fff}\n  theme_colour:{tags: code_register, value: 0x8a1bffff}\n  theme_colour:{tags: code_keyword, value: 0x0000ffff}\n  theme_colour:{tags: code_delimiter_or_operator, value: 0x767676ff}\n  theme_colour:{tags: code_numeric, value: 0x000000ff}\n  theme_colour:{tags: code_numeric_alt_digit_group, value: 0x1d1d1dff}\n  theme_colour:{tags: code_string, value: 0xa61515ff}\n  theme_colour:{tags: code_meta, value: 0x808080ff}\n  theme_colour:{tags: code_comment, value: 0x008000ff}\n  theme_colour:{tags: line_info_0, value: 0xb5d9c8ff}\n  theme_colour:{tags: line_info_1, value: 0xa9c1d0ff}\n  theme_colour:{tags: line_info_2, value: 0x99abc5ff}\n  theme_colour:{tags: line_info_3, value: 0xc6bcd5ff}\n  theme_colour:{tags: thread_0, value: 0xffb141ff}\n  theme_colour:{tags: thread_1, value: 0x66c407ff}\n  theme_colour:{tags: thread_unwound, value: 0x67b3d7ff}\n  theme_colour:{tags: thread_error, value: 0xff2900ff}\n  theme_colour:{tags: breakpoint, value: 0xff2800ff}\n  theme_colour:{tags: \"floating background\", value: 0xf4f6fcec}\n  theme_colour:{tags: \"floating background alt\", value: 0x00000011}\n  theme_colour:{tags: \"floating background fresh\", value: 0xa0c2d340}\n  theme_colour:{tags: \"floating border\", value: 0x3b4f8166}\n  theme_colour:{tags: \"floating scroll_bar background\", value: 0xd9deecff}\n  theme_colour:{tags: \"floating scroll_bar border\", value: 0x3b4f8140}\n  theme_colour:{tags: \"menu_bar background\", value: 0xccd5f0ff}\n  theme_colour:{tags: \"menu_bar border\", value: 0xa9b4d6ff}\n  theme_colour:{tags: \"scroll_bar background\", value: 0xdfe3efff}\n  theme_colour:{tags: \"implicit background\", value: 0x00000000}\n  theme_colour:{tags: \"implicit border\", value: 0x00000000}\n  theme_colour:{tags: \"hollow background\", value: 0x00000000}\n  theme_colour:{tags: \"hollow border\", value: 0x3b4f8170}\n  theme_colour:{tags: \"tab background\", value: 0xf5cc84ff}\n  theme_colour:{tags: \"tab border\", value: 0xc9952eff}\n  theme_colour:{tags: \"tab inactive background\", value: 0x3b4f81ff}\n  theme_colour:{tags: \"tab inactive text\", value: 0xffffffff}\n  theme_colour:{tags: \"tab inactive border\", value: 0x2c3c66ff}\n  theme_colour:{tags: \"tab auto background\", value: 0xe99595ff}\n  theme_colour:{tags: \"tab auto border\", value: 0xc85a5aff}\n  theme_colour:{tags: \"tab auto inactive background\", value: 0xa65a5aff}\n  theme_colour:{tags: \"tab auto inactive border\", value: 0x7d3f3fff}\n  theme_colour:{tags: \"drop_site background\", value: 0x007acc14}\n  theme_colour:{tags: \"drop_site border\", value: 0x007acc70}\n  theme_colour:{tags: accent, value: 0x007accff}\n  theme_colour:{tags: curve_0, value: 0x007accff}\n  theme_colour:{tags: curve_1, value: 0xd9620aff}\n  theme_colour:{tags: curve_2, value: 0x2e8b3dff}\n  theme_colour:{tags: curve_3, value: 0xd13438ff}\n  theme_colour:{tags: curve_4, value: 0x7b3fb5ff}\n  theme_colour:{tags: curve_5, value: 0x008b8bff}\n  theme_colour:{tags: curve_6, value: 0xa6790aff}\n  theme_colour:{tags: curve_7, value: 0xb4009eff}\n}\n"),
+    Str8Lit("theme:\n{\n  theme_colour:{tags: background, value: 0x002a35ff}\n  theme_colour:{tags: \"alt background\", value: 0x053542ff}\n  theme_colour:{tags: \"pop background\", value: 0x124d5cff}\n  theme_colour:{tags: \"fresh background\", value: 0x164450ff}\n  theme_colour:{tags: \"match background\", value: 0x1d4d4aff}\n  theme_colour:{tags: border, value: 0x065166ff}\n  theme_colour:{tags: text, value: 0xeee8d5ff}\n  theme_colour:{tags: \"weak text\", value: 0x93a1a1ff}\n  theme_colour:{tags: \"good text\", value: 0x859900ff}\n  theme_colour:{tags: \"neutral text\", value: 0x268bd2ff}\n  theme_colour:{tags: \"bad text\", value: 0xe23834ff}\n  theme_colour:{tags: hover, value: 0xca4b16ff}\n  theme_colour:{tags: \"focus overlay\", value: 0xca4b151f}\n  theme_colour:{tags: \"focus border\", value: 0xca4b16ff}\n  theme_colour:{tags: cursor, value: 0xca4b16ff}\n  theme_colour:{tags: selection, value: 0x99ccff0f}\n  theme_colour:{tags: \"inactive background\", value: 0x0000002f}\n  theme_colour:{tags: drop_shadow, value: 0x0000007f}\n  theme_colour:{tags: \"good_pop background\", value: 0x466600ff}\n  theme_colour:{tags: \"good_pop border\", value: 0x5f8700ff}\n  theme_colour:{tags: \"bad_pop background\", value: 0x8f1d1bff}\n  theme_colour:{tags: code_default, value: 0x839496ff}\n  theme_colour:{tags: code_symbol, value: 0xb3880eff}\n  theme_colour:{tags: code_type, value: 0xb3880eff}\n  theme_colour:{tags: code_local, value: 0xeee8d5ff}\n  theme_colour:{tags: code_register, value: 0xeee8d5ff}\n  theme_colour:{tags: code_keyword, value: 0x849804ff}\n  theme_colour:{tags: code_delimiter_or_operator, value: 0x839496ff}\n  theme_colour:{tags: code_numeric, value: 0x2aa198ff}\n  theme_colour:{tags: code_numeric_alt_digit_group, value: 0x217c70ff}\n  theme_colour:{tags: code_string, value: 0x2aa198ff}\n  theme_colour:{tags: code_meta, value: 0xca4b16ff}\n  theme_colour:{tags: code_comment, value: 0x657b83ff}\n  theme_colour:{tags: line_info_0, value: 0x4f3022ff}\n  theme_colour:{tags: line_info_1, value: 0x4f3e15ff}\n  theme_colour:{tags: line_info_2, value: 0x434e2aff}\n  theme_colour:{tags: line_info_3, value: 0x36241fff}\n  theme_colour:{tags: thread_0, value: 0xffcb7fff}\n  theme_colour:{tags: thread_1, value: 0xb2ff65ff}\n  theme_colour:{tags: thread_unwound, value: 0xb2ccd8ff}\n  theme_colour:{tags: thread_error, value: 0xb23219ff}\n  theme_colour:{tags: breakpoint, value: 0xa72911ff}\n  theme_colour:{tags: \"floating background\", value: 0x002a3574}\n  theme_colour:{tags: \"floating background alt\", value: 0x0000004f}\n  theme_colour:{tags: \"floating background fresh\", value: 0x1644505f}\n  theme_colour:{tags: \"floating scroll_bar background\", value: 0x053542ff}\n  theme_colour:{tags: \"scroll_bar background\", value: 0x053542ff}\n  theme_colour:{tags: \"implicit background\", value: 0x00000000}\n  theme_colour:{tags: \"implicit border\", value: 0x00000000}\n  theme_colour:{tags: \"hollow background\", value: 0x00000000}\n  theme_colour:{tags: \"hollow border\", value: 0xffffff1f}\n  theme_colour:{tags: \"tab background\", value: 0x4d626aff}\n  theme_colour:{tags: \"tab border\", value: 0x90abb3ff}\n  theme_colour:{tags: \"tab inactive background\", value: 0x00000000}\n  theme_colour:{tags: \"tab inactive border\", value: 0x33494fff}\n  theme_colour:{tags: \"tab auto background\", value: 0x5458b0ff}\n  theme_colour:{tags: \"tab auto border\", value: 0xa2a6dfff}\n  theme_colour:{tags: \"tab auto inactive background\", value: 0x00000000}\n  theme_colour:{tags: \"tab auto inactive border\", value: 0x595fbcff}\n  theme_colour:{tags: \"drop_site background\", value: 0xffffff05}\n  theme_colour:{tags: \"drop_site border\", value: 0xffffff0f}\n  theme_colour:{tags: accent, value: 0xca4b16ff}\n  theme_colour:{tags: \"tab weak text\", value: 0xbfc4baff}\n  theme_colour:{tags: \"good_pop weak text\", value: 0xbac49aff}\n  theme_colour:{tags: curve_0, value: 0x268bd2ff}\n  theme_colour:{tags: curve_1, value: 0xcb4b16ff}\n  theme_colour:{tags: curve_2, value: 0x859900ff}\n  theme_colour:{tags: curve_3, value: 0xdc322fff}\n  theme_colour:{tags: curve_4, value: 0x6c71c4ff}\n  theme_colour:{tags: curve_5, value: 0x2aa198ff}\n  theme_colour:{tags: curve_6, value: 0xb58900ff}\n  theme_colour:{tags: curve_7, value: 0xd33682ff}\n}\n"),
+    Str8Lit("theme:\n{\n  theme_colour:{tags: background, value: 0xfdf6e3ff}\n  theme_colour:{tags: \"alt background\", value: 0xeee8d5ff}\n  theme_colour:{tags: \"pop background\", value: 0xb9ddd5ff}\n  theme_colour:{tags: \"fresh background\", value: 0xf7d38dff}\n  theme_colour:{tags: \"match background\", value: 0xcfe3e8ff}\n  theme_colour:{tags: border, value: 0xc9c2abff}\n  theme_colour:{tags: \"weak text\", value: 0x657b83ff}\n  theme_colour:{tags: text, value: 0x073642ff}\n  theme_colour:{tags: \"good text\", value: 0x798b03ff}\n  theme_colour:{tags: \"neutral text\", value: 0x2389d0ff}\n  theme_colour:{tags: \"bad text\", value: 0xdc322fff}\n  theme_colour:{tags: hover, value: 0xcb4b16ff}\n  theme_colour:{tags: \"focus overlay\", value: 0xcb4b1630}\n  theme_colour:{tags: \"focus border\", value: 0xcb4b16ff}\n  theme_colour:{tags: cursor, value: 0xcb4b16ff}\n  theme_colour:{tags: selection, value: 0x657b8366}\n  theme_colour:{tags: \"inactive background\", value: 0x00000014}\n  theme_colour:{tags: drop_shadow, value: 0x002b363a}\n  theme_colour:{tags: \"good_pop background\", value: 0x6c7c00ff}\n  theme_colour:{tags: \"good_pop border\", value: 0x566300ff}\n  theme_colour:{tags: \"bad_pop background\", value: 0xc42b28ff}\n  theme_colour:{tags: \"bad_pop border\", value: 0x9d2220ff}\n  theme_colour:{tags: \"bad_pop weak text\", value: 0xffffffff}\n  theme_colour:{tags: \"bad_pop text\", value: 0xffffffff}\n  theme_colour:{tags: code_default, value: 0x586e75ff}\n  theme_colour:{tags: code_symbol, value: 0xb1891eff}\n  theme_colour:{tags: code_type, value: 0xcb4b16ff}\n  theme_colour:{tags: code_local, value: 0x073642ff}\n  theme_colour:{tags: code_register, value: 0x6c71c4ff}\n  theme_colour:{tags: code_keyword, value: 0x85971eff}\n  theme_colour:{tags: code_delimiter_or_operator, value: 0x657b83ff}\n  theme_colour:{tags: code_numeric, value: 0x279f96ff}\n  theme_colour:{tags: code_numeric_alt_digit_group, value: 0x19766bff}\n  theme_colour:{tags: code_string, value: 0x279f96ff}\n  theme_colour:{tags: code_meta, value: 0xd33682ff}\n  theme_colour:{tags: code_comment, value: 0x849192ff}\n  theme_colour:{tags: line_info_0, value: 0xeee1dbff}\n  theme_colour:{tags: line_info_1, value: 0xe5d5b1ff}\n  theme_colour:{tags: line_info_2, value: 0xd9e8b6ff}\n  theme_colour:{tags: line_info_3, value: 0xf5d5ccff}\n  theme_colour:{tags: thread_0, value: 0xffa100ff}\n  theme_colour:{tags: thread_1, value: 0x6edd00ff}\n  theme_colour:{tags: thread_unwound, value: 0x708f9eff}\n  theme_colour:{tags: thread_error, value: 0xff5231ff}\n  theme_colour:{tags: breakpoint, value: 0xff411dff}\n  theme_colour:{tags: \"floating background\", value: 0xfdf6e3e8}\n  theme_colour:{tags: \"floating background alt\", value: 0x00000012}\n  theme_colour:{tags: \"floating background fresh\", value: 0xf7d38dff}\n  theme_colour:{tags: \"scroll_bar background\", value: 0xe6dfcaff}\n  theme_colour:{tags: \"scroll_bar floating background\", value: 0xd5ccb5ff}\n  theme_colour:{tags: \"implicit background\", value: 0x00000000}\n  theme_colour:{tags: \"implicit border\", value: 0x00000000}\n  theme_colour:{tags: \"hollow background\", value: 0x00000000}\n  theme_colour:{tags: \"hollow border\", value: 0x07364260}\n  theme_colour:{tags: \"tab background\", value: 0x073642ff}\n  theme_colour:{tags: \"tab inactive background\", value: 0xe0d6bbff}\n  theme_colour:{tags: \"tab auto background\", value: 0xb32a6eff}\n  theme_colour:{tags: \"tab auto border\", value: 0x8a1f55ff}\n  theme_colour:{tags: \"tab auto inactive background\", value: 0xead1dcff}\n  theme_colour:{tags: \"tab auto inactive border\", value: 0xd3a9bdff}\n  theme_colour:{tags: \"drop_site background\", value: 0x2aa19830}\n  theme_colour:{tags: \"drop_site border\", value: 0x2aa19890}\n  theme_colour:{tags: \"floating border\", value: 0x586e7560}\n  theme_colour:{tags: \"menu_bar background\", value: 0xeee8d5ff}\n  theme_colour:{tags: \"menu_bar border\", value: 0xc9c2abff}\n  theme_colour:{tags: \"tab border\", value: 0x002b36ff}\n  theme_colour:{tags: \"tab text\", value: 0xfdf6e3ff}\n  theme_colour:{tags: \"tab text weak\", value: 0x93a1a1ff}\n  theme_colour:{tags: \"tab inactive border\", value: 0xc9c2abff}\n  theme_colour:{tags: \"tab inactive text\", value: 0x073642ff}\n  theme_colour:{tags: accent, value: 0xcb4b16ff}\n  theme_colour:{tags: \"tab inactive weak text\", value: 0x546b6bff}\n  theme_colour:{tags: \"tab auto weak text\", value: 0xf1bac1ff}\n  theme_colour:{tags: \"tab auto inactive weak text\", value: 0x586975ff}\n  theme_colour:{tags: \"good_pop text\", value: 0xffffffff}\n  theme_colour:{tags: \"good_pop weak text\", value: 0xdee7c5ff}\n  theme_colour:{tags: curve_0, value: 0x268bd2ff}\n  theme_colour:{tags: curve_1, value: 0xcb4b16ff}\n  theme_colour:{tags: curve_2, value: 0x85971eff}\n  theme_colour:{tags: curve_3, value: 0xdc322fff}\n  theme_colour:{tags: curve_4, value: 0x6c71c4ff}\n  theme_colour:{tags: curve_5, value: 0x279f96ff}\n  theme_colour:{tags: curve_6, value: 0xb1891eff}\n  theme_colour:{tags: curve_7, value: 0xd33682ff}\n}\n"),
+    Str8Lit("theme:\n{\n  theme_colour:{tags: background, value: 0x0c0c0cff}\n  theme_colour:{tags: \"alt background\", value: 0x161616ff}\n  theme_colour:{tags: \"pop background\", value: 0x355b6eff}\n  theme_colour:{tags: \"fresh background\", value: 0x31393dff}\n  theme_colour:{tags: \"match background\", value: 0x31393dff}\n  theme_colour:{tags: border, value: 0x404040ff}\n  theme_colour:{tags: text, value: 0xcac1b6ff}\n  theme_colour:{tags: \"weak text\", value: 0xa08563ff}\n  theme_colour:{tags: \"good text\", value: 0x32a852ff}\n  theme_colour:{tags: \"neutral text\", value: 0x3a90bbff}\n  theme_colour:{tags: \"bad text\", value: 0xcf5242ff}\n  theme_colour:{tags: hover, value: 0xffffffff}\n  theme_colour:{tags: \"focus overlay\", value: 0x7485971e}\n  theme_colour:{tags: \"focus border\", value: 0x5e6b79ff}\n  theme_colour:{tags: cursor, value: 0x00ee00ff}\n  theme_colour:{tags: selection, value: 0x99ccff0f}\n  theme_colour:{tags: \"inactive background\", value: 0x0000002f}\n  theme_colour:{tags: drop_shadow, value: 0x0000007f}\n  theme_colour:{tags: \"good_pop background\", value: 0x2c5b36ff}\n  theme_colour:{tags: \"good_pop border\", value: 0x568761ff}\n  theme_colour:{tags: \"good_pop hover\", value: 0xe3f5d3ff}\n  theme_colour:{tags: \"good_pop weak text\", value: 0xe3f5d3ff}\n  theme_colour:{tags: \"bad_pop background\", value: 0x803425ff}\n  theme_colour:{tags: \"bad_pop hover\", value: 0xff825cff}\n  theme_colour:{tags: code_default, value: 0xa08563ff}\n  theme_colour:{tags: code_symbol, value: 0xcc5735ff}\n  theme_colour:{tags: code_type, value: 0xd8a51cff}\n  theme_colour:{tags: code_local, value: 0xd6b995ff}\n  theme_colour:{tags: code_register, value: 0xc04047ff}\n  theme_colour:{tags: code_keyword, value: 0xac7b0aff}\n  theme_colour:{tags: code_delimiter_or_operator, value: 0x907553ff}\n  theme_colour:{tags: code_numeric, value: 0x6b8e23ff}\n  theme_colour:{tags: code_numeric_alt_digit_group, value: 0x4f681cff}\n  theme_colour:{tags: code_string, value: 0x6b8e23ff}\n  theme_colour:{tags: code_meta, value: 0xdab98fff}\n  theme_colour:{tags: code_comment, value: 0x686868ff}\n  theme_colour:{tags: line_info_0, value: 0x4f3022ff}\n  theme_colour:{tags: line_info_1, value: 0x4f3e15ff}\n  theme_colour:{tags: line_info_2, value: 0x434e2aff}\n  theme_colour:{tags: line_info_3, value: 0x36241fff}\n  theme_colour:{tags: thread_0, value: 0xffcb7fff}\n  theme_colour:{tags: thread_1, value: 0xb2ff65ff}\n  theme_colour:{tags: thread_unwound, value: 0xb2ccd8ff}\n  theme_colour:{tags: thread_error, value: 0xb23219ff}\n  theme_colour:{tags: breakpoint, value: 0xa72911ff}\n  theme_colour:{tags: \"floating background\", value: 0x18181980}\n  theme_colour:{tags: \"floating background alt\", value: 0x0000005f}\n  theme_colour:{tags: \"floating background fresh\", value: 0x31393d5f}\n  theme_colour:{tags: \"floating border\", value: 0xbfbfbf1f}\n  theme_colour:{tags: \"floating scroll_bar background\", value: 0x3b3b3b5f}\n  theme_colour:{tags: \"floating scroll_bar border\", value: 0x5f5f5f5f}\n  theme_colour:{tags: \"menu_bar background\", value: 0x1f1f27ff}\n  theme_colour:{tags: \"menu_bar border\", value: 0x3d3d47ff}\n  theme_colour:{tags: \"scroll_bar background\", value: 0x2b2b2bff}\n  theme_colour:{tags: \"scroll_bar border\", value: 0x3f3f3fff}\n  theme_colour:{tags: \"implicit background\", value: 0x00000000}\n  theme_colour:{tags: \"implicit border\", value: 0x00000000}\n  theme_colour:{tags: \"hollow background\", value: 0x00000000}\n  theme_colour:{tags: \"hollow border\", value: 0xffffff1f}\n  theme_colour:{tags: \"tab background\", value: 0x1f1f27ff}\n  theme_colour:{tags: \"tab border\", value: 0x3d3d47ff}\n  theme_colour:{tags: \"tab text\", value: 0xca9301ff}\n  theme_colour:{tags: \"tab text weak\", value: 0x8c690eff}\n  theme_colour:{tags: \"tab inactive background\", value: 0x171718ff}\n  theme_colour:{tags: \"tab inactive border\", value: 0x1f1f27ff}\n  theme_colour:{tags: \"tab auto background\", value: 0x243b38ff}\n  theme_colour:{tags: \"tab auto border\", value: 0x478980ff}\n  theme_colour:{tags: \"tab auto inactive background\", value: 0x102623ff}\n  theme_colour:{tags: \"tab auto inactive border\", value: 0x1e5850ff}\n  theme_colour:{tags: \"drop_site background\", value: 0xffffff05}\n  theme_colour:{tags: \"drop_site border\", value: 0xffffff0f}\n  theme_colour:{tags: accent, value: 0x5e6b79ff}\n  theme_colour:{tags: \"pop text\", value: 0xffffffff}\n  theme_colour:{tags: \"pop weak text\", value: 0xb5c3caff}\n  theme_colour:{tags: \"tab auto text\", value: 0xcac1b6ff}\n  theme_colour:{tags: \"tab auto weak text\", value: 0x8c8f87ff}\n  theme_colour:{tags: \"good_pop text\", value: 0xffffffff}\n  theme_colour:{tags: \"bad_pop weak text\", value: 0xc4a091ff}\n  theme_colour:{tags: curve_0, value: 0x4f9fcfff}\n  theme_colour:{tags: curve_1, value: 0xd8a51cff}\n  theme_colour:{tags: curve_2, value: 0x8fbf3aff}\n  theme_colour:{tags: curve_3, value: 0xcc5735ff}\n  theme_colour:{tags: curve_4, value: 0x9d7fd6ff}\n  theme_colour:{tags: curve_5, value: 0x3fb5a3ff}\n  theme_colour:{tags: curve_6, value: 0xdab98fff}\n  theme_colour:{tags: curve_7, value: 0xd9708fff}\n}\n"),
+    Str8Lit("theme:\n{\n  theme_colour:{tags: background, value: 0x042327ff}\n  theme_colour:{tags: \"alt background\", value: 0x011b1fff}\n  theme_colour:{tags: \"pop background\", value: 0x355b6eff}\n  theme_colour:{tags: \"pop text\", value: 0xbad7e6ff}\n  theme_colour:{tags: \"fresh background\", value: 0x31393dff}\n  theme_colour:{tags: \"match background\", value: 0x31393dff}\n  theme_colour:{tags: border, value: 0x334d50ff}\n  theme_colour:{tags: text, value: 0xdad3beff}\n  theme_colour:{tags: \"weak text\", value: 0xb0a688ff}\n  theme_colour:{tags: \"good text\", value: 0x32a852ff}\n  theme_colour:{tags: \"neutral text\", value: 0x3a90bbff}\n  theme_colour:{tags: \"bad text\", value: 0xcf5242ff}\n  theme_colour:{tags: \"menu_bar good text\", value: 0x00551fff}\n  theme_colour:{tags: \"menu_bar neutral text\", value: 0x005681ff}\n  theme_colour:{tags: \"menu_bar bad text\", value: 0xa21200ff}\n  theme_colour:{tags: \"menu_bar weak text\", value: 0x313131ff}\n  theme_colour:{tags: \"menu_bar bad_pop text weak\", value: 0xffffffff}\n  theme_colour:{tags: hover, value: 0xffffffff}\n  theme_colour:{tags: \"focus overlay\", value: 0x86e08e20}\n  theme_colour:{tags: \"focus border\", value: 0x86e08fff}\n  theme_colour:{tags: cursor, value: 0x86e08fff}\n  theme_colour:{tags: selection, value: 0x99ccff0f}\n  theme_colour:{tags: \"inactive background\", value: 0x0000002f}\n  theme_colour:{tags: drop_shadow, value: 0x0000007f}\n  theme_colour:{tags: \"good_pop background\", value: 0x2c5b36ff}\n  theme_colour:{tags: \"good_pop border\", value: 0x568761ff}\n  theme_colour:{tags: \"good_pop hover\", value: 0xe3f5d3ff}\n  theme_colour:{tags: \"good_pop weak text\", value: 0xe3f5d3ff}\n  theme_colour:{tags: \"bad_pop background\", value: 0x803425ff}\n  theme_colour:{tags: \"bad_pop hover\", value: 0xff825cff}\n  theme_colour:{tags: code_default, value: 0xbdb395ff}\n  theme_colour:{tags: code_symbol, value: 0xcbe0f5ff}\n  theme_colour:{tags: code_type, value: 0xcbe0f5ff}\n  theme_colour:{tags: code_local, value: 0xd9cfb3ff}\n  theme_colour:{tags: code_register, value: 0xb7afd5ff}\n  theme_colour:{tags: code_keyword, value: 0x9de3c0ff}\n  theme_colour:{tags: code_delimiter_or_operator, value: 0x767676ff}\n  theme_colour:{tags: code_numeric, value: 0x2ca198ff}\n  theme_colour:{tags: code_numeric_alt_digit_group, value: 0x217770ff}\n  theme_colour:{tags: code_string, value: 0x2ca198ff}\n  theme_colour:{tags: code_meta, value: 0xb0ffb0ff}\n  theme_colour:{tags: code_comment, value: 0x31b72cff}\n  theme_colour:{tags: line_info_0, value: 0x4f3022ff}\n  theme_colour:{tags: line_info_1, value: 0x4f3e15ff}\n  theme_colour:{tags: line_info_2, value: 0x434e2aff}\n  theme_colour:{tags: line_info_3, value: 0x36241fff}\n  theme_colour:{tags: thread_0, value: 0xffcb7fff}\n  theme_colour:{tags: thread_1, value: 0xb2ff65ff}\n  theme_colour:{tags: thread_unwound, value: 0xb2ccd8ff}\n  theme_colour:{tags: thread_error, value: 0xb23219ff}\n  theme_colour:{tags: breakpoint, value: 0xa72911ff}\n  theme_colour:{tags: \"floating background\", value: 0x03232792}\n  theme_colour:{tags: \"floating background alt\", value: 0x0000005f}\n  theme_colour:{tags: \"floating background fresh\", value: 0x31393d5f}\n  theme_colour:{tags: \"floating scroll_bar background\", value: 0x0e363bff}\n  theme_colour:{tags: \"menu_bar background\", value: 0xb59e7aff}\n  theme_colour:{tags: \"menu_bar text\", value: 0x000000ff}\n  theme_colour:{tags: \"menu_bar border\", value: 0x947d5aff}\n  theme_colour:{tags: \"scroll_bar background\", value: 0x0e363bff}\n  theme_colour:{tags: \"implicit background\", value: 0x00000000}\n  theme_colour:{tags: \"implicit border\", value: 0x00000000}\n  theme_colour:{tags: \"hollow background\", value: 0x00000000}\n  theme_colour:{tags: \"hollow border\", value: 0xffffff1f}\n  theme_colour:{tags: \"tab background\", value: 0x13533aff}\n  theme_colour:{tags: \"tab border\", value: 0x6c9182ff}\n  theme_colour:{tags: \"tab inactive background\", value: 0x00000000}\n  theme_colour:{tags: \"tab inactive border\", value: 0x947d5a6c}\n  theme_colour:{tags: \"tab auto background\", value: 0x5b3939ff}\n  theme_colour:{tags: \"tab auto border\", value: 0x875c5cff}\n  theme_colour:{tags: \"tab auto inactive background\", value: 0x251b1bff}\n  theme_colour:{tags: \"tab auto inactive border\", value: 0x563d3dff}\n  theme_colour:{tags: \"drop_site background\", value: 0xffffff05}\n  theme_colour:{tags: \"drop_site border\", value: 0xffffff0f}\n  theme_colour:{tags: accent, value: 0x86e08fff}\n  theme_colour:{tags: curve_0, value: 0x59c2ffff}\n  theme_colour:{tags: curve_1, value: 0xe8a94aff}\n  theme_colour:{tags: curve_2, value: 0x8cde94ff}\n  theme_colour:{tags: curve_3, value: 0xf2777aff}\n  theme_colour:{tags: curve_4, value: 0xc9a3ffff}\n  theme_colour:{tags: curve_5, value: 0x2ec09cff}\n  theme_colour:{tags: curve_6, value: 0xf0dc8aff}\n  theme_colour:{tags: curve_7, value: 0xf29bc1ff}\n}\n"),
+    Str8Lit("theme:\n{\n  theme_colour:{tags: background, value: 0x0c0c0cff}\n  theme_colour:{tags: \"alt background\", value: 0x131313ff}\n  theme_colour:{tags: \"pop background\", value: 0x004c00ff}\n  theme_colour:{tags: \"fresh background\", value: 0x004c00ff}\n  theme_colour:{tags: \"match background\", value: 0x004c00ff}\n  theme_colour:{tags: border, value: 0x272727ff}\n  theme_colour:{tags: text, value: 0x90b080ff}\n  theme_colour:{tags: \"weak text\", value: 0x6b845fff}\n  theme_colour:{tags: \"menu_bar background\", value: 0x888888ff}\n  theme_colour:{tags: \"menu_bar text\", value: 0x020202ff}\n  theme_colour:{tags: \"menu_bar text weak\", value: 0x272727ff}\n  theme_colour:{tags: \"good text\", value: 0x32a852ff}\n  theme_colour:{tags: \"neutral text\", value: 0x3a90bbff}\n  theme_colour:{tags: \"bad text\", value: 0xcf5242ff}\n  theme_colour:{tags: hover, value: 0x00ee00ff}\n  theme_colour:{tags: \"focus overlay\", value: 0x00ee0012}\n  theme_colour:{tags: \"focus border\", value: 0x00ee00ff}\n  theme_colour:{tags: cursor, value: 0x00ee00ff}\n  theme_colour:{tags: selection, value: 0x99ccff0f}\n  theme_colour:{tags: \"inactive background\", value: 0x0000002f}\n  theme_colour:{tags: drop_shadow, value: 0x0000007f}\n  theme_colour:{tags: \"good_pop background\", value: 0x004900ff}\n  theme_colour:{tags: \"good_pop border\", value: 0x004900ff}\n  theme_colour:{tags: \"bad_pop background\", value: 0x430b00ff}\n  theme_colour:{tags: code_default, value: 0x90b080ff}\n  theme_colour:{tags: code_symbol, value: 0xbfd9b2ff}\n  theme_colour:{tags: code_type, value: 0xbfd9b2ff}\n  theme_colour:{tags: code_local, value: 0xbfd9b2ff}\n  theme_colour:{tags: code_register, value: 0xb84cffff}\n  theme_colour:{tags: code_keyword, value: 0xd08f1fff}\n  theme_colour:{tags: code_delimiter_or_operator, value: 0x90b080ff}\n  theme_colour:{tags: code_numeric, value: 0x50ff2fff}\n  theme_colour:{tags: code_numeric_alt_digit_group, value: 0x30af18ff}\n  theme_colour:{tags: code_string, value: 0x50ff2fff}\n  theme_colour:{tags: code_meta, value: 0x90b080ff}\n  theme_colour:{tags: code_comment, value: 0x1f90f0ff}\n  theme_colour:{tags: line_info_0, value: 0x0a253dff}\n  theme_colour:{tags: line_info_1, value: 0x09103dff}\n  theme_colour:{tags: line_info_2, value: 0x1e083dff}\n  theme_colour:{tags: line_info_3, value: 0x1e083dff}\n  theme_colour:{tags: thread_0, value: 0xd08f1fff}\n  theme_colour:{tags: thread_1, value: 0x1ea5d0ff}\n  theme_colour:{tags: thread_unwound, value: 0xb2ccd8ff}\n  theme_colour:{tags: thread_error, value: 0xb23219ff}\n  theme_colour:{tags: breakpoint, value: 0xa72911ff}\n  theme_colour:{tags: \"scroll_bar background\", value: 0x1d1d1dff}\n  theme_colour:{tags: \"implicit background\", value: 0x00000000}\n  theme_colour:{tags: \"implicit border\", value: 0x00000000}\n  theme_colour:{tags: \"hollow background\", value: 0x00000000}\n  theme_colour:{tags: \"hollow border\", value: 0xffffff1f}\n  theme_colour:{tags: \"tab background\", value: 0x15490cff}\n  theme_colour:{tags: \"tab border\", value: 0x15490cff}\n  theme_colour:{tags: \"tab text\", value: 0xffffffff}\n  theme_colour:{tags: \"tab text weak\", value: 0x90b080ff}\n  theme_colour:{tags: \"tab inactive background\", value: 0x21321eff}\n  theme_colour:{tags: \"tab inactive border\", value: 0x21321eff}\n  theme_colour:{tags: \"tab auto background\", value: 0x674f3eff}\n  theme_colour:{tags: \"tab auto border\", value: 0x674f3eff}\n  theme_colour:{tags: \"tab auto inactive background\", value: 0x47382eff}\n  theme_colour:{tags: \"tab auto inactive border\", value: 0x47382eff}\n  theme_colour:{tags: \"drop_site background\", value: 0xffffff05}\n  theme_colour:{tags: \"drop_site border\", value: 0xffffff0f}\n  theme_colour:{tags: accent, value: 0x00ee00ff}\n  theme_colour:{tags: \"pop text\", value: 0xffffffff}\n  theme_colour:{tags: \"pop weak text\", value: 0xa7bea5ff}\n  theme_colour:{tags: \"fresh text\", value: 0xffffffff}\n  theme_colour:{tags: \"fresh weak text\", value: 0xa7bea5ff}\n  theme_colour:{tags: \"good_pop text\", value: 0xffffffff}\n  theme_colour:{tags: \"good_pop weak text\", value: 0xa6bca4ff}\n  theme_colour:{tags: \"menu_bar good text\", value: 0x073d17ff}\n  theme_colour:{tags: \"menu_bar neutral text\", value: 0x003850ff}\n  theme_colour:{tags: \"menu_bar bad text\", value: 0x6c0c05ff}\n  theme_colour:{tags: curve_0, value: 0x1ea5d0ff}\n  theme_colour:{tags: curve_1, value: 0xd08f1fff}\n  theme_colour:{tags: curve_2, value: 0x50ff30ff}\n  theme_colour:{tags: curve_3, value: 0xff5a4fff}\n  theme_colour:{tags: curve_4, value: 0xb84cffff}\n  theme_colour:{tags: curve_5, value: 0x4fd8c0ff}\n  theme_colour:{tags: curve_6, value: 0xf0e060ff}\n  theme_colour:{tags: curve_7, value: 0xff8fc8ff}\n}\n"),
+    Str8Lit("theme:\n{\n  theme_colour:{tags: background, value: 0x1b1f22ff}\n  theme_colour:{tags: \"alt background\", value: 0x232929ff}\n  theme_colour:{tags: \"pop background\", value: 0x2f4838ff}\n  theme_colour:{tags: \"fresh background\", value: 0x31393dff}\n  theme_colour:{tags: \"match background\", value: 0x31393dff}\n  theme_colour:{tags: border, value: 0x485347ff}\n  theme_colour:{tags: text, value: 0xffffffff}\n  theme_colour:{tags: \"weak text\", value: 0xa2a2a2ff}\n  theme_colour:{tags: \"good text\", value: 0x32a852ff}\n  theme_colour:{tags: \"neutral text\", value: 0x3a90bbff}\n  theme_colour:{tags: \"bad text\", value: 0xcf5242ff}\n  theme_colour:{tags: hover, value: 0xffffffff}\n  theme_colour:{tags: \"focus overlay\", value: 0xfda20012}\n  theme_colour:{tags: \"focus border\", value: 0xfda200ff}\n  theme_colour:{tags: cursor, value: 0x8aff00ff}\n  theme_colour:{tags: selection, value: 0x99ccff0f}\n  theme_colour:{tags: \"inactive background\", value: 0x00000000}\n  theme_colour:{tags: drop_shadow, value: 0x0000007f}\n  theme_colour:{tags: \"good_pop background\", value: 0x2c5b36ff}\n  theme_colour:{tags: \"good_pop border\", value: 0x568761ff}\n  theme_colour:{tags: \"good_pop hover\", value: 0xe3f5d3ff}\n  theme_colour:{tags: \"good_pop weak text\", value: 0xe3f5d3ff}\n  theme_colour:{tags: \"bad_pop background\", value: 0x803425ff}\n  theme_colour:{tags: \"bad_pop hover\", value: 0xff825cff}\n  theme_colour:{tags: code_default, value: 0xad8b69ff}\n  theme_colour:{tags: code_symbol, value: 0x87ad6aff}\n  theme_colour:{tags: code_type, value: 0xb67474ff}\n  theme_colour:{tags: code_local, value: 0xe9bf95ff}\n  theme_colour:{tags: code_register, value: 0xa688b2ff}\n  theme_colour:{tags: code_keyword, value: 0xe49e17ff}\n  theme_colour:{tags: code_delimiter_or_operator, value: 0x7f6448ff}\n  theme_colour:{tags: code_numeric, value: 0x98b19eff}\n  theme_colour:{tags: code_numeric_alt_digit_group, value: 0x688b71ff}\n  theme_colour:{tags: code_string, value: 0x98b19eff}\n  theme_colour:{tags: code_meta, value: 0xad5979ff}\n  theme_colour:{tags: code_comment, value: 0x586e63ff}\n  theme_colour:{tags: line_info_0, value: 0x4f3022ff}\n  theme_colour:{tags: line_info_1, value: 0x4f3e15ff}\n  theme_colour:{tags: line_info_2, value: 0x434e2aff}\n  theme_colour:{tags: line_info_3, value: 0x36241fff}\n  theme_colour:{tags: line_info_4, value: 0x4f3022ff}\n  theme_colour:{tags: line_info_5, value: 0x4f3e15ff}\n  theme_colour:{tags: line_info_6, value: 0x434e2aff}\n  theme_colour:{tags: line_info_7, value: 0x36241fff}\n  theme_colour:{tags: thread_0, value: 0xffc258ff}\n  theme_colour:{tags: thread_1, value: 0x82d331ff}\n  theme_colour:{tags: thread_2, value: 0xff99e5ff}\n  theme_colour:{tags: thread_3, value: 0x6598ffff}\n  theme_colour:{tags: thread_4, value: 0x65ffcbff}\n  theme_colour:{tags: thread_5, value: 0xff9819ff}\n  theme_colour:{tags: thread_6, value: 0x9932ffff}\n  theme_colour:{tags: thread_7, value: 0x65ff4cff}\n  theme_colour:{tags: thread_unwound, value: 0xb2ccd8ff}\n  theme_colour:{tags: thread_error, value: 0xb23219ff}\n  theme_colour:{tags: breakpoint, value: 0xa72911ff}\n  theme_colour:{tags: \"floating background\", value: 0x1b1f2276}\n  theme_colour:{tags: \"floating background alt\", value: 0x0000005f}\n  theme_colour:{tags: \"floating background fresh\", value: 0x31393d5f}\n  theme_colour:{tags: \"floating border\", value: 0xbfbfbf1f}\n  theme_colour:{tags: \"floating scroll_bar background\", value: 0x3b3b3b5f}\n  theme_colour:{tags: \"floating scroll_bar border\", value: 0x5f5f5f5f}\n  theme_colour:{tags: \"menu_bar background\", value: 0x243d32ff}\n  theme_colour:{tags: \"menu_bar border\", value: 0x597b63ff}\n  theme_colour:{tags: \"scroll_bar background\", value: 0x232929ff}\n  theme_colour:{tags: \"scroll_bar border\", value: 0x3c4a3fff}\n  theme_colour:{tags: \"implicit background\", value: 0x00000000}\n  theme_colour:{tags: \"implicit border\", value: 0x00000000}\n  theme_colour:{tags: \"hollow background\", value: 0x00000000}\n  theme_colour:{tags: \"hollow border\", value: 0xffffff1f}\n  theme_colour:{tags: \"tab background\", value: 0x243d32ff}\n  theme_colour:{tags: \"tab border\", value: 0x597b63ff}\n  theme_colour:{tags: \"tab inactive background\", value: 0x30383eff}\n  theme_colour:{tags: \"tab inactive border\", value: 0x6b7680ff}\n  theme_colour:{tags: \"tab auto background\", value: 0x30636dff}\n  theme_colour:{tags: \"tab auto border\", value: 0x768f94ff}\n  theme_colour:{tags: \"tab auto inactive background\", value: 0x2f2633ff}\n  theme_colour:{tags: \"tab auto inactive border\", value: 0x685073ff}\n  theme_colour:{tags: \"drop_site background\", value: 0xffffff05}\n  theme_colour:{tags: \"drop_site border\", value: 0xffffff0f}\n  theme_colour:{tags: accent, value: 0xfda200ff}\n  theme_colour:{tags: \"tab auto weak text\", value: 0xb4c6caff}\n  theme_colour:{tags: \"menu_bar bad text\", value: 0xe46553ff}\n  theme_colour:{tags: curve_0, value: 0x4db3e6ff}\n  theme_colour:{tags: curve_1, value: 0xe8a33dff}\n  theme_colour:{tags: curve_2, value: 0x7fd35aff}\n  theme_colour:{tags: curve_3, value: 0xef6b5bff}\n  theme_colour:{tags: curve_4, value: 0xc792eaff}\n  theme_colour:{tags: curve_5, value: 0x41c7b9ff}\n  theme_colour:{tags: curve_6, value: 0xe6d06cff}\n  theme_colour:{tags: curve_7, value: 0xf08fb0ff}\n}\n"),
+    Str8Lit("theme:\n{\n  theme_colour:{tags: background, value: 0x000080ff}\n  theme_colour:{tags: \"pop background\", value: 0x008080ff}\n  theme_colour:{tags: \"fresh background\", value: 0x31393dff}\n  theme_colour:{tags: \"match background\", value: 0x31393dff}\n  theme_colour:{tags: border, value: 0x008080ff}\n  theme_colour:{tags: text, value: 0xffffffff}\n  theme_colour:{tags: \"weak text\", value: 0xffffffff}\n  theme_colour:{tags: \"good text\", value: 0x00ff00ff}\n  theme_colour:{tags: \"neutral text\", value: 0x00ffffff}\n  theme_colour:{tags: \"bad text\", value: 0xff0000ff}\n  theme_colour:{tags: hover, value: 0xffffffff}\n  theme_colour:{tags: \"focus overlay\", value: 0xffff0012}\n  theme_colour:{tags: \"focus border\", value: 0xffff00ff}\n  theme_colour:{tags: cursor, value: 0xffff00ff}\n  theme_colour:{tags: selection, value: 0xffff0018}\n  theme_colour:{tags: \"inactive background\", value: 0x0000002f}\n  theme_colour:{tags: drop_shadow, value: 0x0000007f}\n  theme_colour:{tags: \"good_pop background\", value: 0x006c17ff}\n  theme_colour:{tags: \"good_pop border\", value: 0x006c17ff}\n  theme_colour:{tags: \"bad_pop background\", value: 0xff0000ff}\n  theme_colour:{tags: code_default, value: 0xffffffff}\n  theme_colour:{tags: code_symbol, value: 0x00ffffff}\n  theme_colour:{tags: code_type, value: 0x00ff00ff}\n  theme_colour:{tags: code_local, value: 0x00ffffff}\n  theme_colour:{tags: code_register, value: 0xff00ffff}\n  theme_colour:{tags: code_keyword, value: 0xffffffff}\n  theme_colour:{tags: code_delimiter_or_operator, value: 0xffffffff}\n  theme_colour:{tags: code_numeric, value: 0xffff00ff}\n  theme_colour:{tags: code_numeric_alt_digit_group, value: 0xffff00ff}\n  theme_colour:{tags: code_string, value: 0xffff00ff}\n  theme_colour:{tags: code_meta, value: 0xff0000ff}\n  theme_colour:{tags: code_comment, value: 0x008080ff}\n  theme_colour:{tags: line_info_0, value: 0x008080ff}\n  theme_colour:{tags: line_info_1, value: 0x800080ff}\n  theme_colour:{tags: line_info_2, value: 0x800000ff}\n  theme_colour:{tags: line_info_3, value: 0x008000ff}\n  theme_colour:{tags: thread_0, value: 0xffff00ff}\n  theme_colour:{tags: thread_1, value: 0x00ff00ff}\n  theme_colour:{tags: thread_unwound, value: 0x00ffffff}\n  theme_colour:{tags: thread_error, value: 0xff0000ff}\n  theme_colour:{tags: breakpoint, value: 0xff0000ff}\n  theme_colour:{tags: \"menu_bar background\", value: 0x008080ff}\n  theme_colour:{tags: \"menu_bar border\", value: 0x008080ff}\n  theme_colour:{tags: \"scroll_bar background\", value: 0x008080ff}\n  theme_colour:{tags: \"implicit background\", value: 0x00000000}\n  theme_colour:{tags: \"implicit border\", value: 0x00000000}\n  theme_colour:{tags: \"hollow background\", value: 0x00000000}\n  theme_colour:{tags: \"hollow border\", value: 0xffffff1f}\n  theme_colour:{tags: \"tab background\", value: 0x008080ff}\n  theme_colour:{tags: \"tab border\", value: 0x008080ff}\n  theme_colour:{tags: \"tab inactive background\", value: 0x00000000}\n  theme_colour:{tags: \"tab auto background\", value: 0x800000ff}\n  theme_colour:{tags: \"tab auto border\", value: 0x008080ff}\n  theme_colour:{tags: \"tab auto inactive background\", value: 0x300000ff}\n  theme_colour:{tags: \"tab auto inactive border\", value: 0x008080ff}\n  theme_colour:{tags: \"drop_site background\", value: 0x000080ff}\n  theme_colour:{tags: \"drop_site border\", value: 0x00ffffff}\n  theme_colour:{tags: accent, value: 0xffff00ff}\n  theme_colour:{tags: \"bad_pop text\", value: 0x101010ff}\n  theme_colour:{tags: \"menu_bar bad text\", value: 0xfed3ccff}\n  theme_colour:{tags: curve_0, value: 0x55ffffff}\n  theme_colour:{tags: curve_1, value: 0xffa040ff}\n  theme_colour:{tags: curve_2, value: 0x55ff55ff}\n  theme_colour:{tags: curve_3, value: 0xff7070ff}\n  theme_colour:{tags: curve_4, value: 0xff77ffff}\n  theme_colour:{tags: curve_5, value: 0xc0c0c0ff}\n  theme_colour:{tags: curve_6, value: 0xffff55ff}\n  theme_colour:{tags: curve_7, value: 0xffffffff}\n}\n"),
+    Str8Lit("theme:\n{\n  theme_colour:{tags: background, value: 0x0a0e14ff}\n  theme_colour:{tags: \"alt background\", value: 0x131721ff}\n  theme_colour:{tags: \"pop background\", value: 0x27374eff}\n  theme_colour:{tags: \"fresh background\", value: 0x1f2430ff}\n  theme_colour:{tags: \"match background\", value: 0x1f2430ff}\n  theme_colour:{tags: border, value: 0x393f4cff}\n  theme_colour:{tags: text, value: 0xb3b1adff}\n  theme_colour:{tags: \"weak text\", value: 0x5f6a76ff}\n  theme_colour:{tags: \"good text\", value: 0xc2d94cff}\n  theme_colour:{tags: \"neutral text\", value: 0x59c2ffff}\n  theme_colour:{tags: \"bad text\", value: 0xf07178ff}\n  theme_colour:{tags: hover, value: 0xe6e4e1ff}\n  theme_colour:{tags: \"focus overlay\", value: 0xffb45418}\n  theme_colour:{tags: \"focus border\", value: 0xffb454ff}\n  theme_colour:{tags: cursor, value: 0xffb454ff}\n  theme_colour:{tags: selection, value: 0x27374e40}\n  theme_colour:{tags: \"inactive background\", value: 0x0000002f}\n  theme_colour:{tags: drop_shadow, value: 0x0000007f}\n  theme_colour:{tags: \"good_pop background\", value: 0x3e572dff}\n  theme_colour:{tags: \"good_pop border\", value: 0x67894eff}\n  theme_colour:{tags: \"good_pop hover\", value: 0xe6e4e1ff}\n  theme_colour:{tags: \"good_pop weak text\", value: 0xb3b1adff}\n  theme_colour:{tags: \"bad_pop background\", value: 0x783a3fff}\n  theme_colour:{tags: \"bad_pop hover\", value: 0xe6e4e1ff}\n  theme_colour:{tags: code_default, value: 0xb3b1adff}\n  theme_colour:{tags: code_symbol, value: 0x59c2ffff}\n  theme_colour:{tags: code_type, value: 0xe6b450ff}\n  theme_colour:{tags: code_local, value: 0x95e6cbff}\n  theme_colour:{tags: code_register, value: 0xd2a6ffff}\n  theme_colour:{tags: code_keyword, value: 0xff7733ff}\n  theme_colour:{tags: code_delimiter_or_operator, value: 0xe6e4e1ff}\n  theme_colour:{tags: code_numeric, value: 0xd2a6ffff}\n  theme_colour:{tags: code_numeric_alt_digit_group, value: 0xa885ccff}\n  theme_colour:{tags: code_string, value: 0xc2d94cff}\n  theme_colour:{tags: code_meta, value: 0xf07178ff}\n  theme_colour:{tags: code_comment, value: 0x5c6773ff}\n  theme_colour:{tags: line_info_0, value: 0x252b36ff}\n  theme_colour:{tags: line_info_1, value: 0x2b2536ff}\n  theme_colour:{tags: line_info_2, value: 0x25362bff}\n  theme_colour:{tags: line_info_3, value: 0x362525ff}\n  theme_colour:{tags: line_info_4, value: 0x252b36ff}\n  theme_colour:{tags: line_info_5, value: 0x2b2536ff}\n  theme_colour:{tags: line_info_6, value: 0x25362bff}\n  theme_colour:{tags: line_info_7, value: 0x362525ff}\n  theme_colour:{tags: thread_0, value: 0xff7733ff}\n  theme_colour:{tags: thread_1, value: 0xc2d94cff}\n  theme_colour:{tags: thread_2, value: 0xd2a6ffff}\n  theme_colour:{tags: thread_3, value: 0x59c2ffff}\n  theme_colour:{tags: thread_4, value: 0x95e6cbff}\n  theme_colour:{tags: thread_5, value: 0xe6b450ff}\n  theme_colour:{tags: thread_6, value: 0xf07178ff}\n  theme_colour:{tags: thread_7, value: 0xffb454ff}\n  theme_colour:{tags: thread_unwound, value: 0x5c6773ff}\n  theme_colour:{tags: thread_error, value: 0xf07178ff}\n  theme_colour:{tags: breakpoint, value: 0xf07178ff}\n  theme_colour:{tags: \"floating background\", value: 0x0a0e14cc}\n  theme_colour:{tags: \"floating background alt\", value: 0x131721cc}\n  theme_colour:{tags: \"floating background fresh\", value: 0x1f2430cc}\n  theme_colour:{tags: \"floating border\", value: 0x393f4c7f}\n  theme_colour:{tags: \"floating scroll_bar background\", value: 0x1f24307f}\n  theme_colour:{tags: \"floating scroll_bar border\", value: 0x393f4c7f}\n  theme_colour:{tags: \"menu_bar background\", value: 0x131721ff}\n  theme_colour:{tags: \"menu_bar border\", value: 0x393f4cff}\n  theme_colour:{tags: \"scroll_bar background\", value: 0x1f2430ff}\n  theme_colour:{tags: \"scroll_bar border\", value: 0x393f4cff}\n  theme_colour:{tags: \"implicit background\", value: 0x00000000}\n  theme_colour:{tags: \"implicit border\", value: 0x00000000}\n  theme_colour:{tags: \"hollow background\", value: 0x00000000}\n  theme_colour:{tags: \"hollow border\", value: 0xb3b1ad1f}\n  theme_colour:{tags: \"tab background\", value: 0xffb454ff}\n  theme_colour:{tags: \"tab border\", value: 0xd99a48ff}\n  theme_colour:{tags: \"tab text\", value: 0x0a0e14ff}\n  theme_colour:{tags: \"tab inactive background\", value: 0x131721ff}\n  theme_colour:{tags: \"tab inactive border\", value: 0x393f4cff}\n  theme_colour:{tags: \"tab auto background\", value: 0x59c2ffff}\n  theme_colour:{tags: \"tab auto border\", value: 0x4a9fd9ff}\n  theme_colour:{tags: \"tab auto inactive background\", value: 0x1a2c3bff}\n  theme_colour:{tags: \"tab auto inactive border\", value: 0x2d4a63ff}\n  theme_colour:{tags: \"drop_site background\", value: 0xffb4540f}\n  theme_colour:{tags: \"drop_site border\", value: 0xffb4542f}\n  theme_colour:{tags: curve_0, value: 0x59c2ffff}\n  theme_colour:{tags: curve_1, value: 0xffb454ff}\n  theme_colour:{tags: curve_2, value: 0xc2d94cff}\n  theme_colour:{tags: curve_3, value: 0xf07178ff}\n  theme_colour:{tags: curve_4, value: 0xd2a6ffff}\n  theme_colour:{tags: curve_5, value: 0x95e6cbff}\n  theme_colour:{tags: curve_6, value: 0xffee99ff}\n  theme_colour:{tags: curve_7, value: 0xf29668ff}\n  theme_colour:{tags: accent, value: 0xffb454ff}\n  theme_colour:{tags: \"pop weak text\", value: 0x888d94ff}\n  theme_colour:{tags: \"fresh weak text\", value: 0x7b7c7fff}\n  theme_colour:{tags: \"tab inactive text\", value: 0xb3b1adff}\n  theme_colour:{tags: \"tab auto weak text\", value: 0x25455cff}\n  theme_colour:{tags: \"tab auto inactive weak text\", value: 0x7b8185ff}\n  theme_colour:{tags: \"good_pop text\", value: 0xffffffff}\n  theme_colour:{tags: \"bad_pop text\", value: 0xffffffff}\n  theme_colour:{tags: \"bad_pop weak text\", value: 0xd1b6b7ff}\n}\n"),
+    Str8Lit("theme:\n{\n  theme_colour:{tags: background, value: 0x282828ff}\n  theme_colour:{tags: \"alt background\", value: 0x32302fff}\n  theme_colour:{tags: \"pop background\", value: 0x504945ff}\n  theme_colour:{tags: \"fresh background\", value: 0x3c3836ff}\n  theme_colour:{tags: \"match background\", value: 0x3c3836ff}\n  theme_colour:{tags: border, value: 0x504945ff}\n  theme_colour:{tags: text, value: 0xebdbb2ff}\n  theme_colour:{tags: \"weak text\", value: 0xa89984ff}\n  theme_colour:{tags: \"good text\", value: 0xb8bb26ff}\n  theme_colour:{tags: \"neutral text\", value: 0x83a598ff}\n  theme_colour:{tags: \"bad text\", value: 0xfb4934ff}\n  theme_colour:{tags: hover, value: 0xfbf1c7ff}\n  theme_colour:{tags: \"focus overlay\", value: 0xfabd2f1c}\n  theme_colour:{tags: \"focus border\", value: 0xfabd2fff}\n  theme_colour:{tags: cursor, value: 0xfe8019ff}\n  theme_colour:{tags: selection, value: 0xd3869b30}\n  theme_colour:{tags: \"inactive background\", value: 0x0000002f}\n  theme_colour:{tags: drop_shadow, value: 0x0000007f}\n  theme_colour:{tags: \"good_pop background\", value: 0x3a4a2eff}\n  theme_colour:{tags: \"good_pop border\", value: 0x79740eff}\n  theme_colour:{tags: \"good_pop hover\", value: 0xe3f5d3ff}\n  theme_colour:{tags: \"good_pop weak text\", value: 0xe3f5d3ff}\n  theme_colour:{tags: \"bad_pop background\", value: 0x5a1f1aff}\n  theme_colour:{tags: \"bad_pop hover\", value: 0xfb4934ff}\n  theme_colour:{tags: code_default, value: 0xebdbb2ff}\n  theme_colour:{tags: code_symbol, value: 0x83a598ff}\n  theme_colour:{tags: code_type, value: 0xfabd2fff}\n  theme_colour:{tags: code_local, value: 0x8ec07cff}\n  theme_colour:{tags: code_register, value: 0xd3869bff}\n  theme_colour:{tags: code_keyword, value: 0xfb4934ff}\n  theme_colour:{tags: code_delimiter_or_operator, value: 0xa89984ff}\n  theme_colour:{tags: code_numeric, value: 0xd3869bff}\n  theme_colour:{tags: code_numeric_alt_digit_group, value: 0xb16286ff}\n  theme_colour:{tags: code_string, value: 0xb8bb26ff}\n  theme_colour:{tags: code_meta, value: 0xfe8019ff}\n  theme_colour:{tags: code_comment, value: 0x928374ff}\n  theme_colour:{tags: line_info_0, value: 0x4a3622ff}\n  theme_colour:{tags: line_info_1, value: 0x4a3e15ff}\n  theme_colour:{tags: line_info_2, value: 0x3e4a2aff}\n  theme_colour:{tags: line_info_3, value: 0x3a2820ff}\n  theme_colour:{tags: line_info_4, value: 0x4a3622ff}\n  theme_colour:{tags: line_info_5, value: 0x4a3e15ff}\n  theme_colour:{tags: line_info_6, value: 0x3e4a2aff}\n  theme_colour:{tags: line_info_7, value: 0x3a2820ff}\n  theme_colour:{tags: thread_0, value: 0xfabd2fff}\n  theme_colour:{tags: thread_1, value: 0xb8bb26ff}\n  theme_colour:{tags: thread_2, value: 0xd3869bff}\n  theme_colour:{tags: thread_3, value: 0x83a598ff}\n  theme_colour:{tags: thread_4, value: 0x8ec07cff}\n  theme_colour:{tags: thread_5, value: 0xfe8019ff}\n  theme_colour:{tags: thread_6, value: 0xb16286ff}\n  theme_colour:{tags: thread_7, value: 0x689d6aff}\n  theme_colour:{tags: thread_unwound, value: 0xa89984ff}\n  theme_colour:{tags: thread_error, value: 0xcc241dff}\n  theme_colour:{tags: breakpoint, value: 0xcc241dff}\n  theme_colour:{tags: \"floating background\", value: 0x282828c8}\n  theme_colour:{tags: \"floating background alt\", value: 0x1d20218c}\n  theme_colour:{tags: \"floating background fresh\", value: 0x3c38365f}\n  theme_colour:{tags: \"floating border\", value: 0xa899841f}\n  theme_colour:{tags: \"floating scroll_bar background\", value: 0x3b3b3b5f}\n  theme_colour:{tags: \"floating scroll_bar border\", value: 0x5f5f5f5f}\n  theme_colour:{tags: \"menu_bar background\", value: 0x3c3836ff}\n  theme_colour:{tags: \"menu_bar border\", value: 0x504945ff}\n  theme_colour:{tags: \"scroll_bar background\", value: 0x32302fff}\n  theme_colour:{tags: \"scroll_bar border\", value: 0x504945ff}\n  theme_colour:{tags: \"implicit background\", value: 0x00000000}\n  theme_colour:{tags: \"implicit border\", value: 0x00000000}\n  theme_colour:{tags: \"hollow background\", value: 0x00000000}\n  theme_colour:{tags: \"hollow border\", value: 0xffffff1f}\n  theme_colour:{tags: \"tab background\", value: 0x504945ff}\n  theme_colour:{tags: \"tab border\", value: 0x7c6f64ff}\n  theme_colour:{tags: \"tab inactive background\", value: 0x32302fff}\n  theme_colour:{tags: \"tab inactive border\", value: 0x504945ff}\n  theme_colour:{tags: \"tab auto background\", value: 0x5a3c3cff}\n  theme_colour:{tags: \"tab auto border\", value: 0xcc241dff}\n  theme_colour:{tags: \"tab auto inactive background\", value: 0x2c2222ff}\n  theme_colour:{tags: \"tab auto inactive border\", value: 0x7c2828ff}\n  theme_colour:{tags: \"drop_site background\", value: 0xffffff05}\n  theme_colour:{tags: \"drop_site border\", value: 0xffffff0f}\n  theme_colour:{tags: accent, value: 0xfabd2fff}\n  theme_colour:{tags: curve_0, value: 0x83a598ff}\n  theme_colour:{tags: curve_1, value: 0xfe8019ff}\n  theme_colour:{tags: curve_2, value: 0xb8bb26ff}\n  theme_colour:{tags: curve_3, value: 0xfb4934ff}\n  theme_colour:{tags: curve_4, value: 0xd3869bff}\n  theme_colour:{tags: curve_5, value: 0x8ec07cff}\n  theme_colour:{tags: curve_6, value: 0xfabd2fff}\n  theme_colour:{tags: curve_7, value: 0xbdae93ff}\n}\n"),
+    Str8Lit("theme:\n{\n  theme_colour:{tags: background, value: 0x1a1b26ff}\n  theme_colour:{tags: \"alt background\", value: 0x16161eff}\n  theme_colour:{tags: \"pop background\", value: 0x292e42ff}\n  theme_colour:{tags: \"fresh background\", value: 0x24283bff}\n  theme_colour:{tags: \"match background\", value: 0x292e42ff}\n  theme_colour:{tags: border, value: 0x2c3147ff}\n  theme_colour:{tags: text, value: 0xc0caf5ff}\n  theme_colour:{tags: \"weak text\", value: 0xa9b1d6ff}\n  theme_colour:{tags: \"good text\", value: 0x9ece6aff}\n  theme_colour:{tags: \"neutral text\", value: 0x7aa2f7ff}\n  theme_colour:{tags: \"bad text\", value: 0xf7768eff}\n  theme_colour:{tags: hover, value: 0xffffffff}\n  theme_colour:{tags: \"focus overlay\", value: 0x7aa2f71c}\n  theme_colour:{tags: \"focus border\", value: 0x7aa2f7ff}\n  theme_colour:{tags: cursor, value: 0xc0caf5ff}\n  theme_colour:{tags: selection, value: 0x7aa2f733}\n  theme_colour:{tags: \"inactive background\", value: 0x0000002f}\n  theme_colour:{tags: drop_shadow, value: 0x0000007f}\n  theme_colour:{tags: \"good_pop background\", value: 0x1f3d3aff}\n  theme_colour:{tags: \"good_pop border\", value: 0x73daca80}\n  theme_colour:{tags: \"good_pop hover\", value: 0xe3f5d3ff}\n  theme_colour:{tags: \"good_pop weak text\", value: 0xe3f5d3ff}\n  theme_colour:{tags: \"bad_pop background\", value: 0x4a1d2bff}\n  theme_colour:{tags: \"bad_pop hover\", value: 0xf7768eff}\n  theme_colour:{tags: code_default, value: 0xc0caf5ff}\n  theme_colour:{tags: code_symbol, value: 0x7dcfffff}\n  theme_colour:{tags: code_type, value: 0x2ac3deff}\n  theme_colour:{tags: code_local, value: 0xa9b1d6ff}\n  theme_colour:{tags: code_register, value: 0xbb9af7ff}\n  theme_colour:{tags: code_keyword, value: 0xbb9af7ff}\n  theme_colour:{tags: code_delimiter_or_operator, value: 0x89ddffff}\n  theme_colour:{tags: code_numeric, value: 0xff9e64ff}\n  theme_colour:{tags: code_numeric_alt_digit_group, value: 0xb8723bff}\n  theme_colour:{tags: code_string, value: 0x9ece6aff}\n  theme_colour:{tags: code_meta, value: 0xf7768eff}\n  theme_colour:{tags: code_comment, value: 0x5b658fff}\n  theme_colour:{tags: line_info_0, value: 0x2a2632ff}\n  theme_colour:{tags: line_info_1, value: 0x332b1eff}\n  theme_colour:{tags: line_info_2, value: 0x1f2e22ff}\n  theme_colour:{tags: line_info_3, value: 0x2e1f23ff}\n  theme_colour:{tags: line_info_4, value: 0x2a2632ff}\n  theme_colour:{tags: line_info_5, value: 0x332b1eff}\n  theme_colour:{tags: line_info_6, value: 0x1f2e22ff}\n  theme_colour:{tags: line_info_7, value: 0x2e1f23ff}\n  theme_colour:{tags: thread_0, value: 0xff9e64ff}\n  theme_colour:{tags: thread_1, value: 0x9ece6aff}\n  theme_colour:{tags: thread_2, value: 0xbb9af7ff}\n  theme_colour:{tags: thread_3, value: 0x7aa2f7ff}\n  theme_colour:{tags: thread_4, value: 0x7dcfffff}\n  theme_colour:{tags: thread_5, value: 0xe0af68ff}\n  theme_colour:{tags: thread_6, value: 0xf7768eff}\n  theme_colour:{tags: thread_7, value: 0x73dacaff}\n  theme_colour:{tags: thread_unwound, value: 0x565f89ff}\n  theme_colour:{tags: thread_error, value: 0xf7768eff}\n  theme_colour:{tags: breakpoint, value: 0xdb4b4bff}\n  theme_colour:{tags: \"floating background\", value: 0x1a1b26c8}\n  theme_colour:{tags: \"floating background alt\", value: 0x13131a8c}\n  theme_colour:{tags: \"floating background fresh\", value: 0x24283b5f}\n  theme_colour:{tags: \"floating border\", value: 0x7aa2f72f}\n  theme_colour:{tags: \"floating scroll_bar background\", value: 0x3b3b3b5f}\n  theme_colour:{tags: \"floating scroll_bar border\", value: 0x5f5f5f5f}\n  theme_colour:{tags: \"menu_bar background\", value: 0x16161eff}\n  theme_colour:{tags: \"menu_bar border\", value: 0x2c3147ff}\n  theme_colour:{tags: \"scroll_bar background\", value: 0x1a1b26ff}\n  theme_colour:{tags: \"scroll_bar border\", value: 0x2c3147ff}\n  theme_colour:{tags: \"implicit background\", value: 0x00000000}\n  theme_colour:{tags: \"implicit border\", value: 0x00000000}\n  theme_colour:{tags: \"hollow background\", value: 0x00000000}\n  theme_colour:{tags: \"hollow border\", value: 0xffffff1f}\n  theme_colour:{tags: \"tab background\", value: 0x7aa2f7ff}\n  theme_colour:{tags: \"tab border\", value: 0x5a82c7ff}\n  theme_colour:{tags: \"tab inactive background\", value: 0x16161eff}\n  theme_colour:{tags: \"tab inactive border\", value: 0x2c3147ff}\n  theme_colour:{tags: \"tab auto background\", value: 0x2d2541ff}\n  theme_colour:{tags: \"tab auto border\", value: 0xbb9af7ff}\n  theme_colour:{tags: \"tab auto inactive background\", value: 0x1a1727ff}\n  theme_colour:{tags: \"tab auto inactive border\", value: 0x5a4682ff}\n  theme_colour:{tags: \"drop_site background\", value: 0xffffff05}\n  theme_colour:{tags: \"drop_site border\", value: 0xffffff0f}\n  theme_colour:{tags: accent, value: 0x7aa2f7ff}\n  theme_colour:{tags: \"tab text\", value: 0x1a1b26ff}\n  theme_colour:{tags: \"tab weak text\", value: 0x394668ff}\n  theme_colour:{tags: \"tab inactive text\", value: 0xc0caf5ff}\n  theme_colour:{tags: \"tab inactive weak text\", value: 0x7f85a2ff}\n  theme_colour:{tags: \"tab auto text\", value: 0xc0caf5ff}\n  theme_colour:{tags: \"tab auto weak text\", value: 0x898cb2ff}\n  theme_colour:{tags: curve_0, value: 0x7aa2f7ff}\n  theme_colour:{tags: curve_1, value: 0xff9e64ff}\n  theme_colour:{tags: curve_2, value: 0x9ece6aff}\n  theme_colour:{tags: curve_3, value: 0xf7768eff}\n  theme_colour:{tags: curve_4, value: 0xbb9af7ff}\n  theme_colour:{tags: curve_5, value: 0x73dacaff}\n  theme_colour:{tags: curve_6, value: 0xe0af68ff}\n  theme_colour:{tags: curve_7, value: 0x2ac3deff}\n}\n"),
+    Str8Lit("theme:\n{\n  theme_colour:{tags: background, value: 0x282a36ff}\n  theme_colour:{tags: \"alt background\", value: 0x21222cff}\n  theme_colour:{tags: \"pop background\", value: 0x44475aff}\n  theme_colour:{tags: \"fresh background\", value: 0x343746ff}\n  theme_colour:{tags: \"match background\", value: 0x44475aff}\n  theme_colour:{tags: border, value: 0x44475aff}\n  theme_colour:{tags: text, value: 0xf8f8f2ff}\n  theme_colour:{tags: \"weak text\", value: 0xb8b9c2ff}\n  theme_colour:{tags: \"good text\", value: 0x50fa7bff}\n  theme_colour:{tags: \"neutral text\", value: 0x8be9fdff}\n  theme_colour:{tags: \"bad text\", value: 0xff5555ff}\n  theme_colour:{tags: hover, value: 0xffffffff}\n  theme_colour:{tags: \"focus overlay\", value: 0xbd93f91c}\n  theme_colour:{tags: \"focus border\", value: 0xbd93f9ff}\n  theme_colour:{tags: cursor, value: 0xf8f8f2ff}\n  theme_colour:{tags: selection, value: 0xbd93f933}\n  theme_colour:{tags: \"inactive background\", value: 0x0000002f}\n  theme_colour:{tags: drop_shadow, value: 0x0000007f}\n  theme_colour:{tags: \"good_pop background\", value: 0x234d2eff}\n  theme_colour:{tags: \"good_pop border\", value: 0x50fa7b80}\n  theme_colour:{tags: \"good_pop hover\", value: 0xe3f5d3ff}\n  theme_colour:{tags: \"good_pop weak text\", value: 0xe3f5d3ff}\n  theme_colour:{tags: \"bad_pop background\", value: 0x5a1d24ff}\n  theme_colour:{tags: \"bad_pop hover\", value: 0xff5555ff}\n  theme_colour:{tags: code_default, value: 0xf8f8f2ff}\n  theme_colour:{tags: code_symbol, value: 0x8be9fdff}\n  theme_colour:{tags: code_type, value: 0x8be9fdff}\n  theme_colour:{tags: code_local, value: 0xf8f8f2ff}\n  theme_colour:{tags: code_register, value: 0xbd93f9ff}\n  theme_colour:{tags: code_keyword, value: 0xff79c6ff}\n  theme_colour:{tags: code_delimiter_or_operator, value: 0xff79c6ff}\n  theme_colour:{tags: code_numeric, value: 0xbd93f9ff}\n  theme_colour:{tags: code_numeric_alt_digit_group, value: 0x8a6dc1ff}\n  theme_colour:{tags: code_string, value: 0xf1fa8cff}\n  theme_colour:{tags: code_meta, value: 0xffb86cff}\n  theme_colour:{tags: code_comment, value: 0x6272a4ff}\n  theme_colour:{tags: line_info_0, value: 0x3a2c2cff}\n  theme_colour:{tags: line_info_1, value: 0x3a3624ff}\n  theme_colour:{tags: line_info_2, value: 0x253a2eff}\n  theme_colour:{tags: line_info_3, value: 0x2e253aff}\n  theme_colour:{tags: line_info_4, value: 0x3a2c2cff}\n  theme_colour:{tags: line_info_5, value: 0x3a3624ff}\n  theme_colour:{tags: line_info_6, value: 0x253a2eff}\n  theme_colour:{tags: line_info_7, value: 0x2e253aff}\n  theme_colour:{tags: thread_0, value: 0xffb86cff}\n  theme_colour:{tags: thread_1, value: 0x50fa7bff}\n  theme_colour:{tags: thread_2, value: 0xff79c6ff}\n  theme_colour:{tags: thread_3, value: 0x8be9fdff}\n  theme_colour:{tags: thread_4, value: 0xbd93f9ff}\n  theme_colour:{tags: thread_5, value: 0xf1fa8cff}\n  theme_colour:{tags: thread_6, value: 0xff5555ff}\n  theme_colour:{tags: thread_7, value: 0x6272a4ff}\n  theme_colour:{tags: thread_unwound, value: 0x6272a4ff}\n  theme_colour:{tags: thread_error, value: 0xff5555ff}\n  theme_colour:{tags: breakpoint, value: 0xff5555ff}\n  theme_colour:{tags: \"floating background\", value: 0x282a36c8}\n  theme_colour:{tags: \"floating background alt\", value: 0x1c1d258c}\n  theme_colour:{tags: \"floating background fresh\", value: 0x343746af}\n  theme_colour:{tags: \"floating border\", value: 0xbd93f92f}\n  theme_colour:{tags: \"floating scroll_bar background\", value: 0x3b3b3b5f}\n  theme_colour:{tags: \"floating scroll_bar border\", value: 0x5f5f5f5f}\n  theme_colour:{tags: \"menu_bar background\", value: 0x21222cff}\n  theme_colour:{tags: \"menu_bar border\", value: 0x44475aff}\n  theme_colour:{tags: \"scroll_bar background\", value: 0x21222cff}\n  theme_colour:{tags: \"scroll_bar border\", value: 0x44475aff}\n  theme_colour:{tags: \"implicit background\", value: 0x00000000}\n  theme_colour:{tags: \"implicit border\", value: 0x00000000}\n  theme_colour:{tags: \"hollow background\", value: 0x00000000}\n  theme_colour:{tags: \"hollow border\", value: 0xffffff1f}\n  theme_colour:{tags: \"tab background\", value: 0xbd93f9ff}\n  theme_colour:{tags: \"tab border\", value: 0x9779cdff}\n  theme_colour:{tags: \"tab inactive background\", value: 0x21222cff}\n  theme_colour:{tags: \"tab inactive border\", value: 0x44475aff}\n  theme_colour:{tags: \"tab auto background\", value: 0x4a3a52ff}\n  theme_colour:{tags: \"tab auto border\", value: 0xff79c6ff}\n  theme_colour:{tags: \"tab auto inactive background\", value: 0x2a212eff}\n  theme_colour:{tags: \"tab auto inactive border\", value: 0x8b3f6dff}\n  theme_colour:{tags: \"drop_site background\", value: 0xffffff05}\n  theme_colour:{tags: \"drop_site border\", value: 0xffffff0f}\n  theme_colour:{tags: accent, value: 0xbd93f9ff}\n  theme_colour:{tags: \"tab text\", value: 0x282a36ff}\n  theme_colour:{tags: \"tab weak text\", value: 0x50456dff}\n  theme_colour:{tags: \"tab inactive text\", value: 0xf8f8f2ff}\n  theme_colour:{tags: \"tab inactive weak text\", value: 0xa5a6a7ff}\n  theme_colour:{tags: \"tab auto text\", value: 0xf8f8f2ff}\n  theme_colour:{tags: \"tab auto weak text\", value: 0xb7b1b7ff}\n  theme_colour:{tags: curve_0, value: 0x8be9fdff}\n  theme_colour:{tags: curve_1, value: 0xffb86cff}\n  theme_colour:{tags: curve_2, value: 0x50fa7bff}\n  theme_colour:{tags: curve_3, value: 0xff5555ff}\n  theme_colour:{tags: curve_4, value: 0xbd93f9ff}\n  theme_colour:{tags: curve_5, value: 0x8494c8ff}\n  theme_colour:{tags: curve_6, value: 0xf1fa8cff}\n  theme_colour:{tags: curve_7, value: 0xff79c6ff}\n}\n"),
+    Str8Lit("theme:\n{\n  theme_colour:{tags: background, value: 0x2e3440ff}\n  theme_colour:{tags: \"alt background\", value: 0x3b4252ff}\n  theme_colour:{tags: \"pop background\", value: 0x434c5eff}\n  theme_colour:{tags: \"fresh background\", value: 0x3b4252ff}\n  theme_colour:{tags: \"match background\", value: 0x434c5eff}\n  theme_colour:{tags: border, value: 0x4c566aff}\n  theme_colour:{tags: text, value: 0xeceff4ff}\n  theme_colour:{tags: \"weak text\", value: 0xd8dee9ff}\n  theme_colour:{tags: \"good text\", value: 0xa3be8cff}\n  theme_colour:{tags: \"neutral text\", value: 0x88c0d0ff}\n  theme_colour:{tags: \"bad text\", value: 0xd07078ff}\n  theme_colour:{tags: hover, value: 0xeceff4ff}\n  theme_colour:{tags: \"focus overlay\", value: 0x88c0d01c}\n  theme_colour:{tags: \"focus border\", value: 0x88c0d0ff}\n  theme_colour:{tags: cursor, value: 0xd8dee9ff}\n  theme_colour:{tags: selection, value: 0x434c5e80}\n  theme_colour:{tags: \"inactive background\", value: 0x0000002f}\n  theme_colour:{tags: drop_shadow, value: 0x0000007f}\n  theme_colour:{tags: \"good_pop background\", value: 0x3a4a3aff}\n  theme_colour:{tags: \"good_pop border\", value: 0xa3be8c80}\n  theme_colour:{tags: \"good_pop hover\", value: 0xe3f5d3ff}\n  theme_colour:{tags: \"good_pop weak text\", value: 0xe3f5d3ff}\n  theme_colour:{tags: \"bad_pop background\", value: 0x4a2c30ff}\n  theme_colour:{tags: \"bad_pop hover\", value: 0xbf616aff}\n  theme_colour:{tags: code_default, value: 0xd8dee9ff}\n  theme_colour:{tags: code_symbol, value: 0x8fbcbbff}\n  theme_colour:{tags: code_type, value: 0x8fbcbbff}\n  theme_colour:{tags: code_local, value: 0xd8dee9ff}\n  theme_colour:{tags: code_register, value: 0xb48eadff}\n  theme_colour:{tags: code_keyword, value: 0x81a1c1ff}\n  theme_colour:{tags: code_delimiter_or_operator, value: 0x81a1c1ff}\n  theme_colour:{tags: code_numeric, value: 0xb48eadff}\n  theme_colour:{tags: code_numeric_alt_digit_group, value: 0x8f748cff}\n  theme_colour:{tags: code_string, value: 0xa3be8cff}\n  theme_colour:{tags: code_meta, value: 0xd08770ff}\n  theme_colour:{tags: code_comment, value: 0x6f7d97ff}\n  theme_colour:{tags: line_info_0, value: 0x3e342aff}\n  theme_colour:{tags: line_info_1, value: 0x3e3624ff}\n  theme_colour:{tags: line_info_2, value: 0x34402aff}\n  theme_colour:{tags: line_info_3, value: 0x2e2a3aff}\n  theme_colour:{tags: line_info_4, value: 0x3e342aff}\n  theme_colour:{tags: line_info_5, value: 0x3e3624ff}\n  theme_colour:{tags: line_info_6, value: 0x34402aff}\n  theme_colour:{tags: line_info_7, value: 0x2e2a3aff}\n  theme_colour:{tags: thread_0, value: 0xd08770ff}\n  theme_colour:{tags: thread_1, value: 0xa3be8cff}\n  theme_colour:{tags: thread_2, value: 0xb48eadff}\n  theme_colour:{tags: thread_3, value: 0x81a1c1ff}\n  theme_colour:{tags: thread_4, value: 0x88c0d0ff}\n  theme_colour:{tags: thread_5, value: 0xebcb8bff}\n  theme_colour:{tags: thread_6, value: 0xbf616aff}\n  theme_colour:{tags: thread_7, value: 0x8fbcbbff}\n  theme_colour:{tags: thread_unwound, value: 0x4c566aff}\n  theme_colour:{tags: thread_error, value: 0xbf616aff}\n  theme_colour:{tags: breakpoint, value: 0xbf616aff}\n  theme_colour:{tags: \"floating background\", value: 0x2e3440c8}\n  theme_colour:{tags: \"floating background alt\", value: 0x242832af}\n  theme_colour:{tags: \"floating background fresh\", value: 0x3b42525f}\n  theme_colour:{tags: \"floating border\", value: 0x88c0d02f}\n  theme_colour:{tags: \"floating scroll_bar background\", value: 0x3b3b3b5f}\n  theme_colour:{tags: \"floating scroll_bar border\", value: 0x5f5f5f5f}\n  theme_colour:{tags: \"menu_bar background\", value: 0x3b4252ff}\n  theme_colour:{tags: \"menu_bar border\", value: 0x4c566aff}\n  theme_colour:{tags: \"scroll_bar background\", value: 0x3b4252ff}\n  theme_colour:{tags: \"scroll_bar border\", value: 0x4c566aff}\n  theme_colour:{tags: \"implicit background\", value: 0x00000000}\n  theme_colour:{tags: \"implicit border\", value: 0x00000000}\n  theme_colour:{tags: \"hollow background\", value: 0x00000000}\n  theme_colour:{tags: \"hollow border\", value: 0xffffff1f}\n  theme_colour:{tags: \"tab background\", value: 0x88c0d0ff}\n  theme_colour:{tags: \"tab border\", value: 0x5e81acff}\n  theme_colour:{tags: \"tab inactive background\", value: 0x3b4252ff}\n  theme_colour:{tags: \"tab inactive border\", value: 0x4c566aff}\n  theme_colour:{tags: \"tab auto background\", value: 0x4a3a4eff}\n  theme_colour:{tags: \"tab auto border\", value: 0xb48eadff}\n  theme_colour:{tags: \"tab auto inactive background\", value: 0x2c252eff}\n  theme_colour:{tags: \"tab auto inactive border\", value: 0x6a4d68ff}\n  theme_colour:{tags: \"drop_site background\", value: 0xffffff05}\n  theme_colour:{tags: \"drop_site border\", value: 0xffffff0f}\n  theme_colour:{tags: accent, value: 0x88c0d0ff}\n  theme_colour:{tags: \"tab text\", value: 0x2e3440ff}\n  theme_colour:{tags: \"tab weak text\", value: 0x455a68ff}\n  theme_colour:{tags: \"tab inactive text\", value: 0xeceff4ff}\n  theme_colour:{tags: \"tab inactive weak text\", value: 0xaaaeb8ff}\n  theme_colour:{tags: \"tab auto text\", value: 0xeceff4ff}\n  theme_colour:{tags: \"tab auto weak text\", value: 0xb0abb6ff}\n  theme_colour:{tags: curve_0, value: 0x81a1c1ff}\n  theme_colour:{tags: curve_1, value: 0xd08770ff}\n  theme_colour:{tags: curve_2, value: 0xa3be8cff}\n  theme_colour:{tags: curve_3, value: 0xbf616aff}\n  theme_colour:{tags: curve_4, value: 0xb48eadff}\n  theme_colour:{tags: curve_5, value: 0x8fbcbbff}\n  theme_colour:{tags: curve_6, value: 0xebcb8bff}\n  theme_colour:{tags: curve_7, value: 0xe5e9f0ff}\n}\n"),
+    Str8Lit("theme:\n{\n  theme_colour:{tags: background, value: 0x1e1e2eff}\n  theme_colour:{tags: \"alt background\", value: 0x181825ff}\n  theme_colour:{tags: \"pop background\", value: 0x313244ff}\n  theme_colour:{tags: \"fresh background\", value: 0x313244ff}\n  theme_colour:{tags: \"match background\", value: 0x45475aff}\n  theme_colour:{tags: border, value: 0x45475aff}\n  theme_colour:{tags: text, value: 0xcdd6f4ff}\n  theme_colour:{tags: \"weak text\", value: 0xa6adc8ff}\n  theme_colour:{tags: \"good text\", value: 0xa6e3a1ff}\n  theme_colour:{tags: \"neutral text\", value: 0x89b4faff}\n  theme_colour:{tags: \"bad text\", value: 0xf38ba8ff}\n  theme_colour:{tags: hover, value: 0xffffffff}\n  theme_colour:{tags: \"focus overlay\", value: 0xcba6f71c}\n  theme_colour:{tags: \"focus border\", value: 0xcba6f7ff}\n  theme_colour:{tags: cursor, value: 0xf5e0dcff}\n  theme_colour:{tags: selection, value: 0x585b7033}\n  theme_colour:{tags: \"inactive background\", value: 0x0000002f}\n  theme_colour:{tags: drop_shadow, value: 0x0000007f}\n  theme_colour:{tags: \"good_pop background\", value: 0x2d3a2cff}\n  theme_colour:{tags: \"good_pop border\", value: 0xa6e3a180}\n  theme_colour:{tags: \"good_pop hover\", value: 0xe3f5d3ff}\n  theme_colour:{tags: \"good_pop weak text\", value: 0xe3f5d3ff}\n  theme_colour:{tags: \"bad_pop background\", value: 0x4a1d2eff}\n  theme_colour:{tags: \"bad_pop hover\", value: 0xf38ba8ff}\n  theme_colour:{tags: code_default, value: 0xcdd6f4ff}\n  theme_colour:{tags: code_symbol, value: 0x89dceeff}\n  theme_colour:{tags: code_type, value: 0xf9e2afff}\n  theme_colour:{tags: code_local, value: 0xcdd6f4ff}\n  theme_colour:{tags: code_register, value: 0xcba6f7ff}\n  theme_colour:{tags: code_keyword, value: 0xcba6f7ff}\n  theme_colour:{tags: code_delimiter_or_operator, value: 0x94e2d5ff}\n  theme_colour:{tags: code_numeric, value: 0xfab387ff}\n  theme_colour:{tags: code_numeric_alt_digit_group, value: 0xb07f4dff}\n  theme_colour:{tags: code_string, value: 0xa6e3a1ff}\n  theme_colour:{tags: code_meta, value: 0xf5c2e7ff}\n  theme_colour:{tags: code_comment, value: 0x6c7086ff}\n  theme_colour:{tags: line_info_0, value: 0x3a2e2aff}\n  theme_colour:{tags: line_info_1, value: 0x3a3624ff}\n  theme_colour:{tags: line_info_2, value: 0x2e3a2cff}\n  theme_colour:{tags: line_info_3, value: 0x2e253aff}\n  theme_colour:{tags: line_info_4, value: 0x3a2e2aff}\n  theme_colour:{tags: line_info_5, value: 0x3a3624ff}\n  theme_colour:{tags: line_info_6, value: 0x2e3a2cff}\n  theme_colour:{tags: line_info_7, value: 0x2e253aff}\n  theme_colour:{tags: thread_0, value: 0xfab387ff}\n  theme_colour:{tags: thread_1, value: 0xa6e3a1ff}\n  theme_colour:{tags: thread_2, value: 0xf5c2e7ff}\n  theme_colour:{tags: thread_3, value: 0x89b4faff}\n  theme_colour:{tags: thread_4, value: 0x94e2d5ff}\n  theme_colour:{tags: thread_5, value: 0xf9e2afff}\n  theme_colour:{tags: thread_6, value: 0xf38ba8ff}\n  theme_colour:{tags: thread_7, value: 0xcba6f7ff}\n  theme_colour:{tags: thread_unwound, value: 0x6c7086ff}\n  theme_colour:{tags: thread_error, value: 0xf38ba8ff}\n  theme_colour:{tags: breakpoint, value: 0xf38ba8ff}\n  theme_colour:{tags: \"floating background\", value: 0x1e1e2ec8}\n  theme_colour:{tags: \"floating background alt\", value: 0x11111baf}\n  theme_colour:{tags: \"floating background fresh\", value: 0x313244af}\n  theme_colour:{tags: \"floating border\", value: 0xcba6f72f}\n  theme_colour:{tags: \"floating scroll_bar background\", value: 0x3b3b3b5f}\n  theme_colour:{tags: \"floating scroll_bar border\", value: 0x5f5f5f5f}\n  theme_colour:{tags: \"menu_bar background\", value: 0x181825ff}\n  theme_colour:{tags: \"menu_bar border\", value: 0x45475aff}\n  theme_colour:{tags: \"scroll_bar background\", value: 0x181825ff}\n  theme_colour:{tags: \"scroll_bar border\", value: 0x45475aff}\n  theme_colour:{tags: \"implicit background\", value: 0x00000000}\n  theme_colour:{tags: \"implicit border\", value: 0x00000000}\n  theme_colour:{tags: \"hollow background\", value: 0x00000000}\n  theme_colour:{tags: \"hollow border\", value: 0xffffff1f}\n  theme_colour:{tags: \"tab background\", value: 0xcba6f7ff}\n  theme_colour:{tags: \"tab border\", value: 0xa685cdff}\n  theme_colour:{tags: \"tab inactive background\", value: 0x181825ff}\n  theme_colour:{tags: \"tab inactive border\", value: 0x313244ff}\n  theme_colour:{tags: \"tab auto background\", value: 0x4a2e3aff}\n  theme_colour:{tags: \"tab auto border\", value: 0xf5c2e7ff}\n  theme_colour:{tags: \"tab auto inactive background\", value: 0x2a1d24ff}\n  theme_colour:{tags: \"tab auto inactive border\", value: 0x8b5670ff}\n  theme_colour:{tags: \"drop_site background\", value: 0xffffff05}\n  theme_colour:{tags: \"drop_site border\", value: 0xffffff0f}\n  theme_colour:{tags: accent, value: 0xcba6f7ff}\n  theme_colour:{tags: \"tab text\", value: 0x1e1e2eff}\n  theme_colour:{tags: \"tab weak text\", value: 0x55496eff}\n  theme_colour:{tags: \"tab inactive text\", value: 0xcdd6f4ff}\n  theme_colour:{tags: \"tab inactive weak text\", value: 0x878da5ff}\n  theme_colour:{tags: \"tab auto text\", value: 0xcdd6f4ff}\n  theme_colour:{tags: \"tab auto weak text\", value: 0x9e97aeff}\n  theme_colour:{tags: curve_0, value: 0x89b4faff}\n  theme_colour:{tags: curve_1, value: 0xfab387ff}\n  theme_colour:{tags: curve_2, value: 0xa6e3a1ff}\n  theme_colour:{tags: curve_3, value: 0xf38ba8ff}\n  theme_colour:{tags: curve_4, value: 0xcba6f7ff}\n  theme_colour:{tags: curve_5, value: 0x94e2d5ff}\n  theme_colour:{tags: curve_6, value: 0xf9e2afff}\n  theme_colour:{tags: curve_7, value: 0xf5c2e7ff}\n}\n"),
+    Str8Lit("theme:\n{\n  theme_colour:{tags: background, value: 0x272822ff}\n  theme_colour:{tags: \"alt background\", value: 0x2d2e27ff}\n  theme_colour:{tags: \"pop background\", value: 0x3e3d32ff}\n  theme_colour:{tags: \"fresh background\", value: 0x3e3d32ff}\n  theme_colour:{tags: \"match background\", value: 0x49483eff}\n  theme_colour:{tags: border, value: 0x49483eff}\n  theme_colour:{tags: text, value: 0xf8f8f2ff}\n  theme_colour:{tags: \"weak text\", value: 0xcfcfc2ff}\n  theme_colour:{tags: \"good text\", value: 0xa6e22eff}\n  theme_colour:{tags: \"neutral text\", value: 0x66d9efff}\n  theme_colour:{tags: \"bad text\", value: 0xf92672ff}\n  theme_colour:{tags: hover, value: 0xffffffff}\n  theme_colour:{tags: \"focus overlay\", value: 0xfd971f1c}\n  theme_colour:{tags: \"focus border\", value: 0xfd971fff}\n  theme_colour:{tags: cursor, value: 0xf8f8f0ff}\n  theme_colour:{tags: selection, value: 0x49483eff}\n  theme_colour:{tags: \"inactive background\", value: 0x0000002f}\n  theme_colour:{tags: drop_shadow, value: 0x0000007f}\n  theme_colour:{tags: \"good_pop background\", value: 0x3a4a23ff}\n  theme_colour:{tags: \"good_pop border\", value: 0xa6e22e80}\n  theme_colour:{tags: \"good_pop hover\", value: 0xe3f5d3ff}\n  theme_colour:{tags: \"good_pop weak text\", value: 0xe3f5d3ff}\n  theme_colour:{tags: \"bad_pop background\", value: 0x5a1d2cff}\n  theme_colour:{tags: \"bad_pop hover\", value: 0xf92672ff}\n  theme_colour:{tags: code_default, value: 0xf8f8f2ff}\n  theme_colour:{tags: code_symbol, value: 0xa6e22eff}\n  theme_colour:{tags: code_type, value: 0x66d9efff}\n  theme_colour:{tags: code_local, value: 0xf8f8f2ff}\n  theme_colour:{tags: code_register, value: 0xae81ffff}\n  theme_colour:{tags: code_keyword, value: 0xf92672ff}\n  theme_colour:{tags: code_delimiter_or_operator, value: 0xf92672ff}\n  theme_colour:{tags: code_numeric, value: 0xae81ffff}\n  theme_colour:{tags: code_numeric_alt_digit_group, value: 0x7e5fc1ff}\n  theme_colour:{tags: code_string, value: 0xe6db74ff}\n  theme_colour:{tags: code_meta, value: 0xfd971fff}\n  theme_colour:{tags: code_comment, value: 0x75715eff}\n  theme_colour:{tags: line_info_0, value: 0x3e3022ff}\n  theme_colour:{tags: line_info_1, value: 0x3e3a15ff}\n  theme_colour:{tags: line_info_2, value: 0x334a2aff}\n  theme_colour:{tags: line_info_3, value: 0x2e221fff}\n  theme_colour:{tags: line_info_4, value: 0x3e3022ff}\n  theme_colour:{tags: line_info_5, value: 0x3e3a15ff}\n  theme_colour:{tags: line_info_6, value: 0x334a2aff}\n  theme_colour:{tags: line_info_7, value: 0x2e221fff}\n  theme_colour:{tags: thread_0, value: 0xfd971fff}\n  theme_colour:{tags: thread_1, value: 0xa6e22eff}\n  theme_colour:{tags: thread_2, value: 0xf92672ff}\n  theme_colour:{tags: thread_3, value: 0x66d9efff}\n  theme_colour:{tags: thread_4, value: 0xae81ffff}\n  theme_colour:{tags: thread_5, value: 0xe6db74ff}\n  theme_colour:{tags: thread_6, value: 0xfd5ff8ff}\n  theme_colour:{tags: thread_7, value: 0xa6e22eff}\n  theme_colour:{tags: thread_unwound, value: 0x75715eff}\n  theme_colour:{tags: thread_error, value: 0xf92672ff}\n  theme_colour:{tags: breakpoint, value: 0xf92672ff}\n  theme_colour:{tags: \"floating background\", value: 0x272822c8}\n  theme_colour:{tags: \"floating background alt\", value: 0x1c1d188c}\n  theme_colour:{tags: \"floating background fresh\", value: 0x3e3d325f}\n  theme_colour:{tags: \"floating border\", value: 0xfd971f2f}\n  theme_colour:{tags: \"floating scroll_bar background\", value: 0x3b3b3b5f}\n  theme_colour:{tags: \"floating scroll_bar border\", value: 0x5f5f5f5f}\n  theme_colour:{tags: \"menu_bar background\", value: 0x2d2e27ff}\n  theme_colour:{tags: \"menu_bar border\", value: 0x49483eff}\n  theme_colour:{tags: \"scroll_bar background\", value: 0x2d2e27ff}\n  theme_colour:{tags: \"scroll_bar border\", value: 0x49483eff}\n  theme_colour:{tags: \"implicit background\", value: 0x00000000}\n  theme_colour:{tags: \"implicit border\", value: 0x00000000}\n  theme_colour:{tags: \"hollow background\", value: 0x00000000}\n  theme_colour:{tags: \"hollow border\", value: 0xffffff1f}\n  theme_colour:{tags: \"tab background\", value: 0xfd971fff}\n  theme_colour:{tags: \"tab border\", value: 0xcd771fff}\n  theme_colour:{tags: \"tab inactive background\", value: 0x2d2e27ff}\n  theme_colour:{tags: \"tab inactive border\", value: 0x49483eff}\n  theme_colour:{tags: \"tab auto background\", value: 0x4a2c44ff}\n  theme_colour:{tags: \"tab auto border\", value: 0xf92672ff}\n  theme_colour:{tags: \"tab auto inactive background\", value: 0x2a1d27ff}\n  theme_colour:{tags: \"tab auto inactive border\", value: 0x8b3f5cff}\n  theme_colour:{tags: \"drop_site background\", value: 0xffffff05}\n  theme_colour:{tags: \"drop_site border\", value: 0xffffff0f}\n  theme_colour:{tags: accent, value: 0xfd971fff}\n  theme_colour:{tags: \"tab text\", value: 0x272822ff}\n  theme_colour:{tags: \"tab weak text\", value: 0x6a4b2bff}\n  theme_colour:{tags: \"tab inactive text\", value: 0xf8f8f2ff}\n  theme_colour:{tags: \"tab inactive weak text\", value: 0xababa5ff}\n  theme_colour:{tags: \"tab auto text\", value: 0xf8f8f2ff}\n  theme_colour:{tags: \"tab auto weak text\", value: 0xb8abb1ff}\n  theme_colour:{tags: curve_0, value: 0x66d9efff}\n  theme_colour:{tags: curve_1, value: 0xfd971fff}\n  theme_colour:{tags: curve_2, value: 0xa6e22eff}\n  theme_colour:{tags: curve_3, value: 0xf92672ff}\n  theme_colour:{tags: curve_4, value: 0xae81ffff}\n  theme_colour:{tags: curve_5, value: 0x2dd4a4ff}\n  theme_colour:{tags: curve_6, value: 0xe6db74ff}\n  theme_colour:{tags: curve_7, value: 0xff9ac1ff}\n}\n")
 };
 
 AppNameSchemaInfo APP_NAME_SCHEMA_INFO_TABLE[17] = {
     {
         Str8Lit("session"),
         FALSE,
-        Str8Lit("@expand_commands(edit_session_theme) x:\n{\n @display_name('Animations') @description(\"Enables animations.\")\n\n@default(1) 'animations': bool,\n@display_name('Scrolling Animations') @description(\"Enables scrolling animations.\")\n@expand_if(\"$.animations\") @default(1) 'scrolling_animations': bool,\n@display_name('Tooltip Animations') @description(\"Enables tooltip animations.\")\n@expand_if(\"$.animations\") @default(1) 'tooltip_animations': bool,\n@display_name('Menu Animations') @description(\"Enables menu animations.\")\n@expand_if(\"$.animations\") @default(1) 'menu_animations': bool,\n\n@display_name('UI Font') @description(\"The name of, or path to, the font used when displaying non-code UI elements.\")\n@default('') 'main_font': string,\n@display_name('Code Font') @description(\"The name of, or path to, the font used when displaying code.\")\n@default('') 'code_font': string,\n\n@no_expand @default('query:commands') 'cmd': string,\n\n@default(\"Ayu Dark\") @display_name('Theme')\n@description(\"The session theme, which describes all colours used throughout the UI.\")\n'theme': string,\n@no_expand @display_name('Theme Colours')\n'theme_colours': query,\n\n@display_name('Autocompletion Lister') @description(\"Enables the autocompletion lister while typing expressions.\") @default(1)\n'autocompletion_lister': bool,\n\n@default(1) @display_name('Cursor Trail') @description(\"Shows a trail after the cursor as it moves\")\n'cursor_trail': bool,\n\n@default(0) @display_name('Opaque Backgrounds') @description(\"Controls whether or not all floating background colours are forced to be fully opaque.\")\n'opaque_backgrounds': bool,\n@default(1) @display_name('Background Blur') @description(\"Controls whether or not occluded regions behind floating elements are blurred.\")\n'background_blur': bool,\n\n@default(1) @display_name('Drop Shadows') @description(\"Controls whether or not drop shadows are drawn.\")\n'drop_shadows': bool,\n@default(1.0f) @display_name('Rounded Corner Amount') @description(\"Controls the degree to which UI corners are rounded.\")\n'rounded_corner_amount': @range[0, 1] f32,\n\n@default(2) @display_name('Tab Width') 'tab_width': @range[1, 32] u64,\n\n@default(1) @display_name('Focus Menu Bar With Alt') @description(\"Mimics standard Windows behavior of focusing the menu bar using the Alt key.\")\n'focus_menu_bar_with_alt': bool,\n\n@default(0) @display_name('Use Native File System Dialog') @description(\"Uses the operating system's file system dialog box, rather than the application's built-in UI.\")\n'use_native_file_system_dialog': bool,\n  @default(1) @display_name('Add Folders Recursively') @description(\"When a folder is added, the folders inside it are read too.\")\n'recursive_folders': bool,\n\n}\n")
+        Str8Lit("@expand_commands(edit_session_theme) x:\n{\n @display_name('Animations') @description(\"Enables animations.\")\n\n@default(1) 'animations': bool,\n@display_name('Scrolling Animations') @description(\"Enables scrolling animations.\")\n@expand_if(\"$.animations\") @default(1) 'scrolling_animations': bool,\n@display_name('Tooltip Animations') @description(\"Enables tooltip animations.\")\n@expand_if(\"$.animations\") @default(1) 'tooltip_animations': bool,\n@display_name('Menu Animations') @description(\"Enables menu animations.\")\n@expand_if(\"$.animations\") @default(1) 'menu_animations': bool,\n\n@display_name('UI Font') @description(\"The name of, or path to, the font used when displaying non-code UI elements.\")\n@default('') 'main_font': string,\n@display_name('Code Font') @description(\"The name of, or path to, the font used when displaying code.\")\n@default('') 'code_font': string,\n  @display_name('Font Size') @description(\"Controls the font size of the whole program, except FLV source.\")\n@default(12.0f) 'font_size': @range[6.0f, 72.0f] f32,\n@display_name('Source Font Size') @description(\"Controls the font size of FLV source views.\")\n@default(12.0f) 'code_font_size': @range[6.0f, 72.0f] f32,\n\n@no_expand @default('query:commands') 'cmd': string,\n\n@default(\"Ayu Dark\") @display_name('Theme')\n@description(\"The session theme, which describes all colours used throughout the UI.\")\n'theme': string,\n@no_expand @display_name('Theme Colours')\n'theme_colours': query,\n\n@display_name('Autocompletion Lister') @description(\"Enables the autocompletion lister while typing expressions.\") @default(1)\n'autocompletion_lister': bool,\n\n@default(1) @display_name('Cursor Trail') @description(\"Shows a trail after the cursor as it moves\")\n'cursor_trail': bool,\n\n@default(0) @display_name('Opaque Backgrounds') @description(\"Controls whether or not all floating background colours are forced to be fully opaque.\")\n'opaque_backgrounds': bool,\n@default(1) @display_name('Background Blur') @description(\"Controls whether or not occluded regions behind floating elements are blurred.\")\n'background_blur': bool,\n\n@default(1) @display_name('Drop Shadows') @description(\"Controls whether or not drop shadows are drawn.\")\n'drop_shadows': bool,\n@default(1.0f) @display_name('Rounded Corner Amount') @description(\"Controls the degree to which UI corners are rounded.\")\n'rounded_corner_amount': @range[0, 1] f32,\n\n@default(2) @display_name('Tab Width') 'tab_width': @range[1, 32] u64,\n\n@default(1) @display_name('Focus Menu Bar With Alt') @description(\"Mimics standard Windows behavior of focusing the menu bar using the Alt key.\")\n'focus_menu_bar_with_alt': bool,\n\n@default(0) @display_name('Use Native File System Dialog') @description(\"Uses the operating system's file system dialog box, rather than the application's built-in UI.\")\n'use_native_file_system_dialog': bool,\n  @default(1) @display_name('Add Folders Recursively') @description(\"When a folder is added, the folders inside it are read too.\")\n'recursive_folders': bool,\n\n}\n")
     },
     {
         Str8Lit("theme_colour"),
@@ -2000,17 +2073,17 @@ AppNameSchemaInfo APP_NAME_SCHEMA_INFO_TABLE[17] = {
     {
         Str8Lit("window"),
         FALSE,
-        Str8Lit("x:\n{\n  @default(1) @display_name('Smooth UI Text') @description(\"Controls whether or not UI text is fully anti-aliased, for a smoother appearance.\")\n  'smooth_ui_text': bool,\n  @default(1) @display_name('Hint UI Text') @description(\"Controls whether or not UI text is hinted, for better text readability at small sizes.\")\n  'hint_ui_text': bool,\n  @default(0) @display_name('Smooth Code Text') @description(\"Controls whether or not code text is fully anti-aliased, for a smoother appearance.\")\n  'smooth_code_text': bool,\n  @default(1) @display_name('Hint Code Text') @description(\"Controls whether or not code text is hinted, for better text readability at small sizes.\")\n  'hint_code_text': bool,\n  @default(12.0f) @display_name('Window Font Size') @description(\"Controls the window's default font size. Does not apply to tabs with their own font size set.\")\n  'font_size': @range[6.0f, 72.0f] f32,\n\n  @default(3.0f) @display_name('Window Row Height') @description(\"Controls the window's default row height, in multiples of the font size. Does not apply to tabs with their own row height set.\")\n  'row_height': @range[1.75f, 5.0f] f32,\n  @default(3.0f) @description(\"Controls the height of tabs, in multiples of the font size.\")\n  'tab_height': @range[1.75f, 5.0f] f32,\n\n  @default(1) @display_name('Use Session Theme') @description(\"Prefer using the session theme for this window, if any. If off, only the session theme settings will be used.\")\n  'use_session_theme': bool,\n}\n")
+        Str8Lit("x:\n{\n  @default(1) @display_name('Smooth UI Text') @description(\"Controls whether or not UI text is fully anti-aliased, for a smoother appearance.\")\n  'smooth_ui_text': bool,\n  @default(1) @display_name('Hint UI Text') @description(\"Controls whether or not UI text is hinted, for better text readability at small sizes.\")\n  'hint_ui_text': bool,\n  @default(0) @display_name('Smooth Code Text') @description(\"Controls whether or not code text is fully anti-aliased, for a smoother appearance.\")\n  'smooth_code_text': bool,\n  @default(1) @display_name('Hint Code Text') @description(\"Controls whether or not code text is hinted, for better text readability at small sizes.\")\n  'hint_code_text': bool,\n\n  @default(3.0f) @display_name('Window Row Height') @description(\"Controls the window's default row height, in multiples of the font size. Does not apply to tabs with their own row height set.\")\n  'row_height': @range[1.75f, 5.0f] f32,\n  @default(3.0f) @description(\"Controls the height of tabs, in multiples of the font size.\")\n  'tab_height': @range[1.75f, 5.0f] f32,\n\n  @default(1) @display_name('Use Session Theme') @description(\"Prefer using the session theme for this window, if any. If off, only the session theme settings will be used.\")\n  'use_session_theme': bool,\n}\n")
     },
     {
         Str8Lit("tab"),
         FALSE,
-        Str8Lit("@row_commands(@file copy_tab_full_path, @file show_file_in_explorer, duplicate_tab, close_tab)\nx:\n{\n  @override @display_name('Tab Font Size') @description(\"Controls the tab's font size.\") @no_callee_helper\n  'font_size': @range[6.0f, 72.0f] f32,\n}\n")
+        Str8Lit("@row_commands(@file copy_tab_full_path, @file show_file_in_explorer, duplicate_tab, close_tab)\nx:\n{\n}\n")
     },
         {
-        Str8Lit("flv"),
+        Str8Lit("text"),
         TRUE,
-        Str8Lit("@inherit(tab) x:\n{\n  @description(\"An expression to describe data which should be viewed as FLV script.\")\n  'expression': expr_string,\n  @default(1) @description(\"Controls whether or not line numbers are shown.\")\n  'show_line_numbers':bool,\n  @no_callee_helper @default(1) @display_name('Line Wrapping') @description(\"Splits textual lines into multiple visual lines, so that all text is within the visible area.\")\n  'line_wrapping': bool,\n  @no_callee_helper @default(1) @display_name('Show Cursor Trail') @description(\"Shows cursor trail when cursor position is changed.\")\n  'cursor_trail': bool,\n}\n")
+        Str8Lit("@inherit(tab) @expand_commands(toggle_view) x:\n{\n  @no_expand @description(\"An expression to describe data which should be viewed as FLV script.\")\n  'expression': expr_string,\n  @default(1) @display_name('Show Line Numbers') @description(\"Controls whether or not line numbers are shown.\")\n  'show_line_numbers':bool,\n  @no_callee_helper @no_expand @default(1) @display_name('Line Wrapping') @description(\"Splits textual lines into multiple visual lines, so that all text is within the visible area.\")\n  'line_wrapping': bool,\n  @no_callee_helper @default(1) @display_name('Show Cursor Trail') @description(\"Shows cursor trail when cursor position is changed.\")\n  'cursor_trail': bool,\n  @default(1) @display_name('Cursor Scope Lines') @description(\"Shows the scopes that hold the cursor.\")\n  'cursor_scope_lines': bool,\n  @default(1) @display_name('Cursor Scope End Annotations') @description(\"Shows the opening line of a scope after its closing token.\")\n  'cursor_scope_end_annotations': bool,\n}\n")
     },
     {
         Str8Lit("colour"),
@@ -2045,32 +2118,32 @@ AppNameSchemaInfo APP_NAME_SCHEMA_INFO_TABLE[17] = {
     {
         Str8Lit("flv_view"),
         FALSE,
-        Str8Lit("@inherit(tab) x:\n{\n  @display_name('View File') @description(\"The FLV file that the tab shows.\")\n  'file': @no_relativise path,\n  @display_name('Flight') @description(\"The flight that the tab shows. When empty, the tab shows the active flight.\")\n  'flight': @no_relativise path,\n  @default(0) @display_name('Auto Fit Y') @description(\"Fits the value axis of a graph to the data in view as the view moves. When off, the value axis is held from the last fit.\")\n  @default(0) @display_name('Lock Y Axis') @description(\"Keeps the value axis of a graph where it is. A drag moves the view in time only.\")\n  'lock_y': bool,\n  @default(0) @display_name('Show Minimap') @description(\"Shows a small picture of the whole flight under each graph, with a box for the view.\")\n  'show_minimap': bool,\n   @default(0) @display_name('Show Flags') @description(\"Shows the flags of an analysis as colours on the time scale of its graph, and under the track of its map.\")\n  'show_flags': bool,\n  @default(0) @display_name('Show Modes') @description(\"Shows the flight mode as a tint of the plot and of the minimap of a graph, and as the colour of the track of a map.\") 'show_modes': bool,\n  @default(1) @display_name('Show Map Tiles') @description(\"Shows satellite imagery under a map. When off, no tile is downloaded, loaded or drawn.\")\n  'show_map_tiles': bool,\n  @default(0) @display_name('Time') @description(\"Relative Time is the seconds from the start of the file. Local Time is the local time of day, from the GPS time of the flight. A flight with no GPS time shows Relative Time.\")\n  'time_mode': @options('Relative Time', 'Local Time') u64,\n  @default(0) @display_name('Relative To Cursor') @description(\"Shows the time axis of a graph as the time before and after the cursor, with the time of the cursor at its line. With no cursor on a graph, the time axis has no labels. Turning this on sets Time to Local Time.\")\n  'time_from_cursor': bool,\n  @default(0) @display_name('Time Min') @description(\"The start of the time that the graphs show, in microseconds from the start of the file.\")\n  'time_min': u64,\n  @default(0) @display_name('Time Max') @description(\"The end of the time that the graphs show, in microseconds from the start of the file.\")\n  'time_max': u64,\n  @default(0) @display_name('Unlink Time') @description(\"Keeps the time range of the tab its own. When off, the tabs of the same FLV file that are not unlinked show the same time range.\")\n  'unlink_time': bool,\n}\n")
+        Str8Lit("@inherit(tab) @expand_commands(toggle_source) x:\n{\n  @display_name('View File') @description(\"The FLV file that the tab shows.\")\n  'file': @no_relativise path,\n  @display_name('Flight') @description(\"The flight that the tab shows. When empty, the tab shows the active flight.\")\n  'flight': @no_relativise path,\n  @default(0) @display_name('Auto Fit Y') @description(\"Fits the value axis of a graph to the data in view as the view moves. When off, the value axis is held from the last fit.\")\n  @default(0) @display_name('Lock Y Axis') @description(\"Keeps the value axis of a graph where it is. A drag moves the view in time only.\")\n  'lock_y': bool,\n  @default(0) @display_name('Show Minimap') @description(\"Shows a small picture of the whole flight under each graph, with a box for the view.\")\n  'show_minimap': bool,\n   @default(0) @display_name('Show Flags') @description(\"Shows the flags of an analysis as colours on the time scale of its graph, and under the track of its map.\")\n  'show_flags': bool,\n  @default(0) @display_name('Show Modes') @description(\"Shows the flight mode as a tint of the plot and of the minimap of a graph, and as the colour of the track of a map.\") 'show_modes': bool,\n  @default(1) @display_name('Show Map Tiles') @description(\"Shows satellite imagery under a map. When off, no tile is downloaded, loaded or drawn.\")\n  'show_map_tiles': bool,\n  @default(0) @display_name('Time') @description(\"Relative Time is the seconds from the start of the file. Local Time is the local time of day, from the GPS time of the flight. A flight with no GPS time shows Relative Time.\")\n  'time_mode': @options('Relative Time', 'Local Time') u64,\n  @default(0) @display_name('Relative To Cursor') @description(\"Shows the time axis of a graph as the time before and after the cursor, with the time of the cursor at its line. With no cursor on a graph, the time axis has no labels. Turning this on sets Time to Local Time.\")\n  'time_from_cursor': bool,\n  @default(0) @display_name('Time Min') @description(\"The start of the time that the graphs show, in microseconds from the start of the file.\")\n  'time_min': u64,\n  @default(0) @display_name('Time Max') @description(\"The end of the time that the graphs show, in microseconds from the start of the file.\")\n  'time_max': u64,\n  @default(0) @display_name('Unlink Time') @description(\"Keeps the time range of the tab its own. When off, the tabs of the same FLV file that are not unlinked show the same time range.\")\n  'unlink_time': bool,\n}\n")
     },
     {
         Str8Lit("flv_graph"),
         FALSE,
-        Str8Lit("@inherit(tab) x:\n{\n  @display_name('Analysis') @description(\"The analysis that the view shows, as the names of its scopes with a / between them.\")\n  'scope': string,\n  @display_name('Request') @description(\"The FLV text that the view shows when it has no file.\")\n  'request': string,\n  @display_name('Y Min') @description(\"The low end of the held value axis.\")\n  'y_min': f32,\n  @display_name('Y Max') @description(\"The high end of the held value axis.\")\n  'y_max': f32,\n  @display_name('Y2 Min') @description(\"The low end of the held second value axis.\")\n  'y2_min': f32,\n  @display_name('Y2 Max') @description(\"The high end of the held second value axis.\")\n  'y2_max': f32,\n}\n")
+        Str8Lit("@inherit(tab) @expand_commands(toggle_source) x:\n{\n  @display_name('Analysis') @description(\"The analysis that the view shows, as the names of its scopes with a / between them.\")\n  'scope': string,\n  @display_name('Request') @description(\"The FLV text that the view shows when it has no file.\")\n  'request': string,\n  @display_name('Y Min') @description(\"The low end of the held value axis.\")\n  'y_min': f32,\n  @display_name('Y Max') @description(\"The high end of the held value axis.\")\n  'y_max': f32,\n  @display_name('Y2 Min') @description(\"The low end of the held second value axis.\")\n  'y2_min': f32,\n  @display_name('Y2 Max') @description(\"The high end of the held second value axis.\")\n  'y2_max': f32,\n}\n")
     },
     {
         Str8Lit("flv_map"),
         FALSE,
-        Str8Lit("@inherit(tab) x:\n{\n  @display_name('Analysis') @description(\"The analysis that the view shows, as the names of its scopes with a / between them.\")\n  'scope': string,\n  @display_name('Request') @description(\"The FLV text that the view shows when it has no file.\")\n  'request': string,\n  @display_name('Centre North') @description(\"The north of the centre of the map, in metres from the origin of the flight.\")\n  'centre_north': f32,\n  @display_name('Centre East') @description(\"The east of the centre of the map, in metres from the origin of the flight.\")\n  'centre_east': f32,\n  @display_name('Metres Per Pixel') @description(\"The scale of the map.\")\n  'metres_per_px': f32,\n}\n")
+        Str8Lit("@inherit(tab) @expand_commands(toggle_source) x:\n{\n  @display_name('Analysis') @description(\"The analysis that the view shows, as the names of its scopes with a / between them.\")\n  'scope': string,\n  @display_name('Request') @description(\"The FLV text that the view shows when it has no file.\")\n  'request': string,\n  @display_name('Centre North') @description(\"The north of the centre of the map, in metres from the origin of the flight.\")\n  'centre_north': f32,\n  @display_name('Centre East') @description(\"The east of the centre of the map, in metres from the origin of the flight.\")\n  'centre_east': f32,\n  @display_name('Metres Per Pixel') @description(\"The scale of the map.\")\n  'metres_per_px': f32,\n}\n")
     },
     {
         Str8Lit("flv_table"),
         FALSE,
-        Str8Lit("@inherit(tab) x:\n{\n  @display_name('Analysis') @description(\"The analysis that the view shows, as the names of its scopes with a / between them.\")\n  'scope': string,\n  @display_name('Request') @description(\"The FLV text that the view shows when it has no file.\")\n  'request': string,\n}\n")
+        Str8Lit("@inherit(tab) @expand_commands(toggle_source) x:\n{\n  @display_name('Analysis') @description(\"The analysis that the view shows, as the names of its scopes with a / between them.\")\n  'scope': string,\n  @display_name('Request') @description(\"The FLV text that the view shows when it has no file.\")\n  'request': string,\n}\n")
     },
     {
         Str8Lit("flv_flags"),
         FALSE,
-        Str8Lit("@inherit(tab) x:\n{\n  @display_name('Analysis') @description(\"The analysis that the view shows, as the names of its scopes with a / between them.\")\n  'scope': string,\n  @display_name('Request') @description(\"The FLV text that the view shows when it has no file.\")\n  'request': string,\n}\n")
+        Str8Lit("@inherit(tab) @expand_commands(toggle_source) x:\n{\n  @display_name('Analysis') @description(\"The analysis that the view shows, as the names of its scopes with a / between them.\")\n  'scope': string,\n  @display_name('Request') @description(\"The FLV text that the view shows when it has no file.\")\n  'request': string,\n}\n")
     },
     {
         Str8Lit("flv_analysis"),
         FALSE,
-        Str8Lit("@inherit(tab) x:\n{\n  @display_name('Analysis') @description(\"The analysis that the view shows, as the names of its scopes with a / between them.\")\n  'scope': string,\n  @display_name('Request') @description(\"The FLV text that the view shows when it has no file.\")\n  'request': string,\n}\n")
+        Str8Lit("@inherit(tab) @expand_commands(toggle_source) x:\n{\n  @display_name('Analysis') @description(\"The analysis that the view shows, as the names of its scopes with a / between them.\")\n  'scope': string,\n  @display_name('Request') @description(\"The FLV text that the view shows when it has no file.\")\n  'request': string,\n}\n")
     }
 };
 
@@ -2088,6 +2161,8 @@ Str8 APP_REGISTERS_SLOT_CODE_NAME_TABLE[APP_REGISTERS_SLOT_COUNT] = {
     Str8Lit("FilePath"),
     Str8Lit("Cursor"),
     Str8Lit("Mark"),
+    Str8Lit("LineNumber"),
+    Str8Lit("ColumnNumber"),
     Str8Lit("Flight"),
     Str8Lit("TimeUSecs"),
     Str8Lit("TextKey"),
@@ -2154,11 +2229,19 @@ r1u64 APP_REGISTERS_SLOT_RANGE_TABLE[APP_REGISTERS_SLOT_COUNT] = {
     },
     {
         OFFSETOF(AppRegisters, Cursor),
-        OFFSETOF(AppRegisters, Cursor) + sizeof(TextPoint)
+        OFFSETOF(AppRegisters, Cursor) + sizeof(u64)
     },
     {
         OFFSETOF(AppRegisters, Mark),
-        OFFSETOF(AppRegisters, Mark) + sizeof(TextPoint)
+        OFFSETOF(AppRegisters, Mark) + sizeof(u64)
+    },
+    {
+        OFFSETOF(AppRegisters, LineNumber),
+        OFFSETOF(AppRegisters, LineNumber) + sizeof(u64)
+    },
+    {
+        OFFSETOF(AppRegisters, ColumnNumber),
+        OFFSETOF(AppRegisters, ColumnNumber) + sizeof(u64)
     },
     {
         OFFSETOF(AppRegisters, Flight),
@@ -2245,7 +2328,7 @@ r1u64 APP_REGISTERS_SLOT_RANGE_TABLE[APP_REGISTERS_SLOT_COUNT] = {
 
 Str8 APP_TAB_FAST_PATH_VIEW_NAME_TABLE[APP_COMMAND_KIND_COUNT - APP_COMMAND_KIND_FIRST_TAB_FAST_PATH_CMD] = {
     Str8Lit("explorer"),
-    Str8Lit("flv")
+    Str8Lit("text")
 };
 
 Str8 APP_TAB_FAST_PATH_QUERY_NAME[APP_COMMAND_KIND_COUNT - APP_COMMAND_KIND_FIRST_TAB_FAST_PATH_CMD] = {
@@ -2253,7 +2336,7 @@ Str8 APP_TAB_FAST_PATH_QUERY_NAME[APP_COMMAND_KIND_COUNT - APP_COMMAND_KIND_FIRS
     Str8Lit("")
 };
 
-AppVocabInfo APP_VOCAB_INFO_TABLE[189] = {
+AppVocabInfo APP_VOCAB_INFO_TABLE[197] = {
     { 
         Str8Lit("view"),
         Str8Lit("views"),
@@ -2362,9 +2445,16 @@ AppVocabInfo APP_VOCAB_INFO_TABLE[189] = {
     { 
         Str8Lit("toggle_source"),
         Str8Lit(""),
-        Str8Lit("Toggle Source"),
+        Str8Lit("Swap to Source"),
         Str8Lit(""),
-        APP_ICON_KIND_FILE_OUTLINE
+        APP_ICON_KIND_PENCIL
+    },
+    {
+        Str8Lit("toggle_view"),
+        Str8Lit(""),
+        Str8Lit("Swap to View"),
+        Str8Lit(""),
+        APP_ICON_KIND_WINDOW
     },
     { 
         Str8Lit("enabled"),
@@ -2562,6 +2652,13 @@ AppVocabInfo APP_VOCAB_INFO_TABLE[189] = {
         Str8Lit(""),
         APP_ICON_KIND_LEFT_ARROW 
     },
+    {
+        Str8Lit("parent_panel"),
+        Str8Lit(""),
+        Str8Lit("Focus Parent Panel"),
+        Str8Lit(""),
+        APP_ICON_KIND_NULL
+    },
     { 
         Str8Lit("focus_panel"),
         Str8Lit(""),
@@ -2596,6 +2693,27 @@ AppVocabInfo APP_VOCAB_INFO_TABLE[189] = {
         Str8Lit("Focus Panel Down"),
         Str8Lit(""),
         APP_ICON_KIND_DOWN_ARROW 
+    },
+    {
+        Str8Lit("zoom_panel"),
+        Str8Lit(""),
+        Str8Lit("Zoom Panel"),
+        Str8Lit(""),
+        APP_ICON_KIND_WINDOW
+    },
+    {
+        Str8Lit("unzoom_panel"),
+        Str8Lit(""),
+        Str8Lit("Unzoom Panel"),
+        Str8Lit(""),
+        APP_ICON_KIND_WINDOW
+    },
+    {
+        Str8Lit("toggle_zoom_panel"),
+        Str8Lit(""),
+        Str8Lit("Toggle Panel Zoom"),
+        Str8Lit(""),
+        APP_ICON_KIND_WINDOW
     },
     { 
         Str8Lit("undo"),
@@ -2729,6 +2847,13 @@ AppVocabInfo APP_VOCAB_INFO_TABLE[189] = {
         Str8Lit("Open"),
         Str8Lit(""),
         APP_ICON_KIND_FILE_OUTLINE
+    },
+    { 
+        Str8Lit("new_flv"),
+        Str8Lit(""),
+        Str8Lit("New FLV File"),
+        Str8Lit(""),
+        APP_ICON_KIND_ADD
     },
     { 
         Str8Lit("switch"),
@@ -3360,6 +3485,13 @@ AppVocabInfo APP_VOCAB_INFO_TABLE[189] = {
         Str8Lit(""),
         APP_ICON_KIND_FIND
     },
+    {
+        Str8Lit("goto_line"),
+        Str8Lit(""),
+        Str8Lit("Go To Line"),
+        Str8Lit(""),
+        APP_ICON_KIND_FIND
+    },
     { 
         Str8Lit("filter"),
         Str8Lit(""),
@@ -3405,14 +3537,14 @@ AppVocabInfo APP_VOCAB_INFO_TABLE[189] = {
     { 
         Str8Lit("inc_window_font_size"), 
         Str8Lit(""), 
-        Str8Lit("Increase Window Font Size"), 
+        Str8Lit("Increase Font Size"), 
         Str8Lit(""), 
         APP_ICON_KIND_ADD 
     },
     { 
         Str8Lit("dec_window_font_size"), 
         Str8Lit(""), 
-        Str8Lit("Decrease Window Font Size"), 
+        Str8Lit("Decrease Font Size"), 
         Str8Lit(""), 
         APP_ICON_KIND_MINUS 
     },
@@ -3496,14 +3628,14 @@ AppVocabInfo APP_VOCAB_INFO_TABLE[189] = {
     { 
         Str8Lit("inc_view_font_size"), 
         Str8Lit(""), 
-        Str8Lit("Increase View Font Size"), 
+        Str8Lit("Increase Source Font Size"), 
         Str8Lit(""), 
         APP_ICON_KIND_ADD 
     },
     { 
         Str8Lit("dec_view_font_size"), 
         Str8Lit(""), 
-        Str8Lit("Decrease View Font Size"), 
+        Str8Lit("Decrease Source Font Size"), 
         Str8Lit(""), 
         APP_ICON_KIND_MINUS 
     },
@@ -3576,6 +3708,13 @@ AppVocabInfo APP_VOCAB_INFO_TABLE[189] = {
         Str8Lit("Find Column"),
         Str8Lit(""),
         APP_ICON_KIND_FIND
+    },
+    {
+        Str8Lit("save"),
+        Str8Lit(""),
+        Str8Lit("Save"),
+        Str8Lit(""),
+        APP_ICON_KIND_SAVE
     }
 };
 EXTERN_C_LINK_END
@@ -7840,7 +7979,22 @@ AppViewSettingFromNameF32(Str8 Name)
 f32 
 AppFontSize(void)
 {
-    f32 Result = AppSettingFromNameF32("font_size"_s8);
+    ConfigNode* Session = ConfigNodeChildFromStr(
+        ConfigNodeRoot(), 
+        "session"_s8
+    );
+    Str8 Value = ConfigNodeChildFromStr(
+        Session, 
+        "font_size"_s8
+    )->Head->String;
+
+    if (!Value.Size)
+        Value = AppDefaultSettingFromNames("session"_s8, "font_size"_s8);
+
+    f32 Result = EvalValueFromStrFmt(
+        "raw((float32)(%S))", 
+        PRINT_STR(Value)
+    ).F32;
 
     Result = CLAMP(6.0f, Result, 72.0f);
 
@@ -7890,7 +8044,8 @@ AppRegistersFillSlotFromStr(AppRegistersSlot Slot, Str8 QueryExpr, Str8 String)
 
             if (Pair.Point.Line != 0) {
                 Registers()->FilePath = ArenaPushStrCpy(AppFrameMemPool(), Pair.String);
-                Registers()->Cursor = Pair.Point;
+                Registers()->LineNumber = (u64) Pair.Point.Line;
+                Registers()->ColumnNumber = (u64) Pair.Point.Column;
             }
         } break;
 
@@ -7916,23 +8071,8 @@ AppRegistersFillSlotFromStr(AppRegistersSlot Slot, Str8 QueryExpr, Str8 String)
             }
         } break;
 
-        case APP_REGISTERS_SLOT_CURSOR: {
-            u64 Line = 0;
-            u64 Column = 0;
-            u64 ColonIndex = 0;
-
-            if (StrFindSubStr(String, ":"_s8, 0, 0) != String.Size) {
-                Line = U64FromStr(StrPrefix(String, ColonIndex));
-                Column = U64FromStr(StrSkip(String, ColonIndex + 1));
-            } else {
-                Line = U64FromStr(String);
-                Column = 1;
-            }
-
-            if (Line) {
-                Registers()->Cursor = TxtPt(Line, MAX(1, Column));
-                Registers()->Mark = Registers()->Cursor;
-            }
+        case APP_REGISTERS_SLOT_LINE_NUMBER: {
+            Registers()->LineNumber = U64FromStr(String);
         } break;
     }
 }
@@ -8340,7 +8480,10 @@ AppInit(CommandLine* CLI)
 
             if (SessionPath.Size && SessionPath.Str) {
                 ArenaClear(APP_STATE->SessionPathMemPool);
-                APP_STATE->SessionPath = ArenaPushStrCpy(APP_STATE->SessionPathMemPool, SessionPath);
+                APP_STATE->SessionPath = ArenaPushStrCpy(
+                    APP_STATE->SessionPathMemPool, 
+                    SessionPath
+                );
             }
 
             AppCmd(
@@ -9190,13 +9333,13 @@ AppFrame(void)
         if (FrameTimeHistoryAvgUSecs < FrameTimeTargetCapacityUSecs) {
             u64 SpareTime = (FrameTimeTargetCapacityUSecs - FrameTimeHistoryAvgUSecs) + MILLISECONDS(4);
 
-            APP_STATE->FrameEvalMemReadEndTimeUSecs = TimeGetTimestamp() + SpareTime;
+            APP_STATE->FrameEvalMemReadEndTimeUSecs = TimeNow() + SpareTime;
         }
     }
 
     APP_STATE->FrameDeltaTime = 1.0f / TargetHz;
 
-    u64 StartTimeUSecs = TimeGetTimestamp();
+    u64 StartTimeUSecs = TimeNow();
 
     if (!APP_STATE->PopUpActive && APP_STATE->BindChangeActive) {
         if (InputPress(&Events, EMPTY_HANDLE_VALUE, 0, INPUT_KIND_ESC)) {
@@ -9304,7 +9447,7 @@ AppFrame(void)
 
     if (APP_STATE->FontSlotTable[APP_FONT_SLOT_CODE] == EMPTY_FONT_TAG_VALUE) {
         APP_STATE->FontSlotTable[APP_FONT_SLOT_CODE] = FontTagFromData(
-            (Str8*) &APP_DEFAULT_DIAGRAM_FONT_BYTES
+            (Str8*) &APP_DEFAULT_CODE_FONT_BYTES
         );
     }
 
@@ -9319,6 +9462,28 @@ AppFrame(void)
     ) {
         AppRegistersScope() {
             Next = Event->Next;
+
+            for (
+                AppWindowState* W = APP_STATE->HeadWindowState;
+                W != EMPTY_APP_WINDOW_STATE_VALUE;
+                W = W->OrderNext
+            ) {
+                for (
+                    u64 Index = 0;
+                    Index < ARRAY_COUNT(W->OverhangSurfaces);
+                    ++Index
+                ) {
+                    if (
+                        W->OverhangSurfaces[Index] != EMPTY_HANDLE_VALUE &&
+                        W->OverhangSurfaces[Index] == Event->WindowHandle
+                    ) {
+                        Event->WindowHandle = W->WinHandle;
+                        Event->Position.X += W->OverhangRects[Index].X0;
+                        Event->Position.Y += W->OverhangRects[Index].Y0;
+                        break;
+                    }
+                }
+            }
 
             AppWindowState* WS = AppWindowStateFromHandle(Event->WindowHandle);
 
@@ -10563,68 +10728,33 @@ AppFrame(void)
                     } break;
 
                     case APP_COMMAND_KIND_INC_VIEW_FONT_SIZE:
-                    case APP_COMMAND_KIND_INC_WINDOW_FONT_SIZE: {
-                        if (Kind == APP_COMMAND_KIND_INC_WINDOW_FONT_SIZE) {
-                            Config = ConfigNodeFromID(Registers()->Window);
-                            Registers()->View = 0;
-                            Registers()->Tab = 0;
-                        } else {
-                            Config = ConfigNodeFromID(Registers()->View);
-                        }
-
-                        if (Config != EMPTY_CFG_NODE_VALUE) {
-                            FontReset();
-
-                            f32 CurrentFontSize = AppFontSize();
-                            f32 NewFontSize = CurrentFontSize + 1.0f;
-
-                            NewFontSize = CLAMP(6.0f, NewFontSize, 72.0f);
-
-                            ConfigNode* FontSizeConfig = ConfigNodeChildFromStrOrAlloc(
-                                APP_STATE->Config,
-                                Config, 
-                                "font_size"_s8
-                            );
-
-                            ConfigNodeNewReplace(
-                                APP_STATE->Config,
-                                FontSizeConfig, 
-                                (char*) "%f", NewFontSize
-                            );
-                        }
-                    } break;
-
+                    case APP_COMMAND_KIND_INC_WINDOW_FONT_SIZE:
                     case APP_COMMAND_KIND_DEC_VIEW_FONT_SIZE:
                     case APP_COMMAND_KIND_DEC_WINDOW_FONT_SIZE: {
-                        if (Kind == APP_COMMAND_KIND_INC_WINDOW_FONT_SIZE) {
-                            Config = ConfigNodeFromID(Registers()->Window);
-                            Registers()->View = 0;
-                            Registers()->Tab = 0;
-                        } else {
-                            Config = ConfigNodeFromID(Registers()->View);
-                        }
+                        b32 IsCode = (
+                            Kind == APP_COMMAND_KIND_INC_VIEW_FONT_SIZE ||
+                            Kind == APP_COMMAND_KIND_DEC_VIEW_FONT_SIZE
+                        );
+                        b32 IsInc = (
+                            Kind == APP_COMMAND_KIND_INC_VIEW_FONT_SIZE ||
+                            Kind == APP_COMMAND_KIND_INC_WINDOW_FONT_SIZE
+                        );
+                        Str8 Name = IsCode ? "code_font_size"_s8 : "font_size"_s8;
+                        f32 FontSize = IsCode
+                            ? AppSettingFromNameF32(Name)
+                            : AppFontSize();
 
-                        if (Config != EMPTY_CFG_NODE_VALUE) {
-                            FontReset();
-
-                            f32 CurrentFontSize = AppFontSize();
-                            f32 NewFontSize = CurrentFontSize - 1.0f;
-
-                            NewFontSize = CLAMP(6.0f, NewFontSize, 72.0f);
-
-                            ConfigNode* FontSizeConfig = ConfigNodeChildFromStrOrAlloc(
+                        FontReset();
+                        ConfigNodeNewReplace(
+                            APP_STATE->Config,
+                            ConfigNodeChildFromStrOrAlloc(
                                 APP_STATE->Config,
-                                Config, 
-                                "font_size"_s8
-                            );
-
-                            ConfigNodeNewReplace(
-                                APP_STATE->Config,
-                                FontSizeConfig, 
-                                "%f", 
-                                NewFontSize
-                            );
-                        }
+                                ConfigNodeChildFromStr(ConfigNodeRoot(), "session"_s8),
+                                Name
+                            ),
+                            "%f",
+                            CLAMP(6.0f, FontSize + (IsInc ? 1.0f : -1.0f), 72.0f)
+                        );
                     } break;
 
                     case APP_COMMAND_KIND_OPEN_WINDOW: {
@@ -11197,6 +11327,21 @@ AppFrame(void)
                                 ConfigNode* SplitPanelPrev = Panel->Prev->Config;
                                 ConfigNode* NewParent = ConfigNodeAlloc(APP_STATE->Config);
                                 ConfigNode* NewSibling = ConfigNodeAlloc(APP_STATE->Config);
+
+                                if (Panel == PanelTree.ZoomRoot) {
+                                    ConfigNode* ZoomPanel = ConfigNodeChildFromStrOrAlloc(
+                                        APP_STATE->Config,
+                                        SplitPanel,
+                                        "zoom_root"_s8
+                                    );
+
+                                    ConfigNodeInsertChild(
+                                        APP_STATE->Config,
+                                        NewParent,
+                                        EMPTY_CFG_NODE_VALUE,
+                                        ZoomPanel
+                                    );
+                                }
 
                                 ConfigNodeEquipStr(
                                     APP_STATE->Config, 
@@ -11822,8 +11967,50 @@ AppFrame(void)
                         }
                     } break;
 
+                    case APP_COMMAND_KIND_TOGGLE_ZOOM_PANEL:
+                    case APP_COMMAND_KIND_ZOOM_PANEL:
+                    case APP_COMMAND_KIND_UNZOOM_PANEL: {
+                        ConfigNode* Window = ConfigNodeFromID(Registers()->Window);
+                        ConfigNode* Panel = ConfigNodeFromID(Registers()->Panel);
+                        ConfigPanelTree PanelTree = ConfigPanelTreeFromConfig(
+                            Scratch.MemPool,
+                            Window
+                        );
+                        AppWindowState* WS = AppWindowStateFromConfig(
+                            Window
+                        );
+
+                        WS->PanelHoistConfigID = Registers()->Panel;
+
+                        b32 AlreadyZoomed = FALSE;
+
+                        {
+                            ConfigPanelNode* ZoomRoot = PanelTree.ZoomRoot;
+
+                            if (ZoomRoot->Config != EMPTY_CFG_NODE_VALUE) {
+                                AlreadyZoomed = TRUE;
+                                ConfigNodeRelease(
+                                    APP_STATE->Config,
+                                    ConfigNodeChildFromStr(
+                                        ZoomRoot->Config, 
+                                        "zoom_root"_s8
+                                    )
+                                );
+                            }
+                        }
+
+                        if (!AlreadyZoomed || Kind == APP_COMMAND_KIND_ZOOM_PANEL) {
+                            ConfigNodeChildFromStrOrAlloc(
+                                APP_STATE->Config,
+                                Panel,
+                                "zoom_root"_s8
+                            );
+                        }
+                    } break;
+
                     case APP_COMMAND_KIND_UNDO: {} break;
                     case APP_COMMAND_KIND_REDO: {} break;
+                    case APP_COMMAND_KIND_SAVE: {} break;
 
                     case APP_COMMAND_KIND_GO_BACK: {} break;
                     case APP_COMMAND_KIND_GO_FORWARD: {} break;
@@ -12532,7 +12719,8 @@ AppFrame(void)
                         }
                     } break;
 
-                    case APP_COMMAND_KIND_TOGGLE_SOURCE: {
+                    case APP_COMMAND_KIND_TOGGLE_SOURCE: 
+                    case APP_COMMAND_KIND_TOGGLE_VIEW: {
                         ConfigNode* Tab = ConfigNodeFromID(Registers()->Tab);
                         Str8 Path = ConfigNodeChildFromStr(
                             Tab, 
@@ -12660,6 +12848,45 @@ AppFrame(void)
                             Registers()->FilePath,
                             AppSettingFromNameB32("recursive_folders"_s8)
                         );
+                    } break;
+
+                    case APP_COMMAND_KIND_NEW_FLV: {
+                        if (Registers()->FilePath.Size) {
+                            Str8 Path = StrTrimLastSlash(
+                                PathAbsoluteDstFromRelativeDstSrc(
+                                    Scratch.MemPool,
+                                    Registers()->FilePath,
+                                    GetCurrentPath(Scratch.MemPool)
+                                )
+                            );
+
+                            if (
+                                !StrMatch(
+                                    StrSkipLastDot(Path),
+                                    "flv"_s8,
+                                    STR_MATCH_ALL_CASES
+                                )
+                            ) {
+                                Path = ArenaPushStrFmt(
+                                    Scratch.MemPool,
+                                    "%S.flv",
+                                    PRINT_STR(Path)
+                                );
+                            }
+
+                            if (!SystemGetFileProperties(Path).Created)
+                                WriteFileContents(Path, Str8{});
+
+                            AppOpenPath(Path, FALSE);
+
+                            if (SystemGetFileProperties(Path).Created) {
+                                AppCmd(
+                                    APP_COMMAND_KIND_BUILD_TAB,
+                                    __Registers.String = "text"_s8,
+                                    __Registers.FilePath = Path
+                                );
+                            }
+                        }
                     } break;
 
                     case APP_COMMAND_KIND_SWITCH: {} break;
@@ -14416,6 +14643,24 @@ AppFrame(void)
                 APP_STATE->Quit
             ) {
                 UIStateRelease(WS->UI);
+
+                for (
+                    u64 Index = 0; 
+                    Index < ARRAY_COUNT(WS->OverhangSurfaces); 
+                    ++Index
+                ) {
+                    if (WS->OverhangSurfaces[Index] == EMPTY_HANDLE_VALUE)
+                        continue;
+
+                    RendUnequipWindow(
+                        WS->OverhangSurfaces[Index],
+                        WS->OverhangRends[Index]
+                    );
+                    SimpleWindowClose(WS->OverhangSurfaces[Index]);
+                    WS->OverhangSurfaces[Index] = EMPTY_HANDLE_VALUE;
+                    WS->OverhangRends[Index] = EMPTY_REND_HANDLE_VALUE;
+                }
+
                 RendUnequipWindow(WS->WinHandle, WS->RendHandle);
                 WindowClose(WS->WinHandle);
                 ArenaRelease(WS->DropCompletionMemPool);
@@ -14462,6 +14707,66 @@ AppFrame(void)
         RendBeginWindowFrame(W->WinHandle, W->RendHandle);
         DSubmitBucket(W->WinHandle, W->RendHandle, W->DrawBucket);
         RendEndWindowFrame(W->WinHandle, W->RendHandle);
+
+        for (
+            u64 Index = 0;
+            Index < ARRAY_COUNT(W->OverhangSurfaces);
+            ++Index
+        ) {
+            if (W->OverhangSurfaces[Index] == EMPTY_HANDLE_VALUE)
+                continue;
+
+            if (TimeNow() - W->OverhangLastUsedTimeUSecs > 2 * MILLION(1)) {
+                RendUnequipWindow(
+                    W->OverhangSurfaces[Index],
+                    W->OverhangRends[Index]
+                );
+                SimpleWindowClose(W->OverhangSurfaces[Index]);
+                W->OverhangSurfaces[Index] = EMPTY_HANDLE_VALUE;
+                W->OverhangRends[Index] = EMPTY_REND_HANDLE_VALUE;
+                W->OverhangBuckets[Index] = NULL;
+                continue;
+            }
+
+            r2f32 SurfaceScreenRect = {};
+            b32 IsShown = (
+                Index < W->OverhangCount &&
+                WindowIsFocused(W->WinHandle)
+            );
+
+            if (IsShown) {
+                SurfaceScreenRect = Rng(
+                    WindowClientPositionToScreen(
+                        W->WinHandle,
+                        W->OverhangRects[Index].Point0
+                    ),
+                    WindowClientPositionToScreen(
+                        W->WinHandle,
+                        W->OverhangRects[Index].Point1
+                    )
+                );
+            }
+
+            SimpleWindowSetRect(W->OverhangSurfaces[Index], SurfaceScreenRect);
+
+            if (IsShown && W->OverhangBuckets[Index]) {
+                RendBeginWindowFrame(
+                    W->OverhangSurfaces[Index],
+                    W->OverhangRends[Index]
+                );
+                DSubmitBucket(
+                    W->OverhangSurfaces[Index],
+                    W->OverhangRends[Index],
+                    W->OverhangBuckets[Index]
+                );
+                RendEndWindowFrame(
+                    W->OverhangSurfaces[Index],
+                    W->OverhangRends[Index]
+                );
+            }
+
+            W->OverhangBuckets[Index] = NULL;
+        }
     }
 
     RendEndFrame();
@@ -14487,7 +14792,7 @@ AppFrame(void)
     }
 
 
-    u64 EndTimeUSecs = TimeGetTimestamp();
+    u64 EndTimeUSecs = TimeNow();
     u64 FrameTimeUSecs = EndTimeUSecs - StartTimeUSecs;
 
     APP_STATE->FrameTimeUSecsHistory[
@@ -14626,7 +14931,10 @@ AppWindowStateFromConfig(ConfigNode* Config)
             (!HasPosition * WINDOW_KIND_USE_DEFAULT_POSITION) | WINDOW_KIND_CUSTOM_BORDER,
             Title
         );
-        WindowState->RendHandle = RendEquipWindow(WindowState->WinHandle);
+        WindowState->RendHandle = RendEquipWindow(
+            WindowState->WinHandle, 
+            FALSE
+        );
         WindowState->UI = UIStateAlloc();
         WindowState->DropCompletionMemPool = ArenaAlloc();
         WindowState->QueryMemPool = ArenaAlloc();
@@ -14746,7 +15054,7 @@ __AppSetAutoCompleteRegisters(EvalEval DstEval, AppRegisters* Regs)
             u64 CursorArgIndex = 0;
 
             if (ExprBasedReplace) {
-                u64 CursorOffset = (u64) (Regs->Cursor.Column - 1);
+                u64 CursorOffset = Regs->Cursor;
                 EvalParse Parse = EvalParseFromStr(Regs->String);
                 EvalExpr* CursorExpr = EMPTY_EVAL_EXPR_VALUE;
                 EvalExpr* CursorExprParent = EMPTY_EVAL_EXPR_VALUE;
@@ -15715,20 +16023,20 @@ AppCommandBindingButtons(
                     UITooltip() {
                         UIPreferredWidth(UI_SUM_OF_CHILDREN(1)) {
                             AppErrorLabel("This binding conflicts with those for:"_s8);
+                        }
 
-                            for (
-                                ConfigInputMapNodePtr* N2 = NodesWithThisBinding.Head;
-                                N2;
-                                N2 = N2->Next
-                            ) {
-                                if (!StrMatch(N2->V->Name, N->V->Name, 0)) {
-                                    Str8 DisplayName = AppDisplayFromCodeName(N2->V->Name);
+                        for (
+                            ConfigInputMapNodePtr* N2 = NodesWithThisBinding.Head;
+                            N2;
+                            N2 = N2->Next
+                        ) {
+                            if (!StrMatch(N2->V->Name, N->V->Name, 0)) {
+                                Str8 DisplayName = AppDisplayFromCodeName(N2->V->Name);
 
-                                    UILabel(
-                                        "%S",
-                                        PRINT_STR(DisplayName)
-                                    );
-                                }
+                                UILabel(
+                                    "%S",
+                                    PRINT_STR(DisplayName)
+                                );
                             }
                         }
                     }
@@ -15963,8 +16271,13 @@ AppWindowFrame(void)
 {
     TempArena Scratch = GetScratch(NULL, 0);
     ConfigNode* Window = ConfigNodeFromID(Registers()->Window);
-    AppWindowState* WS = AppWindowStateFromConfig(ConfigNodeFromID(Registers()->Window));
-    ConfigPanelTree PanelTree = ConfigPanelTreeFromConfig(Scratch.MemPool, Window);
+    AppWindowState* WS = AppWindowStateFromConfig(
+        ConfigNodeFromID(Registers()->Window)
+    );
+    ConfigPanelTree PanelTree = ConfigPanelTreeFromConfig(
+        Scratch.MemPool, 
+        Window
+    );
 
     for (
         ConfigPanelNode* Panel = PanelTree.Root;
@@ -16237,25 +16550,34 @@ AppWindowFrame(void)
         f32 DPI = GetWindowDPI(WS->WinHandle);
 
         if (DPI != WS->LastDPI) {
+            ConfigNode* Session = ConfigNodeChildFromStr(
+                ConfigNodeRoot(), 
+                "session"_s8
+            );
+            Str8 Names[2] = {
+                "font_size"_s8,
+                "code_font_size"_s8
+            };
+            f32 Sizes[2] = {
+                AppFontSize(),
+                AppSettingFromNameF32("code_font_size"_s8)
+            };
+
             FontReset();
 
-            f32 CurrentFontSize = AppFontSize();
-            f32 NewFontSize = CurrentFontSize * (DPI / WS->LastDPI);
+            for (u32 Index = 0; Index < ARRAY_COUNT(Names); ++Index) {
+                ConfigNodeNewReplace(
+                    APP_STATE->Config,
+                    ConfigNodeChildFromStrOrAlloc(
+                        APP_STATE->Config,
+                        Session,
+                        Names[Index]
+                    ),
+                    "%f",
+                    CLAMP(6.0f, Sizes[Index] * (DPI / WS->LastDPI), 72.0f)
+                );
+            }
 
-            NewFontSize = CLAMP(6.0f, NewFontSize, 72.0f);
-
-            ConfigNode* FontSizeConfig = ConfigNodeChildFromStrOrAlloc(
-                APP_STATE->Config,
-                Window,
-                "font_size"_s8
-            );
-
-            ConfigNodeNewReplace(
-                APP_STATE->Config,
-                FontSizeConfig, 
-                "%f", 
-                NewFontSize
-            );
             WS->LastDPI = DPI;
         }
 
@@ -17487,7 +17809,7 @@ AppWindowFrame(void)
                             T->ForceInsideWindowX, 
                             T->ForceInsideWindowY
                         };
-                        r2f32 WindowRect = GetWindowClientRect(WS->WinHandle);
+                        r2f32 WindowRect = GetTLS()->UI_STATE->FloatRect;
 
                         for (Axis2D Axis = 0; Axis < AXIS_2D_COUNT; ++Axis) {
                             if (!AxisMask[Axis])
@@ -17898,13 +18220,17 @@ AppWindowFrame(void)
                                                     UIPreferredWidth(UI_TEXT_DIM(20, 1)) {
                                                         UIGroupKey(MenuBarGroupKey) {
                                                             // NOTE(nathan): File Menu
-                                                            UIKey FileMenuKey = UIKeyFromStr({}, "_file_menu_key_"_s8);
+                                                            UIKey FileMenuKey = UIKeyFromStr(
+                                                                EMPTY_UI_KEY_VALUE, 
+                                                                "_file_menu_key_"_s8
+                                                            );
 
                                                             UIContextMenu(FileMenuKey) {
                                                                 UIPreferredWidth(UI_EM(50.0f, 1.0f)) {
                                                                     UITag("implicit"_s8) {
                                                                         Str8 Commands[] = {
                                                                             APP_COMMAND_KIND_INFO_TABLE[APP_COMMAND_KIND_OPEN].String,
+                                                                            APP_COMMAND_KIND_INFO_TABLE[APP_COMMAND_KIND_NEW_FLV].String,
                                                                             APP_COMMAND_KIND_INFO_TABLE[APP_COMMAND_KIND_OPEN_PALETTE].String,
                                                                             {},
                                                                             APP_COMMAND_KIND_INFO_TABLE[APP_COMMAND_KIND_NEW_SESSION].String,
@@ -17918,6 +18244,7 @@ AppWindowFrame(void)
 
                                                                         u32 CodePoints[] = {
                                                                             'o',
+                                                                            'f',
                                                                             'n',
                                                                             0,
                                                                             'j',
@@ -17929,14 +18256,24 @@ AppWindowFrame(void)
                                                                             'x'
                                                                         };
 
-                                                                        STATIC_ASSERT(ARRAY_COUNT(CodePoints) == ARRAY_COUNT(Commands), FileMenuCommandsSizeCheck);
-                                                                        AppCommandListMenuButtons(Commands, ARRAY_COUNT(Commands), CodePoints);
+                                                                        STATIC_ASSERT(
+                                                                            ARRAY_COUNT(CodePoints) == ARRAY_COUNT(Commands), 
+                                                                            FileMenuCommandsSizeCheck
+                                                                        );
+                                                                        AppCommandListMenuButtons(
+                                                                            Commands, 
+                                                                            ARRAY_COUNT(Commands), 
+                                                                            CodePoints
+                                                                        );
                                                                     }
                                                                 }
                                                             }
 
                                                             // NOTE(nathan): Window Menu
-                                                            UIKey WindowMenuKey = UIKeyFromStr({}, "_window_menu_key_"_s8);
+                                                            UIKey WindowMenuKey = UIKeyFromStr(
+                                                                EMPTY_UI_KEY_VALUE, 
+                                                                "_window_menu_key_"_s8
+                                                            );
 
                                                             UIContextMenu(WindowMenuKey) {
                                                                 UIPreferredWidth(UI_EM(50.0f, 1.0f)) {
@@ -17957,14 +18294,24 @@ AppWindowFrame(void)
                                                                             's',
                                                                         };
 
-                                                                        STATIC_ASSERT(ARRAY_COUNT(Commands) == ARRAY_COUNT(CodePoints), WindowMenuCommandsSizeCheck);
-                                                                        AppCommandListMenuButtons(Commands, ARRAY_COUNT(Commands), CodePoints);
+                                                                        STATIC_ASSERT(
+                                                                            ARRAY_COUNT(Commands) == ARRAY_COUNT(CodePoints), 
+                                                                            WindowMenuCommandsSizeCheck
+                                                                        );
+                                                                        AppCommandListMenuButtons(
+                                                                            Commands, 
+                                                                            ARRAY_COUNT(Commands), 
+                                                                            CodePoints
+                                                                        );
                                                                     }
                                                                 }
                                                             }
 
                                                             // NOTE(nathan): Panel Menu
-                                                            UIKey PanelMenuKey = UIKeyFromStr({}, "_panel_menu_key_"_s8);
+                                                            UIKey PanelMenuKey = UIKeyFromStr(
+                                                                EMPTY_UI_KEY_VALUE, 
+                                                                "_panel_menu_key_"_s8
+                                                            );
 
                                                             UIContextMenu(PanelMenuKey) {
                                                                 UIPreferredWidth(UI_EM(50.0f, 1.0f)) {
@@ -17979,6 +18326,10 @@ AppWindowFrame(void)
                                                                             {},
                                                                             APP_COMMAND_KIND_INFO_TABLE[APP_COMMAND_KIND_NEXT_PANEL].String,
                                                                             APP_COMMAND_KIND_INFO_TABLE[APP_COMMAND_KIND_PREV_PANEL].String,
+                                                                            {},
+                                                                            APP_COMMAND_KIND_INFO_TABLE[APP_COMMAND_KIND_ZOOM_PANEL].String,
+                                                                            APP_COMMAND_KIND_INFO_TABLE[APP_COMMAND_KIND_UNZOOM_PANEL].String,
+                                                                            APP_COMMAND_KIND_INFO_TABLE[APP_COMMAND_KIND_TOGGLE_ZOOM_PANEL].String,
                                                                             {},
                                                                             APP_COMMAND_KIND_INFO_TABLE[APP_COMMAND_KIND_TAB_BAR_TOP].String,
                                                                             APP_COMMAND_KIND_INFO_TABLE[APP_COMMAND_KIND_TAB_BAR_BOTTOM].String,
@@ -17999,6 +18350,10 @@ AppWindowFrame(void)
                                                                             'n',
                                                                             'p',
                                                                             0,
+                                                                            'z',
+                                                                            'm',
+                                                                            't',
+                                                                            0,
                                                                             0,
                                                                             0,
                                                                             0,
@@ -18007,14 +18362,24 @@ AppWindowFrame(void)
                                                                             's'
                                                                         };
 
-                                                                        STATIC_ASSERT(ARRAY_COUNT(CodePoints) == ARRAY_COUNT(Commands), PanelMenuCommandsSizeCheck);
-                                                                        AppCommandListMenuButtons(Commands, ARRAY_COUNT(Commands), CodePoints);
+                                                                        STATIC_ASSERT(
+                                                                            ARRAY_COUNT(CodePoints) == ARRAY_COUNT(Commands), 
+                                                                            PanelMenuCommandsSizeCheck
+                                                                        );
+                                                                        AppCommandListMenuButtons(
+                                                                            Commands, 
+                                                                            ARRAY_COUNT(Commands), 
+                                                                            CodePoints
+                                                                        );
                                                                     }
                                                                 }
                                                             }
 
                                                             // NOTE(nathan): View Menu
-                                                            UIKey TabMenuKey = UIKeyFromStr({}, "_tab_menu_key_"_s8);
+                                                            UIKey TabMenuKey = UIKeyFromStr(
+                                                                EMPTY_UI_KEY_VALUE, 
+                                                                "_tab_menu_key_"_s8
+                                                            );
 
                                                             UIContextMenu(TabMenuKey) {
                                                                 UIPreferredWidth(UI_EM(50.0f, 1.0f)) {
@@ -18047,14 +18412,24 @@ AppWindowFrame(void)
                                                                             's'
                                                                         };
 
-                                                                        STATIC_ASSERT(ARRAY_COUNT(Commands) == ARRAY_COUNT(CodePoints), ViewMenuCommandsSizeCheck);
-                                                                        AppCommandListMenuButtons(Commands, ARRAY_COUNT(Commands), CodePoints);
+                                                                        STATIC_ASSERT(
+                                                                            ARRAY_COUNT(Commands) == ARRAY_COUNT(CodePoints), 
+                                                                            ViewMenuCommandsSizeCheck
+                                                                        );
+                                                                        AppCommandListMenuButtons(
+                                                                            Commands, 
+                                                                            ARRAY_COUNT(Commands), 
+                                                                            CodePoints
+                                                                        );
                                                                     }
                                                                 }
                                                             }
 
                                                             // NOTE(nathan): Help Menu
-                                                            UIKey HelpMenuKey = UIKeyFromStr({}, "_help_menu_key_"_s8);
+                                                            UIKey HelpMenuKey = UIKeyFromStr(
+                                                                EMPTY_UI_KEY_VALUE, 
+                                                                "_help_menu_key_"_s8
+                                                            );
 
                                                             UIContextMenu(HelpMenuKey) {
                                                                 UIPreferredWidth(UI_EM(50.0f, 1.0f)) {
@@ -18136,7 +18511,9 @@ AppWindowFrame(void)
 
                                                                             if (Evt->DeltaI32.X < 0) {
                                                                                 Taken = TRUE;
-                                                                                OpenMenuIndexPrime = OpenMenuIndexPrime > 0 ? OpenMenuIndexPrime - 1 : (ARRAY_COUNT(Items) - 1);
+                                                                                OpenMenuIndexPrime = OpenMenuIndexPrime > 0 
+                                                                                    ? OpenMenuIndexPrime - 1 
+                                                                                    : (ARRAY_COUNT(Items) - 1);
                                                                             }
 
                                                                             if (Taken)
@@ -18149,29 +18526,69 @@ AppWindowFrame(void)
 
                                                                         b32 AltFastpathKey = FALSE;
 
-                                                                        if (AppSettingFromNameB32("focus_menu_bar_with_alt"_s8) && UIKeyPress(INPUT_MOD_KIND_ALT, Items[I].Input)) {
+                                                                        if (
+                                                                            AppSettingFromNameB32(
+                                                                                "focus_menu_bar_with_alt"_s8
+                                                                            ) && UIKeyPress(
+                                                                                INPUT_MOD_KIND_ALT, 
+                                                                                Items[I].Input)
+                                                                        ) {
                                                                             AltFastpathKey = TRUE;
                                                                         }
 
-                                                                        if ((WS->MenuBarKeyHeld || WS->MenuBarFocused) && !UIAnyContextMenuIsOpen())
-                                                                            UISetNextFlags(UI_BOX_KIND_DRAW_TEXT_FASTPATH_CODEPOINT);
+                                                                        if (
+                                                                            (
+                                                                                WS->MenuBarKeyHeld || 
+                                                                                WS->MenuBarFocused
+                                                                            ) && 
+                                                                            !UIAnyContextMenuIsOpen()
+                                                                        ) {
+                                                                            UISetNextFlags(
+                                                                                UI_BOX_KIND_DRAW_TEXT_FASTPATH_CODEPOINT
+                                                                            );
+                                                                        }
 
-                                                                        UISignal Sig = AppMenuBarButton(Items[I].Name);
+                                                                        UISignal Sig = AppMenuBarButton(
+                                                                            Items[I].Name
+                                                                        );
 
-                                                                        WindowPushCustomTitleBarClientArea(WS->WinHandle, Sig.Box->Rect);
+                                                                        WindowPushCustomTitleBarClientArea(
+                                                                            WS->WinHandle, 
+                                                                            Sig.Box->Rect
+                                                                        );
 
                                                                         if (MenuOpen) {
                                                                             if (
-                                                                                (UI_HOVERING(Sig) && !UIContextMenuIsOpen(Items[I].MenuKey)) ||
-                                                                                (OpenMenuIndexPrime == I && OpenMenuIndexPrime != OpenMenuIndex)
+                                                                                (
+                                                                                    UI_HOVERING(Sig) && 
+                                                                                    !UIContextMenuIsOpen(Items[I].MenuKey)
+                                                                                ) ||
+                                                                                (
+                                                                                    OpenMenuIndexPrime == I && 
+                                                                                    OpenMenuIndexPrime != OpenMenuIndex
+                                                                                )
                                                                             ) {
-                                                                                UIContextMenuOpen(Items[I].MenuKey, Sig.Box->Key, Vec(0.0f, Sig.Box->Rect.Y1 - Sig.Box->Rect.Y0));
+                                                                                UIContextMenuOpen(
+                                                                                    Items[I].MenuKey, 
+                                                                                    Sig.Box->Key, 
+                                                                                    Vec(
+                                                                                        0.0f, 
+                                                                                        Sig.Box->Rect.Y1 - Sig.Box->Rect.Y0
+                                                                                    )
+                                                                                );
                                                                             }
                                                                         } else if (UI_PRESSED(Sig) || AltFastpathKey) {
                                                                             if (UIContextMenuIsOpen(Items[I].MenuKey)) {
                                                                                 UIContextMenuClose();
                                                                             } else {
-                                                                                UIContextMenuOpen(Items[I].MenuKey, Sig.Box->Key, Vec(0.0f, Sig.Box->Rect.Y1 - Sig.Box->Rect.Y0));
+                                                                                UIContextMenuOpen(
+                                                                                    Items[I].MenuKey, 
+                                                                                    Sig.Box->Key, 
+                                                                                    Vec(
+                                                                                        0.0f, 
+                                                                                        Sig.Box->Rect.Y1 - Sig.Box->Rect.Y0
+                                                                                    )
+                                                                                );
                                                                             }
                                                                         }
                                                                     }
@@ -18271,7 +18688,9 @@ AppWindowFrame(void)
                                     UIPreferredWidth(UI_PX(ButtonDim, 1.0f)) {
                                         UIFontSize(UIHeadFontSize() * 0.75f) {
                                             MinimiseSignal = AppIconButton(APP_ICON_KIND_WINDOW_MINIMIZE, NULL, "##minimise"_s8);
-                                            MaximiseSignal = AppIconButton((WindowIsMaximised(WS->WinHandle)) ? APP_ICON_KIND_WINDOW_RESTORE : APP_ICON_KIND_WINDOW, NULL, "##maximise"_s8);
+                                            MaximiseSignal = AppIconButton((WindowIsMaximised(WS->WinHandle)) 
+                                                ? APP_ICON_KIND_WINDOW_RESTORE 
+                                                : APP_ICON_KIND_WINDOW, NULL, "##maximise"_s8);
                                         }
                                     }
 
@@ -18322,20 +18741,32 @@ AppWindowFrame(void)
 
     // NOTE(nathan): Panel non-leaf UI (drag boundaries, drag+drop sites)
     b32 IsChangingPanelBoundaries = FALSE;
+    ConfigPanelNode* PanelTreeRoot = (PanelTree.ZoomRoot != EMPTY_CFG_PANEL_NODE_VALUE)
+        ? PanelTree.ZoomRoot
+        : PanelTree.Root;
 
     for (
-        ConfigPanelNode* Panel = PanelTree.Root;
+        ConfigPanelNode* Panel = PanelTreeRoot;
         Panel != EMPTY_CFG_PANEL_NODE_VALUE;
-        Panel = ConfigPanelNodeRecDepthFirstPre(PanelTree.Root, Panel).Next
+        Panel = ConfigPanelNodeRecDepthFirstPre(PanelTreeRoot, Panel).Next
     ) {
         if (Panel->Head == EMPTY_CFG_PANEL_NODE_VALUE)
             continue;
 
         Axis2D SplitAxis = Panel->SplitAxis;
-        r2f32 PanelRect = ConfigTargetRectFromPanelNode(ContentRect, PanelTree.Root, Panel);
+        r2f32 PanelRect = ConfigTargetRectFromPanelNode(
+            ContentRect, 
+            PanelTreeRoot, 
+            Panel
+        );
+
+        if (Panel == PanelTree.ZoomRoot)
+            PanelRect = ContentRect;
 
         {
-            ConfigNode* DragView = ConfigNodeFromID(APP_STATE->DragDropRegisters->View);
+            ConfigNode* DragView = ConfigNodeFromID(
+                APP_STATE->DragDropRegisters->View
+            );
 
             if (
                 AppDragIsActive() && 
@@ -18352,8 +18783,12 @@ AppWindowFrame(void)
                         v2f32 PanelRectCentre = Centre(PanelRect);
                         Axis2D Axis = FLIP_AXIS(PanelTree.Root->SplitAxis);
 
-                        for (SideKind Side = 0; Side < SIDE_COUNT; ++Side) {
-                            UIKey Key = UIKeyFromStrFmt({}, (char*) "root_extra_split_%i", Side);
+                        for EACH_ENUM(SideKind, Side, SIDE_COUNT) {
+                            UIKey Key = UIKeyFromStrFmt(
+                                EMPTY_UI_KEY_VALUE, 
+                                (char*) "root_extra_split_%i", 
+                                Side
+                            );
                             r2f32 SiteRect = PanelRect;
 
                             SiteRect.Point0.V[FLIP_AXIS(Axis)] = PanelRectCentre.V[FLIP_AXIS(Axis)] - DropSiteMajorDimPX / 2.0f;
@@ -18394,7 +18829,7 @@ AppWindowFrame(void)
                                                 UIColumn() {
                                                     UIPadding(UI_PX(Padding, 1.0f)) {
                                                         UIGroupKey(Key) {
-                                                            UISetNextChildLayoutAxis(FLIP_AXIS(Axis));
+                                                            UISetNextChildLayoutAxis(FLIP_AXIS(SplitAxis));
                                                             SiteBoxVisualisation = UIBuildBoxFromKey(
                                                                 (
                                                                     UI_BOX_KIND_DRAW_BACKGROUND |
@@ -18417,9 +18852,12 @@ AppWindowFrame(void)
                                     UIWidthFill() {
                                         UIHeightFill() {
                                             UIPadding(UI_PX(Padding, 1.0f)) {
-                                                UISetNextChildLayoutAxis(Axis);
+                                                UISetNextChildLayoutAxis(SplitAxis);
 
-                                                UIBox* RowOrColumn = UIBuildBoxFromKey(0, {});
+                                                UIBox* RowOrColumn = UIBuildBoxFromKey(
+                                                    0, 
+                                                    EMPTY_UI_KEY_VALUE
+                                                );
 
                                                 UIParent(RowOrColumn) {
                                                     UIPadding(UI_PX(Padding, 1.0f)) {
@@ -18501,7 +18939,10 @@ AppWindowFrame(void)
                                 }
                             }
 
-                            if (SiteBox->Key == UIDropHotKey() && AppDragDrop()) {
+                            if (
+                                SiteBox->Key == UIDropHotKey() && 
+                                AppDragDrop()
+                            ) {
                                 Direction2D Direction = (
                                     (Axis == AXIS_2D_Y)
                                         ? (Side == SIDE_MIN)
@@ -18544,7 +18985,12 @@ AppWindowFrame(void)
                             Child
                         );
                         v2f32 ChildRectCentre = Centre(ChildRect);
-                        UIKey Key = UIKeyFromStrFmt({}, (char*) "drop_boundary_%p_%p", Panel->Config, Child->Config);
+                        UIKey Key = UIKeyFromStrFmt(
+                            EMPTY_UI_KEY_VALUE, 
+                            (char*) "drop_boundary_%p_%p", 
+                            Panel->Config, 
+                            Child->Config
+                        );
                         r2f32 SiteRect = Rng(ChildRectCentre, ChildRectCentre);
 
                         SiteRect.Point0.V[SplitAxis] = ChildRect.Point0.V[SplitAxis] - DropSiteMinorDimPX / 2.0f;
@@ -18840,18 +19286,42 @@ AppWindowFrame(void)
                 Panel != EMPTY_CFG_PANEL_NODE_VALUE;
                 Panel = ConfigPanelNodeRecDepthFirstPre(PanelTree.Root, Panel).Next
             ) {
+                b32 IsInZoom = FALSE;
+
+                for (
+                    ConfigPanelNode* P = Panel;
+                    P != EMPTY_CFG_PANEL_NODE_VALUE;
+                    P = P->Parent
+                ) {
+                    if (P == PanelTree.ZoomRoot) {
+                        IsInZoom = TRUE;
+                        break;
+                    }
+                }
+
                 r2f32 TargetRectPX = ConfigTargetRectFromPanelNode(
                     ContentRect, 
-                    PanelTree.Root, 
+                    IsInZoom
+                        ? PanelTree.ZoomRoot
+                        : PanelTree.Root,
                     Panel
                 );
+
+                if (Panel == PanelTree.ZoomRoot)
+                    TargetRectPX = ContentRect;
+
                 r2f32 TargetRectPercent = Rng(
                     TargetRectPX.X0 / ContentRectDim.X,
                     TargetRectPX.Y0 / ContentRectDim.Y,
                     TargetRectPX.X1 / ContentRectDim.X,
                     TargetRectPX.Y1 / ContentRectDim.Y
                 );
-                b32 Reset = (WindowIsResizing || WS->WindowLayoutReset || WS->FramesAlive < 5 || IsChangingPanelBoundaries);
+                b32 Reset = (
+                    WindowIsResizing || 
+                    WS->WindowLayoutReset || 
+                    WS->FramesAlive < 5 || 
+                    IsChangingPanelBoundaries
+                );
 
                 UIAnimate(
                     UIKeyFromStrFmt(
@@ -18904,555 +19374,661 @@ AppWindowFrame(void)
     }
 
     // NOTE(nathan): Panel leaf UI
-    if (ContentRect.X1 > ContentRect.X0 && ContentRect.Y1 > ContentRect.Y0) {
-        for (
-            ConfigPanelNode* Panel = PanelTree.Root;
-            Panel != EMPTY_CFG_PANEL_NODE_VALUE;
-            Panel = ConfigPanelNodeRecDepthFirstPre(PanelTree.Root, Panel).Next
+    if (
+        ContentRect.X1 > ContentRect.X0 && 
+        ContentRect.Y1 > ContentRect.Y0
+    ) {
+        if (
+            WS->PanelHoistConfigID != PanelTree.ZoomRoot->Config->ID &&
+            PanelTree.ZoomRoot->Config->ID
         ) {
-            if (Panel->Head != EMPTY_CFG_PANEL_NODE_VALUE)
-                continue;
+            WS->PanelHoistConfigID = PanelTree.ZoomRoot->Config->ID;
+        }
 
-            b32 PanelIsFocused = (
-                IsWindowFocused &&
-                !WS->MenuBarFocused &&
-                !QueryIsOpen &&
-                !UIAnyContextMenuIsOpen() &&
-                PanelTree.Focused == Panel
-            );
-            ConfigNode* SelectedTab = Panel->SelectedTab;
-            AppViewState* SelectedTabViewState = AppViewStateFromConfig(SelectedTab);
+        ConfigPanelNode* FrontPanel = ConfigPanelNodeFromConfigTree(
+            PanelTree.Root,
+            ConfigNodeFromID(WS->PanelHoistConfigID)
+        );
+        ConfigPanelNode* PanelTrees[] = {
+            FrontPanel,
+            PanelTree.Root
+        };
+        f32 PanelZoomT = UIAnimate(
+            UIKeyFromStr(EMPTY_UI_KEY_VALUE, "panel_zoom_t"_s8),
+            (f32) (PanelTree.ZoomRoot != EMPTY_CFG_PANEL_NODE_VALUE),
+            __Params.Initial = (f32) (PanelTree.ZoomRoot != EMPTY_CFG_PANEL_NODE_VALUE)
+        );
 
-            UIFocus((PanelIsFocused) ? UI_FOCUS_KIND_NULL : UI_FOCUS_KIND_OFF) {
-                v2f32 ContentRectDim = Length(ContentRect);
-                r2f32 TargetRectPX = ConfigTargetRectFromPanelNode(ContentRect, PanelTree.Root, Panel);
-                r2f32 TargetRectPercent = Rng(
-                    TargetRectPX.X0 / ContentRectDim.X,
-                    TargetRectPX.Y0 / ContentRectDim.Y,
-                    TargetRectPX.X1 / ContentRectDim.X,
-                    TargetRectPX.Y1 / ContentRectDim.Y
-                );
-                r2f32 PanelRectPercent = Rng(
-                    UIAnimate(
-                        UIKeyFromStrFmt(
-                            {},
-                             "panel_%p_x0",
-                            Panel->Config
-                        ),
-                        TargetRectPercent.X0,
-                        __Params.Initial = TargetRectPercent.X0,
-                        __Params.Rate = APP_STATE->MenuAnimationRate
-                    ),
-                    UIAnimate(
-                        UIKeyFromStrFmt(
-                            {},
-                            "panel_%p_y0",
-                            Panel->Config
-                        ),
-                        TargetRectPercent.Y0,
-                        __Params.Initial = TargetRectPercent.Y0,
-                        __Params.Rate = APP_STATE->MenuAnimationRate
-                    ),
-                    UIAnimate(
-                        UIKeyFromStrFmt(
-                            {},
-                            "panel_%p_x1",
-                            Panel->Config
-                        ),
-                        TargetRectPercent.X1,
-                        __Params.Initial = TargetRectPercent.X1,
-                        __Params.Rate = APP_STATE->MenuAnimationRate
-                    ),
-                    UIAnimate(
-                        UIKeyFromStrFmt(
-                            {},
-                            "panel_%p_y1",
-                            Panel->Config
-                        ),
-                        TargetRectPercent.Y1,
-                        __Params.Initial = TargetRectPercent.Y1,
-                        __Params.Rate = APP_STATE->MenuAnimationRate
-                    )
-                );
-                r2f32 PanelRect = Rng(
-                    PanelRectPercent.X0 * ContentRectDim.X,
-                    PanelRectPercent.Y0 * ContentRectDim.Y,
-                    PanelRectPercent.X1 * ContentRectDim.X,
-                    PanelRectPercent.Y1 * ContentRectDim.Y
-                );
-
-                PanelRect = Widen(PanelRect, FloorF32(-UIHeadFontSize() * 0.15f));
-                PanelRect = Rng(
-                    RoundF32(PanelRect.X0),
-                    RoundF32(PanelRect.Y0),
-                    RoundF32(PanelRect.X1),
-                    RoundF32(PanelRect.Y1)
-                );
-
-                f32 TabBarRHeight = FloorF32(UIHeadFontSize() * 3.5f);
-                f32 TabBarVHeight = FloorF32(UIHeadFontSize() * AppSettingFromNameF32("tab_height"_s8));
-                f32 TabBarRVDiff = TabBarRHeight - TabBarVHeight;
-                f32 TabSpacing = FloorF32(UIHeadFontSize() * 0.4f);
-                r2f32 TabBarRect = Rng(
-                    PanelRect.X0, 
-                    PanelRect.Y0, 
-                    PanelRect.X1, 
-                    PanelRect.Y0 + TabBarVHeight
-                );
-                r2f32 ContentRect = Rng(
-                    PanelRect.X0, 
-                    PanelRect.Y0 + TabBarVHeight, 
-                    PanelRect.X1, 
-                    PanelRect.Y1
-                );
-
-                if (Panel->TabSide == SIDE_MAX) {
-                    TabBarRect.Y0 = PanelRect.Y1 - TabBarVHeight;
-                    TabBarRect.Y1 = PanelRect.Y1;
-                    ContentRect.Y0 = PanelRect.Y0;
-                    ContentRect.Y1 = PanelRect.Y1 - TabBarVHeight;
-                }
-
-                TabBarRect = Intersect(TabBarRect, PanelRect);
-                ContentRect = Intersect(ContentRect, PanelRect);
-
-                b32 BuildPanel = (
-                    ContentRect.X1 > ContentRect.X0 &&
-                    ContentRect.Y1 > ContentRect.Y0
-                );
-
-                if (BuildPanel) {
-                    ConfigNode* View = ConfigNodeFromID(APP_STATE->DragDropRegisters->View);
-
-                    if (
-                        AppDragIsActive() &&
-                        APP_STATE->DragDropRegistersSlot == APP_REGISTERS_SLOT_VIEW &&
-                        View != EMPTY_CFG_NODE_VALUE &&
-                        InRange(PanelRect, UIMouse()) &&
-                        UIDropHotKey() == EMPTY_UI_KEY_VALUE
-                    ) {
-                        f32 DropSiteDimPX = CeilF32(UIHeadFontSize() * 7.0f);
-
-                        DropSiteDimPX = MIN(DropSiteDimPX, Length(PanelRect).V[Panel->SplitAxis] / 4.0f);
-                        DropSiteDimPX = MAX(DropSiteDimPX, CeilF32(UIHeadFontSize() * 3.0f));
-
-                        v2f32 DropSiteHalfDim = Vec(DropSiteDimPX / 2.0f, DropSiteDimPX / 2.0f);
-                        v2f32 PanelCentre = Centre(PanelRect);
-                        f32 CornerRadius = UIHeadFontSize() * 0.5f;
-                        f32 Padding = CeilF32(UIHeadFontSize() * 0.5f);
-
-                        struct {
-                            UIKey       Key;
-                            Direction2D SplitDirection;
-                            r2f32       Rect;
-                        } Sites[] = {
-                            {
-                                UIKeyFromStrFmt({}, "drop_split_centre_%p", Panel->Config),
-                                DIR_2D_INVALID,
-                                Rng(
-                                    PanelCentre - DropSiteHalfDim, 
-                                    PanelCentre + DropSiteHalfDim
-                                )
-                            },
-                            {
-                                UIKeyFromStrFmt({}, "drop_split_up_%p", Panel->Config),
-                                DIR_2D_UP,
-                                Rng(
-                                    Vec(
-                                        PanelCentre.X - DropSiteHalfDim.X,
-                                        PanelCentre.Y - DropSiteHalfDim.Y - DropSiteHalfDim.Y * 2.0f
-                                    ),
-                                    Vec(
-                                        PanelCentre.X + DropSiteHalfDim.X,
-                                        PanelCentre.Y + DropSiteHalfDim.Y - DropSiteHalfDim.Y * 2.0f
-                                    )
-                                )
-                            },
-                            {
-                                UIKeyFromStrFmt({}, "drop_split_down_%p", Panel->Config),
-                                DIR_2D_DOWN,
-                                Rng(
-                                    Vec(
-                                        PanelCentre.X - DropSiteHalfDim.X,
-                                        PanelCentre.Y - DropSiteHalfDim.Y + DropSiteHalfDim.Y * 2.0f
-                                    ),
-                                    Vec(
-                                        PanelCentre.X + DropSiteHalfDim.X,
-                                        PanelCentre.Y + DropSiteHalfDim.Y + DropSiteHalfDim.Y * 2.0f
-                                    )
-                                )
-                            },
-                            {
-                                UIKeyFromStrFmt({}, "drop_split_left_%p", Panel->Config),
-                                DIR_2D_LEFT,
-                                Rng(
-                                    Vec(
-                                        PanelCentre.X - DropSiteHalfDim.X - DropSiteHalfDim.X * 2.0f,
-                                        PanelCentre.Y - DropSiteHalfDim.Y
-                                    ),
-                                    Vec(
-                                        PanelCentre.X + DropSiteHalfDim.X - DropSiteHalfDim.X * 2.0f,
-                                        PanelCentre.Y + DropSiteHalfDim.Y
-                                    )
-                                )
-                            },
-                            {
-                                UIKeyFromStrFmt({}, "drop_split_right_%p", Panel->Config),
-                                DIR_2D_RIGHT,
-                                Rng(
-                                    Vec(
-                                        PanelCentre.X - DropSiteHalfDim.X + DropSiteHalfDim.X * 2.0f,
-                                        PanelCentre.Y - DropSiteHalfDim.Y
-                                    ),
-                                    Vec(
-                                        PanelCentre.X + DropSiteHalfDim.X + DropSiteHalfDim.X * 2.0f,
-                                        PanelCentre.Y + DropSiteHalfDim.Y
-                                    )
-                                )
-                            }
-                        };
-
-                        UICornerRadius(CornerRadius) {
-                            for (u64 Index = 0; Index < ARRAY_COUNT(Sites); ++Index) {
-                                UIKey Key = Sites[Index].Key;
-                                Direction2D Direction = Sites[Index].SplitDirection;
-                                r2f32 Rect = Sites[Index].Rect;
-                                Axis2D SplitAxis = Axis2DFromDir2D(Direction);
-                                SideKind SplitSide = SideFromDir2D(Direction);
-
-                                if (Direction != DIR_2D_INVALID && SplitAxis == Panel->Parent->SplitAxis)
-                                    continue;
-
-                                UIBox* SiteBox = EMPTY_UI_BOX_VALUE;
-
-                                {
-                                    f32 SiteOpenT = UIAnimate(
-                                        UIKeyFromStr(Key, "open_t"_s8),
-                                        1.0f,
-                                        __Params.Rate = APP_STATE->MenuAnimationRate
-                                    );
-
-                                    UIRect(Rect) {
-                                        UISquish(0.1f - 0.1f * SiteOpenT) {
-                                            UITransparency(1.0f - SiteOpenT) {
-                                                SiteBox = UIBuildBoxFromKey(UI_BOX_KIND_DROP_SITE | UI_BOX_KIND_DRAW_HOT_EFFECTS, Key);
-                                                UISignalFromBox(SiteBox);
-                                            }
-                                        }
-                                    }
-
-                                    UIBox* SiteBoxVisualisation = EMPTY_UI_BOX_VALUE;
-
-                                    UIGroupKey(Key) {
-                                        UIParent(SiteBox) {
-                                            UIWidthFill() {
-                                                UIHeightFill() {
-                                                    UIPadding(UI_PX(Padding, 1.0f)) {
-                                                        UIColumn() {
-                                                            UIPadding(UI_PX(Padding, 1.0f)) {
-                                                                UISetNextChildLayoutAxis(SplitAxis);
-                                                                SiteBoxVisualisation = UIBuildBoxFromKey(
-                                                                    (
-                                                                        UI_BOX_KIND_DRAW_BACKGROUND |
-                                                                        UI_BOX_KIND_DRAW_BORDER |
-                                                                        UI_BOX_KIND_DRAW_DROP_SHADOW |
-                                                                        UI_BOX_KIND_DRAW_BACKGROUND_BLUR |
-                                                                        UI_BOX_KIND_DRAW_HOT_EFFECTS
-                                                                    ),
-                                                                    EMPTY_UI_KEY_VALUE
-                                                                );
-                                                            }
-                                                        }
-                                                    }
-                                                }
-                                            }
-                                        }
-                                    }
-
-                                    if (Direction != DIR_2D_INVALID) {
-                                        UIParent(SiteBoxVisualisation) {
-                                            UIWidthFill() {
-                                                UIHeightFill() {
-                                                    UIPadding(UI_PX(Padding, 1.0f)) {
-                                                        UISetNextChildLayoutAxis(SplitAxis);
-
-                                                        UIBox* RowOrColumn = UIBuildBoxFromKey(0, {});
-
-                                                        UIParent(RowOrColumn) {
-                                                            UIPadding(UI_PX(Padding, 1.0f)) {
-                                                                UITag("drop_site"_s8) {
-                                                                    if (SplitSide == SIDE_MIN)
-                                                                        UISetNextFlags(UI_BOX_KIND_DRAW_BACKGROUND);
-
-                                                                    UIBuildBoxFromKey(UI_BOX_KIND_DRAW_BORDER, EMPTY_UI_KEY_VALUE);
-                                                                    UISpacer(UI_PX(Padding, 1.0f));
-
-                                                                    if (SplitSide == SIDE_MAX)
-                                                                        UISetNextFlags(UI_BOX_KIND_DRAW_BACKGROUND);
-
-                                                                    UIBuildBoxFromKey(UI_BOX_KIND_DRAW_BORDER, EMPTY_UI_KEY_VALUE);
-                                                                }
-                                                            }
-                                                        }
-                                                    }
-                                                }
-                                            }
-                                        }
-                                    } else {
-                                        UIParent(SiteBoxVisualisation) {
-                                            UIWidthFill() {
-                                                UIHeightFill() {
-                                                    UIPadding(UI_PX(Padding, 1.0f)) {
-                                                        UISetNextChildLayoutAxis(SplitAxis);
-
-                                                        UIBox* RowOrColumn = UIBuildBoxFromKey(0, EMPTY_UI_KEY_VALUE);
-
-                                                        UIParent(RowOrColumn) {
-                                                            UIPadding(UI_PX(Padding, 1.0f)) {
-                                                                UITag("drop_site"_s8) {
-                                                                    UIBuildBoxFromKey(
-                                                                        UI_BOX_KIND_DRAW_BORDER | UI_BOX_KIND_DRAW_HOT_EFFECTS,
-                                                                        {}
-                                                                    );
-                                                                }
-                                                            }
-                                                        }
-                                                    }
-                                                }
-                                            }
-                                        }
-                                    }
-                                }
-
-                                if (SiteBox->Key == UIDropHotKey() && AppDragDrop()) {
-                                    if (Direction != DIR_2D_INVALID) {
-                                        AppCmd(
-                                            APP_COMMAND_KIND_SPLIT_PANEL,
-                                            __Registers.DstPanel = Panel->Config->ID,
-                                            __Registers.Panel = APP_STATE->DragDropRegisters->Panel,
-                                            __Registers.View = APP_STATE->DragDropRegisters->View,
-                                            __Registers.Direction = Direction
-                                        );
-                                    } else {
-                                        AppCmd(
-                                            APP_COMMAND_KIND_MOVE_VIEW,
-                                            __Registers.DstPanel = Panel->Config->ID,
-                                            __Registers.Panel = APP_STATE->DragDropRegisters->Panel,
-                                            __Registers.View = APP_STATE->DragDropRegisters->View,
-                                            __Registers.PrevTab = ConfigTailNode(&Panel->Tabs)->ID
-                                        );
-                                    }
-                                }
-                            }
-                        }
-
-                        for (u64 Index = 0; Index < ARRAY_COUNT(Sites); ++Index) {
-                            b32 IsDropHot = UIDropHotKey() == Sites[Index].Key;
-
-                            if (IsDropHot) {
-                                Axis2D SplitAxis = Axis2DFromDir2D(Sites[Index].SplitDirection);
-                                SideKind SplitSide = SideFromDir2D(Sites[Index].SplitDirection);
-                                r2f32 FutureSplitRectTarget = PanelRect;
-
-                                if (Sites[Index].SplitDirection != DIR_2D_INVALID) {
-                                    v2f32 PanelCentre = Centre(PanelRect);
-
-                                    FutureSplitRectTarget.V[FLIP_SIDE(SplitSide)].V[SplitAxis] = PanelCentre.V[SplitAxis];
-                                }
-
-                                FutureSplitRectTarget = Widen(FutureSplitRectTarget, -UIHeadFontSize() * 2.0f);
-
-                                v2f32 FutureSplitRectTargetCentre = Centre(FutureSplitRectTarget);
-                                r2f32 FutureSplitRect = {
-                                    UIAnimate(
-                                        UIKeyFromStr({}, "drop_site_v0"_s8),
-                                        FutureSplitRectTarget.X0,
-                                        __Params.Initial = FutureSplitRectTargetCentre.X,
-                                        __Params.Rate = APP_STATE->MenuAnimationRate
-                                    ),
-                                    UIAnimate(
-                                        UIKeyFromStr({}, "drop_site_v1"_s8),
-                                        FutureSplitRectTarget.Y0,
-                                        __Params.Initial = FutureSplitRectTargetCentre.Y,
-                                        __Params.Rate = APP_STATE->MenuAnimationRate
-                                    ),
-                                    UIAnimate(
-                                        UIKeyFromStr({}, "drop_site_v2"_s8),
-                                        FutureSplitRectTarget.X1,
-                                        __Params.Initial = FutureSplitRectTargetCentre.X,
-                                        __Params.Rate = APP_STATE->MenuAnimationRate
-                                    ),
-                                    UIAnimate(
-                                        UIKeyFromStr({}, "drop_site_v3"_s8),
-                                        FutureSplitRectTarget.Y1,
-                                        __Params.Initial = FutureSplitRectTargetCentre.Y,
-                                        __Params.Rate = APP_STATE->MenuAnimationRate
-                                    )
-                                };
-
-                                UIRect(FutureSplitRect) {
-                                    UITag("drop_site"_s8) {
-                                        UICornerRadius(UIHeadFontSize() * 2.0f) {
-                                            UIBuildBoxFromKey(
-                                                (
-                                                    UI_BOX_KIND_DRAW_BACKGROUND_BLUR |
-                                                    UI_BOX_KIND_DRAW_BORDER
-                                                ),
-                                                {}
-                                            );
-                                        }
-                                    }
-                                }
-                            }
-                        }
-                    }
-                }
-
-                UIKey CatchAllDropSiteKey = UIKeyFromStrFmt(
-                    {}, 
-                    "catchall_drop_site_%p", 
-                    Panel->Config
-                );
-
+        for (
+            u64 PanelTreeIndex = 0; 
+            PanelTreeIndex < ARRAY_COUNT(PanelTrees); 
+            ++PanelTreeIndex
+        ) {
+            for (
+                ConfigPanelNode* Panel = PanelTrees[PanelTreeIndex];
+                Panel != EMPTY_CFG_PANEL_NODE_VALUE;
+                Panel = ConfigPanelNodeRecDepthFirstPre(
+                    PanelTrees[PanelTreeIndex],
+                    Panel
+                ).Next
+            ) {
                 if (
-                    BuildPanel && 
-                    AppDragIsActive() && 
-                    APP_STATE->DragDropRegistersSlot == APP_REGISTERS_SLOT_VIEW
+                    PanelTrees[PanelTreeIndex] != FrontPanel && 
+                    Panel == FrontPanel
                 ) {
-                    UIRect(PanelRect) {
-                        UIBox* CatchAllDropSite = UIBuildBoxFromKey(
-                            UI_BOX_KIND_DROP_SITE, 
-                            CatchAllDropSiteKey
+                    continue;
+                }
+
+                b32 PanelIsFocused = (
+                    IsWindowFocused &&
+                    !APP_STATE->PopUpActive &&
+                    !WS->MenuBarFocused &&
+                    !QueryIsOpen &&
+                    !UIAnyContextMenuIsOpen() &&
+                    !WS->HoverEvalFocused &&
+                    PanelTree.Focused == Panel
+                );
+                ConfigNode* SelectedTab = Panel->SelectedTab;
+                AppViewState* SelectedTabViewState = AppViewStateFromConfig(
+                    SelectedTab
+                );
+
+                UIFocus(
+                    (PanelIsFocused) 
+                        ? UI_FOCUS_KIND_NULL 
+                        : UI_FOCUS_KIND_OFF
+                ) {
+                    UITransparency(
+                        (PanelTrees[PanelTreeIndex] != FrontPanel)
+                            ? PanelZoomT
+                            : 0
+                    ) {
+                        v2f32 ContentRectDim = Length(ContentRect);
+                        b32 IsInZoom = FALSE;
+
+                        for (
+                            ConfigPanelNode* P = Panel; 
+                            P != EMPTY_CFG_PANEL_NODE_VALUE; 
+                            P = P->Parent
+                        ) {
+                            if (P == PanelTree.ZoomRoot) {
+                                IsInZoom = TRUE;
+                                break;
+                            }
+                        }
+
+                        r2f32 TargetRectPX = ConfigTargetRectFromPanelNode(
+                            ContentRect,
+                            (IsInZoom)
+                                ? PanelTree.ZoomRoot
+                                : PanelTree.Root,
+                            Panel
                         );
 
-                        UISignalFromBox(CatchAllDropSite);
-                    }
-                }
+                        if (Panel == PanelTree.ZoomRoot)
+                            TargetRectPX = ContentRect;
 
-                if (BuildPanel) {
-                    if (Panel != PanelTree.Focused) {
-                        UIRect(ContentRect) {
-                            UITag("inactive"_s8) {
-                                UIBuildBoxFromKey(UI_BOX_KIND_DRAW_BACKGROUND, {});
-                            }
+                        r2f32 TargetRectPercent = Rng(
+                            TargetRectPX.X0 / ContentRectDim.X,
+                            TargetRectPX.Y0 / ContentRectDim.Y,
+                            TargetRectPX.X1 / ContentRectDim.X,
+                            TargetRectPX.Y1 / ContentRectDim.Y
+                        );
+                        r2f32 PanelRectPercent = Rng(
+                            UIAnimate(
+                                UIKeyFromStrFmt(
+                                    {},
+                                     "panel_%p_x0",
+                                    Panel->Config
+                                ),
+                                TargetRectPercent.X0,
+                                __Params.Initial = TargetRectPercent.X0,
+                                __Params.Rate = APP_STATE->MenuAnimationRate
+                            ),
+                            UIAnimate(
+                                UIKeyFromStrFmt(
+                                    {},
+                                    "panel_%p_y0",
+                                    Panel->Config
+                                ),
+                                TargetRectPercent.Y0,
+                                __Params.Initial = TargetRectPercent.Y0,
+                                __Params.Rate = APP_STATE->MenuAnimationRate
+                            ),
+                            UIAnimate(
+                                UIKeyFromStrFmt(
+                                    {},
+                                    "panel_%p_x1",
+                                    Panel->Config
+                                ),
+                                TargetRectPercent.X1,
+                                __Params.Initial = TargetRectPercent.X1,
+                                __Params.Rate = APP_STATE->MenuAnimationRate
+                            ),
+                            UIAnimate(
+                                UIKeyFromStrFmt(
+                                    {},
+                                    "panel_%p_y1",
+                                    Panel->Config
+                                ),
+                                TargetRectPercent.Y1,
+                                __Params.Initial = TargetRectPercent.Y1,
+                                __Params.Rate = APP_STATE->MenuAnimationRate
+                            )
+                        );
+                        r2f32 PanelRect = Rng(
+                            PanelRectPercent.X0 * ContentRectDim.X,
+                            PanelRectPercent.Y0 * ContentRectDim.Y,
+                            PanelRectPercent.X1 * ContentRectDim.X,
+                            PanelRectPercent.Y1 * ContentRectDim.Y
+                        );
+
+                        PanelRect = Widen(PanelRect, FloorF32(-UIHeadFontSize() * 0.15f));
+                        PanelRect = Rng(
+                            RoundF32(PanelRect.X0),
+                            RoundF32(PanelRect.Y0),
+                            RoundF32(PanelRect.X1),
+                            RoundF32(PanelRect.Y1)
+                        );
+
+                        f32 TabBarRHeight = FloorF32(UIHeadFontSize() * 3.5f);
+                        f32 TabBarVHeight = FloorF32(UIHeadFontSize() * AppSettingFromNameF32("tab_height"_s8));
+                        f32 TabBarRVDiff = TabBarRHeight - TabBarVHeight;
+                        f32 TabSpacing = FloorF32(UIHeadFontSize() * 0.4f);
+                        r2f32 TabBarRect = Rng(
+                            PanelRect.X0, 
+                            PanelRect.Y0, 
+                            PanelRect.X1, 
+                            PanelRect.Y0 + TabBarVHeight
+                        );
+                        r2f32 ContentRect = Rng(
+                            PanelRect.X0, 
+                            PanelRect.Y0 + TabBarVHeight, 
+                            PanelRect.X1, 
+                            PanelRect.Y1
+                        );
+
+                        if (Panel->TabSide == SIDE_MAX) {
+                            TabBarRect.Y0 = PanelRect.Y1 - TabBarVHeight;
+                            TabBarRect.Y1 = PanelRect.Y1;
+                            ContentRect.Y0 = PanelRect.Y0;
+                            ContentRect.Y1 = PanelRect.Y1 - TabBarVHeight;
                         }
-                    }
-                }
 
-                UIBox* PanelBox = EMPTY_UI_BOX_VALUE;
+                        TabBarRect = Intersect(TabBarRect, PanelRect);
+                        ContentRect = Intersect(ContentRect, PanelRect);
 
-                if (BuildPanel) {
-                    UIRect(ContentRect) {
-                        UIChildLayoutAxis(AXIS_2D_Y) {
-                            UICornerRadius(0) {
+                        if (
+                            Panel->Head != EMPTY_CFG_PANEL_NODE_VALUE &&
+                            Panel == PanelTree.Focused
+                        ) {
+                            UIRect(
+                                Widen(PanelRect, UIHeadFontSize() * 0.2f)
+                            ) {
                                 UIFocus(UI_FOCUS_KIND_ON) {
-                                    UIKey PanelKey = UIKeyFromStrFmt({}, "panel_box_%p", Panel->Config);
-
-                                    PanelBox = UIBuildBoxFromKey(
-                                        (
-                                            UI_BOX_KIND_MOUSE_CLICKABLE |
-                                            UI_BOX_KIND_CLIP |
-                                            UI_BOX_KIND_DRAW_BORDER |
-                                            UI_BOX_KIND_DISABLE_FOCUS_OVERLAY |
-                                            ((PanelTree.Focused != Panel) * UI_BOX_KIND_DISABLE_FOCUS_BORDER)
-                                        ),
-                                        PanelKey
+                                    UIBuildBoxFromStr(
+                                        UI_BOX_KIND_CLICKABLE | UI_BOX_KIND_DISABLE_FOCUS_OVERLAY,
+                                        "###"_s8
                                     );
                                 }
                             }
                         }
-                    }
-                }
 
-                UIBox* LoadingOverlayContainer = EMPTY_UI_BOX_VALUE;
+                        b32 BuildPanel = (
+                            Panel->Head == EMPTY_CFG_PANEL_NODE_VALUE &&
+                            ContentRect.X1 > ContentRect.X0 &&
+                            ContentRect.Y1 > ContentRect.Y0 &&
+                            UIHeadTransparency() < 0.99f
+                        );
 
-                if (BuildPanel) {
-                    UIParent(PanelBox) {
-                        UIWidthFill() {
-                            UIHeightFill() {
-                                LoadingOverlayContainer = UIBuildBoxFromKey(UI_BOX_KIND_FLOATING, {});
+                        if (BuildPanel) {
+                            ConfigNode* View = ConfigNodeFromID(
+                                APP_STATE->DragDropRegisters->View
+                            );
+
+                            if (
+                                AppDragIsActive() &&
+                                APP_STATE->DragDropRegistersSlot == APP_REGISTERS_SLOT_VIEW &&
+                                View != EMPTY_CFG_NODE_VALUE &&
+                                InRange(PanelRect, UIMouse()) &&
+                                UIDropHotKey() == EMPTY_UI_KEY_VALUE
+                            ) {
+                                f32 DropSiteDimPX = CeilF32(UIHeadFontSize() * 7.0f);
+
+                                DropSiteDimPX = MIN(DropSiteDimPX, Length(PanelRect).V[Panel->SplitAxis] / 4.0f);
+                                DropSiteDimPX = MAX(DropSiteDimPX, CeilF32(UIHeadFontSize() * 3.0f));
+
+                                v2f32 DropSiteHalfDim = Vec(DropSiteDimPX / 2.0f, DropSiteDimPX / 2.0f);
+                                v2f32 PanelCentre = Centre(PanelRect);
+                                f32 CornerRadius = UIHeadFontSize() * 0.5f;
+                                f32 Padding = CeilF32(UIHeadFontSize() * 0.5f);
+
+                                struct {
+                                    UIKey       Key;
+                                    Direction2D SplitDirection;
+                                    r2f32       Rect;
+                                } Sites[] = {
+                                    {
+                                        UIKeyFromStrFmt({}, "drop_split_centre_%p", Panel->Config),
+                                        DIR_2D_INVALID,
+                                        Rng(
+                                            PanelCentre - DropSiteHalfDim, 
+                                            PanelCentre + DropSiteHalfDim
+                                        )
+                                    },
+                                    {
+                                        UIKeyFromStrFmt({}, "drop_split_up_%p", Panel->Config),
+                                        DIR_2D_UP,
+                                        Rng(
+                                            Vec(
+                                                PanelCentre.X - DropSiteHalfDim.X,
+                                                PanelCentre.Y - DropSiteHalfDim.Y - DropSiteHalfDim.Y * 2.0f
+                                            ),
+                                            Vec(
+                                                PanelCentre.X + DropSiteHalfDim.X,
+                                                PanelCentre.Y + DropSiteHalfDim.Y - DropSiteHalfDim.Y * 2.0f
+                                            )
+                                        )
+                                    },
+                                    {
+                                        UIKeyFromStrFmt({}, "drop_split_down_%p", Panel->Config),
+                                        DIR_2D_DOWN,
+                                        Rng(
+                                            Vec(
+                                                PanelCentre.X - DropSiteHalfDim.X,
+                                                PanelCentre.Y - DropSiteHalfDim.Y + DropSiteHalfDim.Y * 2.0f
+                                            ),
+                                            Vec(
+                                                PanelCentre.X + DropSiteHalfDim.X,
+                                                PanelCentre.Y + DropSiteHalfDim.Y + DropSiteHalfDim.Y * 2.0f
+                                            )
+                                        )
+                                    },
+                                    {
+                                        UIKeyFromStrFmt({}, "drop_split_left_%p", Panel->Config),
+                                        DIR_2D_LEFT,
+                                        Rng(
+                                            Vec(
+                                                PanelCentre.X - DropSiteHalfDim.X - DropSiteHalfDim.X * 2.0f,
+                                                PanelCentre.Y - DropSiteHalfDim.Y
+                                            ),
+                                            Vec(
+                                                PanelCentre.X + DropSiteHalfDim.X - DropSiteHalfDim.X * 2.0f,
+                                                PanelCentre.Y + DropSiteHalfDim.Y
+                                            )
+                                        )
+                                    },
+                                    {
+                                        UIKeyFromStrFmt({}, "drop_split_right_%p", Panel->Config),
+                                        DIR_2D_RIGHT,
+                                        Rng(
+                                            Vec(
+                                                PanelCentre.X - DropSiteHalfDim.X + DropSiteHalfDim.X * 2.0f,
+                                                PanelCentre.Y - DropSiteHalfDim.Y
+                                            ),
+                                            Vec(
+                                                PanelCentre.X + DropSiteHalfDim.X + DropSiteHalfDim.X * 2.0f,
+                                                PanelCentre.Y + DropSiteHalfDim.Y
+                                            )
+                                        )
+                                    }
+                                };
+
+                                UICornerRadius(CornerRadius) {
+                                    for (u64 Index = 0; Index < ARRAY_COUNT(Sites); ++Index) {
+                                        UIKey Key = Sites[Index].Key;
+                                        Direction2D Direction = Sites[Index].SplitDirection;
+                                        r2f32 Rect = Sites[Index].Rect;
+                                        Axis2D SplitAxis = Axis2DFromDir2D(Direction);
+                                        SideKind SplitSide = SideFromDir2D(Direction);
+
+                                        if (Direction != DIR_2D_INVALID && SplitAxis == Panel->Parent->SplitAxis)
+                                            continue;
+
+                                        UIBox* SiteBox = EMPTY_UI_BOX_VALUE;
+
+                                        {
+                                            f32 SiteOpenT = UIAnimate(
+                                                UIKeyFromStr(Key, "open_t"_s8),
+                                                1.0f,
+                                                __Params.Rate = APP_STATE->MenuAnimationRate
+                                            );
+
+                                            UIRect(Rect) {
+                                                UISquish(0.1f - 0.1f * SiteOpenT) {
+                                                    UITransparency(1.0f - SiteOpenT) {
+                                                        SiteBox = UIBuildBoxFromKey(UI_BOX_KIND_DROP_SITE | UI_BOX_KIND_DRAW_HOT_EFFECTS, Key);
+                                                        UISignalFromBox(SiteBox);
+                                                    }
+                                                }
+                                            }
+
+                                            UIBox* SiteBoxVisualisation = EMPTY_UI_BOX_VALUE;
+
+                                            UIGroupKey(Key) {
+                                                UIParent(SiteBox) {
+                                                    UIWidthFill() {
+                                                        UIHeightFill() {
+                                                            UIPadding(UI_PX(Padding, 1.0f)) {
+                                                                UIColumn() {
+                                                                    UIPadding(UI_PX(Padding, 1.0f)) {
+                                                                        UISetNextChildLayoutAxis(SplitAxis);
+                                                                        SiteBoxVisualisation = UIBuildBoxFromKey(
+                                                                            (
+                                                                                UI_BOX_KIND_DRAW_BACKGROUND |
+                                                                                UI_BOX_KIND_DRAW_BORDER |
+                                                                                UI_BOX_KIND_DRAW_DROP_SHADOW |
+                                                                                UI_BOX_KIND_DRAW_BACKGROUND_BLUR |
+                                                                                UI_BOX_KIND_DRAW_HOT_EFFECTS
+                                                                            ),
+                                                                            EMPTY_UI_KEY_VALUE
+                                                                        );
+                                                                    }
+                                                                }
+                                                            }
+                                                        }
+                                                    }
+                                                }
+                                            }
+
+                                            if (Direction != DIR_2D_INVALID) {
+                                                UIParent(SiteBoxVisualisation) {
+                                                    UIWidthFill() {
+                                                        UIHeightFill() {
+                                                            UIPadding(UI_PX(Padding, 1.0f)) {
+                                                                UISetNextChildLayoutAxis(SplitAxis);
+
+                                                                UIBox* RowOrColumn = UIBuildBoxFromKey(0, {});
+
+                                                                UIParent(RowOrColumn) {
+                                                                    UIPadding(UI_PX(Padding, 1.0f)) {
+                                                                        UITag("drop_site"_s8) {
+                                                                            if (SplitSide == SIDE_MIN)
+                                                                                UISetNextFlags(UI_BOX_KIND_DRAW_BACKGROUND);
+
+                                                                            UIBuildBoxFromKey(UI_BOX_KIND_DRAW_BORDER, EMPTY_UI_KEY_VALUE);
+                                                                            UISpacer(UI_PX(Padding, 1.0f));
+
+                                                                            if (SplitSide == SIDE_MAX)
+                                                                                UISetNextFlags(UI_BOX_KIND_DRAW_BACKGROUND);
+
+                                                                            UIBuildBoxFromKey(UI_BOX_KIND_DRAW_BORDER, EMPTY_UI_KEY_VALUE);
+                                                                        }
+                                                                    }
+                                                                }
+                                                            }
+                                                        }
+                                                    }
+                                                }
+                                            } else {
+                                                UIParent(SiteBoxVisualisation) {
+                                                    UIWidthFill() {
+                                                        UIHeightFill() {
+                                                            UIPadding(UI_PX(Padding, 1.0f)) {
+                                                                UISetNextChildLayoutAxis(SplitAxis);
+
+                                                                UIBox* RowOrColumn = UIBuildBoxFromKey(0, EMPTY_UI_KEY_VALUE);
+
+                                                                UIParent(RowOrColumn) {
+                                                                    UIPadding(UI_PX(Padding, 1.0f)) {
+                                                                        UITag("drop_site"_s8) {
+                                                                            UIBuildBoxFromKey(
+                                                                                UI_BOX_KIND_DRAW_BORDER | UI_BOX_KIND_DRAW_HOT_EFFECTS,
+                                                                                {}
+                                                                            );
+                                                                        }
+                                                                    }
+                                                                }
+                                                            }
+                                                        }
+                                                    }
+                                                }
+                                            }
+                                        }
+
+                                        if (SiteBox->Key == UIDropHotKey() && AppDragDrop()) {
+                                            if (Direction != DIR_2D_INVALID) {
+                                                AppCmd(
+                                                    APP_COMMAND_KIND_SPLIT_PANEL,
+                                                    __Registers.DstPanel = Panel->Config->ID,
+                                                    __Registers.Panel = APP_STATE->DragDropRegisters->Panel,
+                                                    __Registers.View = APP_STATE->DragDropRegisters->View,
+                                                    __Registers.Direction = Direction
+                                                );
+                                            } else {
+                                                AppCmd(
+                                                    APP_COMMAND_KIND_MOVE_VIEW,
+                                                    __Registers.DstPanel = Panel->Config->ID,
+                                                    __Registers.Panel = APP_STATE->DragDropRegisters->Panel,
+                                                    __Registers.View = APP_STATE->DragDropRegisters->View,
+                                                    __Registers.PrevTab = ConfigTailNode(&Panel->Tabs)->ID
+                                                );
+                                            }
+                                        }
+                                    }
+                                }
+
+                                for (u64 Index = 0; Index < ARRAY_COUNT(Sites); ++Index) {
+                                    b32 IsDropHot = UIDropHotKey() == Sites[Index].Key;
+
+                                    if (IsDropHot) {
+                                        Axis2D SplitAxis = Axis2DFromDir2D(Sites[Index].SplitDirection);
+                                        SideKind SplitSide = SideFromDir2D(Sites[Index].SplitDirection);
+                                        r2f32 FutureSplitRectTarget = PanelRect;
+
+                                        if (Sites[Index].SplitDirection != DIR_2D_INVALID) {
+                                            v2f32 PanelCentre = Centre(PanelRect);
+
+                                            FutureSplitRectTarget.V[FLIP_SIDE(SplitSide)].V[SplitAxis] = PanelCentre.V[SplitAxis];
+                                        }
+
+                                        FutureSplitRectTarget = Widen(FutureSplitRectTarget, -UIHeadFontSize() * 2.0f);
+
+                                        v2f32 FutureSplitRectTargetCentre = Centre(FutureSplitRectTarget);
+                                        r2f32 FutureSplitRect = {
+                                            UIAnimate(
+                                                UIKeyFromStr({}, "drop_site_v0"_s8),
+                                                FutureSplitRectTarget.X0,
+                                                __Params.Initial = FutureSplitRectTargetCentre.X,
+                                                __Params.Rate = APP_STATE->MenuAnimationRate
+                                            ),
+                                            UIAnimate(
+                                                UIKeyFromStr({}, "drop_site_v1"_s8),
+                                                FutureSplitRectTarget.Y0,
+                                                __Params.Initial = FutureSplitRectTargetCentre.Y,
+                                                __Params.Rate = APP_STATE->MenuAnimationRate
+                                            ),
+                                            UIAnimate(
+                                                UIKeyFromStr({}, "drop_site_v2"_s8),
+                                                FutureSplitRectTarget.X1,
+                                                __Params.Initial = FutureSplitRectTargetCentre.X,
+                                                __Params.Rate = APP_STATE->MenuAnimationRate
+                                            ),
+                                            UIAnimate(
+                                                UIKeyFromStr({}, "drop_site_v3"_s8),
+                                                FutureSplitRectTarget.Y1,
+                                                __Params.Initial = FutureSplitRectTargetCentre.Y,
+                                                __Params.Rate = APP_STATE->MenuAnimationRate
+                                            )
+                                        };
+
+                                        UIRect(FutureSplitRect) {
+                                            UITag("drop_site"_s8) {
+                                                UICornerRadius(UIHeadFontSize() * 2.0f) {
+                                                    UIBuildBoxFromKey(
+                                                        (
+                                                            UI_BOX_KIND_DRAW_BACKGROUND_BLUR |
+                                                            UI_BOX_KIND_DRAW_BORDER
+                                                        ),
+                                                        {}
+                                                    );
+                                                }
+                                            }
+                                        }
+                                    }
+                                }
                             }
                         }
-                    }
-                }
 
-                if (BuildPanel) {
-                    UIParent(PanelBox) {
-                        UIFocus((PanelIsFocused) ? UI_FOCUS_KIND_NULL : UI_FOCUS_KIND_OFF) {
-                            UIWidthFill() {
-                                AppPushRegisters(
-                                    // __Registers.Window = Registers()->Window,
-                                    __Registers.Panel = Panel->Config->ID,
-                                    __Registers.Tab = SelectedTab->ID,
-                                    __Registers.View = SelectedTab->ID
+                        UIKey CatchAllDropSiteKey = UIKeyFromStrFmt(
+                            {}, 
+                            "catchall_drop_site_%p", 
+                            Panel->Config
+                        );
+
+                        if (
+                            BuildPanel && 
+                            AppDragIsActive() && 
+                            APP_STATE->DragDropRegistersSlot == APP_REGISTERS_SLOT_VIEW
+                        ) {
+                            UIRect(PanelRect) {
+                                UIBox* CatchAllDropSite = UIBuildBoxFromKey(
+                                    UI_BOX_KIND_DROP_SITE, 
+                                    CatchAllDropSiteKey
                                 );
 
-                                {
-                                    Str8 ViewExpr = AppExpressionFromConfig(SelectedTab);
-                                    Str8 ViewFilePath = AppFilePathFromEvalStr(
-                                        AppFrameMemPool(),
-                                        ViewExpr
-                                    );
+                                UISignalFromBox(CatchAllDropSite);
+                            }
+                        }
 
-                                    if (ViewFilePath.Size)
-                                        Registers()->FilePath = ViewFilePath;
+                        if (BuildPanel) {
+                            if (Panel != PanelTree.Focused) {
+                                UIRect(ContentRect) {
+                                    UITag("inactive"_s8) {
+                                        UIBuildBoxFromKey(UI_BOX_KIND_DRAW_BACKGROUND, {});
+                                    }
                                 }
+                            }
+                        }
 
-                                UIBox* ViewDropSite = EMPTY_UI_BOX_VALUE;
+                        b32 IsOccluding = FALSE;
 
-                                {
-                                    AppViewUIRule* ViewUIRule = AppViewUIRuleFromStr(
-                                        SelectedTab->String
-                                    );
+                        if (PanelTrees[PanelTreeIndex] == FrontPanel) {
+                            IsOccluding = (
+                                AbsF32(PanelRect.X0 - TargetRectPX.X0) > 2 ||
+                                AbsF32(PanelRect.Y0 - TargetRectPX.Y0) > 2
+                            );
+                        }
 
-                                    if (
-                                        ViewUIRule != EMPTY_APP_VIEW_UI_RULE_VALUE &&
-                                        AppDragIsActive() &&
-                                        APP_STATE->DragDropRegistersSlot == APP_REGISTERS_SLOT_EXPRESSION &&
-                                        !StrMatch(SelectedTab->String, "text"_s8, 0)
-                                    ) {
-                                        UIFixedSize(Length(ContentRect)) {
-                                            ViewDropSite = UIBuildBoxFromStrFmt(
-                                                UI_BOX_KIND_DROP_SITE | UI_BOX_KIND_FLOATING,
-                                                "drop_site_%llx",
-                                                SelectedTab->ID
+                        UIBox* PanelBox = EMPTY_UI_BOX_VALUE;
+
+                        if (BuildPanel) {
+                            UIRect(ContentRect) {
+                                UIChildLayoutAxis(AXIS_2D_Y) {
+                                    UICornerRadius(0) {
+                                        UIFocus(UI_FOCUS_KIND_ON) {
+                                            UIKey PanelKey = UIKeyFromStrFmt({}, "panel_box_%p", Panel->Config);
+
+                                            PanelBox = UIBuildBoxFromKey(
+                                                (
+                                                    UI_BOX_KIND_MOUSE_CLICKABLE |
+                                                    UI_BOX_KIND_CLIP |
+                                                    UI_BOX_KIND_DRAW_BORDER |
+                                                    UI_BOX_KIND_DISABLE_FOCUS_OVERLAY |
+                                                    (IsOccluding * UI_BOX_KIND_DRAW_BACKGROUND) |
+                                                    ((PanelTree.Focused != Panel) * UI_BOX_KIND_DISABLE_FOCUS_BORDER)
+                                                ),
+                                                PanelKey
                                             );
                                         }
                                     }
                                 }
+                            }
+                        }
 
-                                UIBox* ViewContainerBox = EMPTY_UI_BOX_VALUE;
+                        UIBox* LoadingOverlayContainer = EMPTY_UI_BOX_VALUE;
 
-                                UIFixedWidth(Length(ContentRect).X) {
-                                    UIFixedHeight(Length(ContentRect).Y) {
-                                        UIChildLayoutAxis(AXIS_2D_Y) {
-                                            ViewContainerBox = UIBuildBoxFromKey(0, EMPTY_UI_KEY_VALUE);
-                                        }
+                        if (BuildPanel) {
+                            UIParent(PanelBox) {
+                                UIWidthFill() {
+                                    UIHeightFill() {
+                                        LoadingOverlayContainer = UIBuildBoxFromKey(
+                                            UI_BOX_KIND_FLOATING, 
+                                            EMPTY_UI_KEY_VALUE
+                                        );
                                     }
                                 }
+                            }
+                        }
 
-                                UIParent(ViewContainerBox) {
-                                    if (
-                                        SelectedTab == EMPTY_CFG_NODE_VALUE &&
-                                        Panel->Parent != EMPTY_CFG_PANEL_NODE_VALUE
-                                    ) {
-                                        UISetNextFlags(UI_BOX_KIND_DEFAULT_FOCUS_NAV);
+                        if (BuildPanel) {
+                            UIParent(PanelBox) {
+                                UIFocus((PanelIsFocused) ? UI_FOCUS_KIND_NULL : UI_FOCUS_KIND_OFF) {
+                                    UIWidthFill() {
+                                        AppPushRegisters(
+                                            __Registers.Panel = Panel->Config->ID,
+                                            __Registers.Tab = SelectedTab->ID,
+                                            __Registers.View = SelectedTab->ID
+                                        );
 
-                                        UIFocus(UI_FOCUS_KIND_ON) {
-                                            UIWidthFill() {
-                                                UIHeightFill() {
-                                                    UINamedColumn("empty_view"_s8) {
-                                                        UITag("weak"_s8) {
-                                                            UIPadding(UI_PERCENT(1, 0)) {
-                                                                UIFocus(UI_FOCUS_KIND_NULL) {
-                                                                    UIPreferredHeight(UI_EM(3.0f, 1.0f)) {
-                                                                        UIRow() {
-                                                                            UIPadding(UI_PERCENT(1, 0)) {
-                                                                                UITextAlignment(UI_TEXT_ALIGN_CENTRE) {
-                                                                                    UIPreferredWidth(UI_EM(15.0f, 1.0f)) {
-                                                                                        UITag("bad_pop"_s8) {
-                                                                                            if (UI_CLICKED(AppIconButton(APP_ICON_KIND_X, NULL, "Close Panel"_s8)))
-                                                                                                AppCmd(APP_COMMAND_KIND_CLOSE_PANEL);
+                                        {
+                                            Str8 ViewExpr = AppExpressionFromConfig(SelectedTab);
+                                            Str8 ViewFilePath = AppFilePathFromEvalStr(
+                                                AppFrameMemPool(),
+                                                ViewExpr
+                                            );
+
+                                            if (ViewFilePath.Size)
+                                                Registers()->FilePath = ViewFilePath;
+                                        }
+
+                                        UIBox* ViewDropSite = EMPTY_UI_BOX_VALUE;
+
+                                        {
+                                            AppViewUIRule* ViewUIRule = AppViewUIRuleFromStr(
+                                                SelectedTab->String
+                                            );
+
+                                            if (
+                                                ViewUIRule != EMPTY_APP_VIEW_UI_RULE_VALUE &&
+                                                AppDragIsActive() &&
+                                                APP_STATE->DragDropRegistersSlot == APP_REGISTERS_SLOT_EXPRESSION &&
+                                                !StrMatch(SelectedTab->String, "text"_s8, 0)
+                                            ) {
+                                                UIFixedSize(Length(ContentRect)) {
+                                                    ViewDropSite = UIBuildBoxFromStrFmt(
+                                                        UI_BOX_KIND_DROP_SITE | UI_BOX_KIND_FLOATING,
+                                                        "drop_site_%llx",
+                                                        SelectedTab->ID
+                                                    );
+                                                }
+                                            }
+                                        }
+
+                                        UIBox* ViewContainerBox = EMPTY_UI_BOX_VALUE;
+
+                                        UIFixedWidth(Length(ContentRect).X) {
+                                            UIFixedHeight(Length(ContentRect).Y) {
+                                                UIChildLayoutAxis(AXIS_2D_Y) {
+                                                    ViewContainerBox = UIBuildBoxFromKey(0, EMPTY_UI_KEY_VALUE);
+                                                }
+                                            }
+                                        }
+
+                                        UIParent(ViewContainerBox) {
+                                            if (
+                                                SelectedTab == EMPTY_CFG_NODE_VALUE &&
+                                                Panel->Parent != EMPTY_CFG_PANEL_NODE_VALUE
+                                            ) {
+                                                UISetNextFlags(UI_BOX_KIND_DEFAULT_FOCUS_NAV);
+
+                                                UIFocus(UI_FOCUS_KIND_ON) {
+                                                    UIWidthFill() {
+                                                        UIHeightFill() {
+                                                            UINamedColumn("empty_view"_s8) {
+                                                                UITag("weak"_s8) {
+                                                                    UIPadding(UI_PERCENT(1, 0)) {
+                                                                        UIFocus(UI_FOCUS_KIND_NULL) {
+                                                                            UIPreferredHeight(UI_EM(3.0f, 1.0f)) {
+                                                                                UIRow() {
+                                                                                    UIPadding(UI_PERCENT(1, 0)) {
+                                                                                        UITextAlignment(UI_TEXT_ALIGN_CENTRE) {
+                                                                                            UIPreferredWidth(UI_EM(15.0f, 1.0f)) {
+                                                                                                UITag("bad_pop"_s8) {
+                                                                                                    if (UI_CLICKED(AppIconButton(APP_ICON_KIND_X, NULL, "Close Panel"_s8)))
+                                                                                                        AppCmd(APP_COMMAND_KIND_CLOSE_PANEL);
+                                                                                                }
+                                                                                            }
                                                                                         }
                                                                                     }
                                                                                 }
@@ -19466,307 +20042,482 @@ AppWindowFrame(void)
                                                 }
                                             }
                                         }
+
+                                        UIParent(ViewContainerBox) {
+                                            if (SelectedTab != EMPTY_CFG_NODE_VALUE) {
+                                                AppViewUI(ContentRect);
+                                            }
+                                        }
+
+                                        if (ViewDropSite != EMPTY_UI_BOX_VALUE) {
+                                            UISignal Sig = UISignalFromBox(ViewDropSite);
+
+                                            if (ViewDropSite->Key == UIDropHotKey()) {
+                                                UIParent(ViewDropSite) {
+                                                    UIWidthFill() {
+                                                        UIHeightFill() {
+                                                            UITag("drop_site"_s8) {
+                                                                UIBuildBoxFromKey(
+                                                                    (
+                                                                        UI_BOX_KIND_DRAW_BACKGROUND |
+                                                                        UI_BOX_KIND_DRAW_BORDER
+                                                                    ),
+                                                                    EMPTY_UI_KEY_VALUE
+                                                                );
+                                                            }
+                                                        }
+                                                    }
+                                                }
+
+                                                if (AppDragDrop()) {
+                                                    AppStoreViewExprStr(APP_STATE->DragDropRegisters->Expression);
+                                                }
+                                            }
+                                        }
+
+                                        AppRegisters* ViewRegs = AppPopRegisters();
+
+                                        if (PanelTree.Focused == Panel)
+                                            MemCpy(Registers(), ViewRegs, sizeof(AppRegisters));
                                     }
                                 }
+                            }
+                        }
 
-                                UIParent(ViewContainerBox) {
-                                    if (SelectedTab != EMPTY_CFG_NODE_VALUE) {
-                                        AppViewUI(ContentRect);
-                                    }
+                        if (BuildPanel) {
+                            f32 SelectedTabLoadingT = SelectedTabViewState->LoadingT;
+
+                            if (SelectedTabLoadingT > 0.01f) {
+                                UIParent(LoadingOverlayContainer) {
+                                    UILoadingOverlay(
+                                        ContentRect,
+                                        SelectedTabLoadingT,
+                                        SelectedTabViewState->LoadingProgressV,
+                                        SelectedTabViewState->LoadingProgressVTarget
+                                    );
                                 }
+                            }
+                        }
 
-                                if (ViewDropSite != EMPTY_UI_BOX_VALUE) {
-                                    UISignal Sig = UISignalFromBox(ViewDropSite);
+                        if (BuildPanel) {
+                            UISignal PanelSig = UISignalFromBox(PanelBox);
 
-                                    if (ViewDropSite->Key == UIDropHotKey()) {
-                                        UIParent(ViewDropSite) {
-                                            UIWidthFill() {
-                                                UIHeightFill() {
-                                                    UITag("drop_site"_s8) {
-                                                        UIBuildBoxFromKey(
-                                                            (
-                                                                UI_BOX_KIND_DRAW_BACKGROUND |
-                                                                UI_BOX_KIND_DRAW_BORDER
-                                                            ),
-                                                            EMPTY_UI_KEY_VALUE
+                            if (UI_PRESSED(PanelSig)) {
+                                AppCmd(
+                                    APP_COMMAND_KIND_FOCUS_PANEL, 
+                                    __Registers.Panel = Panel->Config->ID
+                                );
+                            }
+                        }
+
+                        if (PanelIsFocused) {
+                            UITextAlignment(UI_TEXT_ALIGN_CENTRE) {
+                                UITag("."_s8) {
+                                    UISetNextChildLayoutAxis(AXIS_2D_Y);
+
+                                    UIBox* Container = EMPTY_UI_BOX_VALUE;
+
+                                    UIRect(
+                                        Rng(
+                                            TabBarRect.X1 - TabBarVHeight,
+                                            TabBarRect.Y0,
+                                            TabBarRect.X1,
+                                            TabBarRect.Y1
+                                        )
+                                    ) {
+                                        Container = UIBuildBoxFromStr(
+                                            0,
+                                            "###zoom_panel"_s8
+                                        );
+                                    }
+
+                                    UIParent(Container) {
+                                        if (Panel->TabSide == SIDE_MAX) {
+                                            UISpacer(
+                                                UI_PX(
+                                                    TabBarRVDiff - 1.0f, 
+                                                    1.0f
+                                                )
+                                            );
+                                        } else {
+                                            UISpacer(UI_PX(1.0f, 1.0f));
+                                        }
+
+                                        {
+                                            UIBox* ZoomBox = EMPTY_UI_BOX_VALUE;
+
+                                            AppFont(APP_FONT_SLOT_ICONS) {
+                                                UICornerRadius((TabBarVHeight - TabBarVHeight / 4.0f) / 3.0f) {
+                                                    UITag("implicit"_s8) {
+                                                        UITag("weak"_s8) {
+                                                            UIFontSize(UIHeadFontSize() * 0.65f) {
+                                                                ZoomBox = UIBuildBoxFromStrFmt(
+                                                                    (
+                                                                        UI_BOX_KIND_DRAW_TEXT |
+                                                                        UI_BOX_KIND_DRAW_BORDER |
+                                                                        UI_BOX_KIND_DRAW_BACKGROUND |
+                                                                        UI_BOX_KIND_DRAW_HOT_EFFECTS |
+                                                                        UI_BOX_KIND_DRAW_ACTIVE_EFFECTS |
+                                                                        UI_BOX_KIND_CLICKABLE |
+                                                                        UI_BOX_KIND_DISABLE_TEXT_TRUNC
+                                                                    ),
+                                                                    "%S###zoom_panel_button_%p",
+                                                                    PRINT_STR(
+                                                                        APP_ICON_KIND_TEXT_TABLE[
+                                                                            PanelTree.ZoomRoot == Panel 
+                                                                                ? APP_ICON_KIND_WINDOW_RESTORE 
+                                                                                : APP_ICON_KIND_WINDOW
+                                                                        ]
+                                                                    ),
+                                                                    Panel->Config
+                                                                );
+                                                            }
+                                                        }
+                                                    }
+                                                }
+                                            }
+
+                                            UISignal Sig = UISignalFromBox(ZoomBox);
+
+                                            if (UI_PRESSED(Sig)) {
+                                                AppCmd(
+                                                    APP_COMMAND_KIND_TOGGLE_ZOOM_PANEL,
+                                                    __Registers.Panel = Panel->Config->ID
+                                                );
+                                            }
+
+                                            if (UI_HOVERING(Sig)) {
+                                                UITooltip() {
+                                                    GetTLS()->UI_STATE->TooltipAnchorKey = ZoomBox->Key;
+                                                    UISetNextPreferredWidth(UI_SUM_OF_CHILDREN(1));
+
+                                                    UIRow() {
+                                                        UILabel("Toggle Zoom Panel"_s8);
+                                                        AppCommandBindingButtons(
+                                                            APP_COMMAND_KIND_INFO_TABLE[APP_COMMAND_KIND_TOGGLE_ZOOM_PANEL].String,
+                                                            ""_s8,
+                                                            1,
+                                                            APP_COMMAND_BINDING_BTN_FLAG_NO_EDIT
                                                         );
                                                     }
                                                 }
                                             }
                                         }
-
-                                        if (AppDragDrop()) {
-                                            AppStoreViewExprStr(APP_STATE->DragDropRegisters->Expression);
-                                        }
                                     }
                                 }
-
-                                AppRegisters* ViewRegs = AppPopRegisters();
-
-                                if (PanelIsFocused)
-                                    MemCpy(Registers(), ViewRegs, sizeof(AppRegisters));
                             }
                         }
-                    }
-                }
 
-                if (BuildPanel) {
-                    f32 SelectedTabLoadingT = SelectedTabViewState->LoadingT;
+                        struct TabTask {
+                            TabTask*     Next;
+                            ConfigNode*  Tab;
+                            FancyStrList FancyStrings;
+                            f32          TabWidth;
+                        };
 
-                    if (SelectedTabLoadingT > 0.01f) {
-                        UIParent(LoadingOverlayContainer) {
-                            UILoadingOverlay(
-                                ContentRect,
-                                SelectedTabLoadingT,
-                                SelectedTabViewState->LoadingProgressV,
-                                SelectedTabViewState->LoadingProgressVTarget
+                        TabTask* HeadTabTask = NULL;
+                        TabTask* TailTabTask = NULL;
+                        u64 TabTaskCount = 0;
+                        f32 TabCloseWidthPX = UIHeadFontSize() * 2.5f;
+                        f32 MaxTabWidthPX = UIHeadFontSize() * 20.0f;
+
+                        UITag("tab"_s8) {
+                            b32 Reset = (
+                                WS->WindowLayoutReset ||
+                                WS->FramesAlive < 5 ||
+                                IsChangingPanelBoundaries
                             );
-                        }
-                    }
-                }
 
-                if (BuildPanel) {
-                    UISignal PanelSig = UISignalFromBox(PanelBox);
+                            for (
+                                ConfigNodePtrNode* N = Panel->Tabs.Head;
+                                N;
+                                N = N->Next
+                            ) {
+                                ConfigNode* Tab = N->V;
 
-                    if (UI_PRESSED(PanelSig))
-                        AppCmd(APP_COMMAND_KIND_FOCUS_PANEL, __Registers.Panel = Panel->Config->ID);
-                }
+                                if (AppIsProjectFiltered(Tab))
+                                    continue;
 
-                struct TabTask {
-                    TabTask*     Next;
-                    ConfigNode*  Tab;
-                    FancyStrList FancyStrings;
-                    f32          TabWidth;
-                };
+                                UITag(
+                                    Tab != Panel->SelectedTab
+                                        ? "inactive"_s8
+                                        : ""_s8
+                                ) {
+                                    FancyStrList TabTitleFStrings = AppTitleFStrFromConfig(
+                                        Scratch.MemPool,
+                                        Tab,
+                                        FALSE
+                                    );
+                                    f32 TabWidthTarget = (
+                                        DDimensionsFromFancyStrList(
+                                            UIHeadTabSize(),
+                                            &TabTitleFStrings
+                                        ).X +
+                                        TabCloseWidthPX +
+                                        UIHeadFontSize()
+                                    );
+                                    b32 TabIsSelected = (Tab == SelectedTab);
 
-                TabTask* HeadTabTask = NULL;
-                TabTask* TailTabTask = NULL;
-                u64 TabTaskCount = 0;
-                f32 TabCloseWidthPX = UIHeadFontSize() * 2.5f;
-                f32 MaxTabWidthPX = UIHeadFontSize() * 20.0f;
+                                    if (
+                                        TabIsSelected && 
+                                        PanelTree.Focused == Panel
+                                    ) {
+                                        TabWidthTarget += TabCloseWidthPX;
+                                    }
 
-                if (BuildPanel) {
-                    UITag("tab"_s8) {
-                        b32 Reset = (
-                            WS->WindowLayoutReset ||
-                            WS->FramesAlive < 5 ||
-                            IsChangingPanelBoundaries
-                        );
+                                    TabWidthTarget = MIN(
+                                        MaxTabWidthPX, 
+                                        TabWidthTarget
+                                    );
 
-                        for (
-                            ConfigNodePtrNode* N = Panel->Tabs.Head;
-                            N;
-                            N = N->Next
-                        ) {
-                            ConfigNode* Tab = N->V;
+                                    f32 TabWidth = FloorF32(
+                                        UIAnimate(
+                                            UIKeyFromStrFmt(
+                                                EMPTY_UI_KEY_VALUE,
+                                                "tab_width_%p",
+                                                Tab
+                                            ),
+                                            TabWidthTarget,
+                                            __Params.Initial = Reset
+                                                ? TabWidthTarget
+                                                : 0,
+                                            __Params.Rate = APP_STATE->MenuAnimationRate
+                                        )
+                                    );
 
-                            if (AppIsProjectFiltered(Tab))
-                                continue;
+                                    if (BuildPanel) {
+                                        TabTask* T = ArenaPushArrayZero(
+                                            Scratch.MemPool,
+                                            TabTask,
+                                            1
+                                        );
 
-                            UITag((Tab != Panel->SelectedTab) ? "inactive"_s8 : ""_s8) {
-                                TabTask* T = ArenaPushArrayZero(Scratch.MemPool, TabTask, 1);
-
-                                T->Tab = Tab;
-                                T->FancyStrings = AppTitleFStrFromConfig(Scratch.MemPool, Tab, FALSE);
-
-                                // NOTE(nc): the title, the title box padding, the lead
-                                //         : spacer, and the edit and close buttons FUCK
-                                f32 TabWidthTarget = (
-                                    DDimensionsFromFancyStrList(UIHeadTabSize(), &T->FancyStrings).X +
-                                    10.0f + 
-                                    UIHeadTextPadding() * 2.0f +
-                                    UIHeadFontSize() * 0.5f +
-                                    TabCloseWidthPX * 2.0f
-                                );
-
-                                TabWidthTarget = MIN(
-                                    MaxTabWidthPX, 
-                                    TabWidthTarget
-                                );
-
-                                f32 TabWidth = UIAnimate(
-                                    UIKeyFromStrFmt({}, "tab_width_%p", Tab),
-                                    TabWidthTarget,
-                                    __Params.Initial = (Reset) ? TabWidthTarget : 0,
-                                    __Params.Rate = APP_STATE->MenuAnimationRate
-                                );
-
-                                T->TabWidth = FloorF32(TabWidth);
-                                SLL_QUEUE_PUSH(HeadTabTask, TailTabTask, T);
-                                ++TabTaskCount;
+                                        T->Tab = Tab;
+                                        T->FancyStrings = TabTitleFStrings;
+                                        T->TabWidth = TabWidth;
+                                        SLL_QUEUE_PUSH(HeadTabTask, TailTabTask, T);
+                                        ++TabTaskCount;
+                                    }
+                                }
                             }
                         }
-                    }
-                }
 
-                UIBox* TabBarBox = EMPTY_UI_BOX_VALUE;
+                        UIBox* TabBarBox = EMPTY_UI_BOX_VALUE;
 
-                if (BuildPanel) {
-                    UICornerRadius(0) {
-                        UIRect(TabBarRect) {
-                            TabBarBox = UIBuildBoxFromStrFmt(
-                                (
-                                    UI_BOX_KIND_CLIP |
-                                    UI_BOX_KIND_ALLOW_OVERFLOW_Y |
-                                    UI_BOX_KIND_VIEW_CLAMP_X |
-                                    UI_BOX_KIND_VIEW_SCROLL_X |
-                                    UI_BOX_KIND_CLICKABLE
-                                ),
-                                "tab_bar_%p",
-                                Panel->Config
-                            );
+                        if (BuildPanel) {
+                            UICornerRadius(0) {
+                                UIRect(TabBarRect) {
+                                    TabBarBox = UIBuildBoxFromStrFmt(
+                                        (
+                                            UI_BOX_KIND_CLIP |
+                                            UI_BOX_KIND_ALLOW_OVERFLOW_Y |
+                                            UI_BOX_KIND_VIEW_CLAMP_X |
+                                            UI_BOX_KIND_VIEW_SCROLL_X |
+                                            UI_BOX_KIND_CLICKABLE
+                                        ),
+                                        "tab_bar_%p",
+                                        Panel->Config
+                                    );
 
-                            if (Panel->TabSide == SIDE_MAX)
-                                TabBarBox->ViewOffset.Y = TabBarBox->ViewOffsetTarget.Y = (TabBarRHeight - TabBarVHeight);
-                            else
-                                TabBarBox->ViewOffset.Y = TabBarBox->ViewOffsetTarget.Y = 0.0f;
+                                    if (Panel->TabSide == SIDE_MAX)
+                                        TabBarBox->ViewOffset.Y = TabBarBox->ViewOffsetTarget.Y = (TabBarRHeight - TabBarVHeight);
+                                    else
+                                        TabBarBox->ViewOffset.Y = TabBarBox->ViewOffsetTarget.Y = 0.0f;
+                                }
+                            }
                         }
-                    }
-                }
 
-                b32 TabDropIsActive = AppDragIsActive() && (UIDropHotKey() == CatchAllDropSiteKey);
-                ConfigNode* TabDropPrev = EMPTY_CFG_NODE_VALUE;
+                        b32 TabDropIsActive = AppDragIsActive() && (UIDropHotKey() == CatchAllDropSiteKey);
+                        ConfigNode* TabDropPrev = EMPTY_CFG_NODE_VALUE;
 
-                if (BuildPanel) {
-                    f32 BestPrevDistancePX = (f32) MILLION(1.0f);
-                    TabTask StartBoundaryTabTask = {
-                        HeadTabTask,
-                        EMPTY_CFG_NODE_VALUE
-                    };
-                    f32 Offset = 0.0f;
+                        if (BuildPanel) {
+                            f32 BestPrevDistancePX = (f32) MILLION(1.0f);
+                            TabTask StartBoundaryTabTask = {
+                                HeadTabTask,
+                                EMPTY_CFG_NODE_VALUE
+                            };
+                            f32 Offset = 0.0f;
 
-                    for (TabTask* Task = &StartBoundaryTabTask; Task; Task = Task->Next) {
-                        Offset += Task->TabWidth;
+                            for (TabTask* Task = &StartBoundaryTabTask; Task; Task = Task->Next) {
+                                Offset += Task->TabWidth;
 
-                        v2f32 AnchorPoint = Vec(TabBarBox->Rect.X0 + Offset, TabBarBox->Rect.Y1);
-                        f32 Distance = Length(UIMouse() - AnchorPoint);
+                                v2f32 AnchorPoint = Vec(TabBarBox->Rect.X0 + Offset, TabBarBox->Rect.Y1);
+                                f32 Distance = Length(UIMouse() - AnchorPoint);
 
-                        if (Distance < BestPrevDistancePX) {
-                            BestPrevDistancePX = Distance;
-                            TabDropPrev = Task->Tab;
+                                if (Distance < BestPrevDistancePX) {
+                                    BestPrevDistancePX = Distance;
+                                    TabDropPrev = Task->Tab;
+                                }
+                            }
                         }
-                    }
-                }
 
-                if (TabDropIsActive && APP_STATE->DragDropRegisters->Panel == Panel->Config->ID) {
-                    TabTask StartBoundaryTabTask = {
-                        HeadTabTask,
-                        EMPTY_CFG_NODE_VALUE
-                    };
+                        if (TabDropIsActive && APP_STATE->DragDropRegisters->Panel == Panel->Config->ID) {
+                            TabTask StartBoundaryTabTask = {
+                                HeadTabTask,
+                                EMPTY_CFG_NODE_VALUE
+                            };
 
-                    if (TabDropPrev->ID == APP_STATE->DragDropRegisters->View)
-                        TabDropIsActive = FALSE;
-
-                    if (TabDropIsActive) {
-                        for (TabTask* T = &StartBoundaryTabTask; T; T = T->Next) {
-                            if (T->Tab == TabDropPrev && T->Next && T->Next->Tab->ID == APP_STATE->DragDropRegisters->View) {
+                            if (TabDropPrev->ID == APP_STATE->DragDropRegisters->View)
                                 TabDropIsActive = FALSE;
-                                break;
+
+                            if (TabDropIsActive) {
+                                for (TabTask* T = &StartBoundaryTabTask; T; T = T->Next) {
+                                    if (T->Tab == TabDropPrev && T->Next && T->Next->Tab->ID == APP_STATE->DragDropRegisters->View) {
+                                        TabDropIsActive = FALSE;
+                                        break;
+                                    }
+                                }
                             }
                         }
-                    }
-                }
 
-                if (BuildPanel) {
-                    UIFocus(UI_FOCUS_KIND_OFF) {
-                        UIParent(TabBarBox) {
-                            UISetNextChildLayoutAxis(AXIS_2D_X);
-                            UIPadding(UI_EM(0.5f, 1.0f)) {
-                                UIPreferredHeight(UI_PERCENT(1, 0)) {
-                                    UITag("tab"_s8) {
-                                        f32 CornerRadius = UIHeadFontSize() * 0.6f;
-                                        TabTask StartBoundaryTabTask = {
-                                            HeadTabTask,
-                                            EMPTY_CFG_NODE_VALUE
-                                        };
+                        if (BuildPanel) {
+                            UIFocus(UI_FOCUS_KIND_OFF) {
+                                UIParent(TabBarBox) {
+                                    UISetNextChildLayoutAxis(AXIS_2D_X);
+                                    UIPadding(UI_EM(0.5f, 1.0f)) {
+                                        UIPreferredHeight(UI_PERCENT(1, 0)) {
+                                            UITag("tab"_s8) {
+                                                f32 CornerRadius = UIHeadFontSize() * 0.6f;
+                                                TabTask StartBoundaryTabTask = {
+                                                    HeadTabTask,
+                                                    EMPTY_CFG_NODE_VALUE
+                                                };
 
-                                        UICornerRadius00(Panel->TabSide == SIDE_MIN ? CornerRadius : 0) {
-                                            UICornerRadius01(Panel->TabSide == SIDE_MIN ? 0 : CornerRadius) {
-                                                UICornerRadius10(Panel->TabSide == SIDE_MIN ? CornerRadius : 0) {
-                                                    UICornerRadius11(Panel->TabSide == SIDE_MIN ? 0 : CornerRadius) {
-                                                        for (TabTask* TTask = &StartBoundaryTabTask; TTask; TTask = TTask->Next) {
-                                                            ConfigNode* Tab = TTask->Tab;
-                                                            FancyStrList String = TTask->FancyStrings;
-                                                            f32 TabWidthPX = TTask->TabWidth;
+                                                UICornerRadius00(Panel->TabSide == SIDE_MIN ? CornerRadius : 0) {
+                                                    UICornerRadius01(Panel->TabSide == SIDE_MIN ? 0 : CornerRadius) {
+                                                        UICornerRadius10(Panel->TabSide == SIDE_MIN ? CornerRadius : 0) {
+                                                            UICornerRadius11(Panel->TabSide == SIDE_MIN ? 0 : CornerRadius) {
+                                                                for (TabTask* TTask = &StartBoundaryTabTask; TTask; TTask = TTask->Next) {
+                                                                    ConfigNode* Tab = TTask->Tab;
+                                                                    FancyStrList String = TTask->FancyStrings;
+                                                                    f32 TabWidthPX = TTask->TabWidth;
 
-                                                            if (Tab != EMPTY_CFG_NODE_VALUE) {
-                                                                AppRegistersScope(
-                                                                    __Registers.Panel = Panel->Config->ID,
-                                                                    __Registers.View = Tab->ID,
-                                                                    __Registers.Tab = Tab->ID
-                                                                ) {
-                                                                    b32 TabIsSelected = (Tab == Panel->SelectedTab);
-                                                                    b32 TabIsAuto = AppViewSettingFromNameb32("auto"_s8);
+                                                                    if (Tab != EMPTY_CFG_NODE_VALUE) {
+                                                                        AppRegistersScope(
+                                                                            __Registers.Panel = Panel->Config->ID,
+                                                                            __Registers.View = Tab->ID,
+                                                                            __Registers.Tab = Tab->ID
+                                                                        ) {
+                                                                            b32 TabIsSelected = (Tab == Panel->SelectedTab);
+                                                                            b32 TabIsAuto = AppViewSettingFromNameb32("auto"_s8);
 
-                                                                    UISetNextChildLayoutAxis(AXIS_2D_Y);
-                                                                    UISetNextPreferredWidth(UI_PX(TabWidthPX, 1));
+                                                                            UISetNextChildLayoutAxis(AXIS_2D_Y);
+                                                                            UISetNextPreferredWidth(UI_PX(TabWidthPX, 1));
 
-                                                                    UIBox* TabColumnBox = UIBuildBoxFromStrFmt(
-                                                                        (
-                                                                            !IsChangingPanelBoundaries * UI_BOX_KIND_ANIMATE_POS_X
-                                                                        ),
-                                                                        "tab_column_%p",
-                                                                        Tab
-                                                                    );
-                                                                    b32 OmitName = FALSE;
+                                                                            UIBox* TabColumnBox = UIBuildBoxFromStrFmt(
+                                                                                (
+                                                                                    !IsChangingPanelBoundaries * UI_BOX_KIND_ANIMATE_POS_X
+                                                                                ),
+                                                                                "tab_column_%p",
+                                                                                Tab
+                                                                            );
+                                                                            b32 OmitName = FALSE;
 
-                                                                    if (
-                                                                        AppDragIsActive() &&
-                                                                        APP_STATE->DragDropRegisters->View == Tab->ID &&
-                                                                        APP_STATE->DragDropRegistersSlot == APP_REGISTERS_SLOT_VIEW
-                                                                    ) {
-                                                                        OmitName = TRUE;
-                                                                    }
+                                                                            if (
+                                                                                AppDragIsActive() &&
+                                                                                APP_STATE->DragDropRegisters->View == Tab->ID &&
+                                                                                APP_STATE->DragDropRegistersSlot == APP_REGISTERS_SLOT_VIEW
+                                                                            ) {
+                                                                                OmitName = TRUE;
+                                                                            }
 
-                                                                    UIParent(TabColumnBox) {
-                                                                        UIPreferredHeight(UI_PX(TabBarVHeight, 1)) {
-                                                                            UITag((OmitName) ? "hollow"_s8 : ""_s8) {
-                                                                                UITag((!OmitName && !TabIsSelected) ? "inactive"_s8 : ""_s8) {
-                                                                                    UITag((!OmitName && TabIsAuto) ? "auto"_s8 : ""_s8) {
-                                                                                        if (Panel->TabSide == SIDE_MAX)
-                                                                                            UISpacer(UI_PX(TabBarRVDiff - 1.0f, 1.0f));
-                                                                                        else
-                                                                                            UISpacer(UI_PX(1.0f, 1.0f));
+                                                                            UIParent(TabColumnBox) {
+                                                                                UIPreferredHeight(UI_PX(TabBarVHeight, 1)) {
+                                                                                    UITag((OmitName) ? "hollow"_s8 : ""_s8) {
+                                                                                        UITag((!OmitName && !TabIsSelected) ? "inactive"_s8 : ""_s8) {
+                                                                                            UITag((!OmitName && TabIsAuto) ? "auto"_s8 : ""_s8) {
+                                                                                                if (Panel->TabSide == SIDE_MAX)
+                                                                                                    UISpacer(UI_PX(TabBarRVDiff - 1.0f, 1.0f));
+                                                                                                else
+                                                                                                    UISpacer(UI_PX(1.0f, 1.0f));
 
-                                                                                        UIBox* TabBox = UIBuildBoxFromStrFmt(
-                                                                                            (
-                                                                                                UI_BOX_KIND_DRAW_HOT_EFFECTS |
-                                                                                                UI_BOX_KIND_DRAW_BACKGROUND |
-                                                                                                UI_BOX_KIND_DRAW_BORDER |
-                                                                                                (TabIsSelected * UI_BOX_KIND_DRAW_DROP_SHADOW) |
-                                                                                                UI_BOX_KIND_CLICKABLE
-                                                                                            ),
-                                                                                            "tab_%p",
-                                                                                            Tab
-                                                                                        );
+                                                                                                UIBox* TabBox = UIBuildBoxFromStrFmt(
+                                                                                                    (
+                                                                                                        UI_BOX_KIND_DRAW_HOT_EFFECTS |
+                                                                                                        UI_BOX_KIND_DRAW_BACKGROUND |
+                                                                                                        UI_BOX_KIND_DRAW_BORDER |
+                                                                                                        (TabIsSelected * UI_BOX_KIND_DRAW_DROP_SHADOW) |
+                                                                                                        UI_BOX_KIND_CLICKABLE
+                                                                                                    ),
+                                                                                                    "tab_%p",
+                                                                                                    Tab
+                                                                                                );
 
-                                                                                        if (!OmitName) {
-                                                                                            UIParent(TabBox) {
-                                                                                                UIWidthFill() {
-                                                                                                    UIRow() {
-                                                                                                        UISpacer(UI_EM(0.5f, 1.0f));
+                                                                                                if (!OmitName) {
+                                                                                                    UIParent(TabBox) {
+                                                                                                        UIWidthFill() {
+                                                                                                            UIRow() {
+                                                                                                                UISpacer(UI_EM(0.5f, 1.0f));
 
-                                                                                                        UIPreferredWidth(UI_TEXT_DIM(10, 0)) {
-                                                                                                            UIBox* NameBox = UIBuildBoxFromKey(UI_BOX_KIND_DRAW_TEXT, {});
+                                                                                                                UIPreferredWidth(UI_TEXT_DIM(10, 0)) {
+                                                                                                                    UIBox* NameBox = UIBuildBoxFromKey(UI_BOX_KIND_DRAW_TEXT, {});
 
-                                                                                                            UIBoxEquipDisplayFancyStrs(NameBox, &String);
+                                                                                                                    UIBoxEquipDisplayFancyStrs(NameBox, &String);
+                                                                                                                }
+                                                                                                            }
                                                                                                         }
-                                                                                                    }
-                                                                                                }
 
-                                                                                                if (
-                                                                                                    TabIsSelected &&
-                                                                                                    PanelTree.Focused == Panel
-                                                                                                ) {
-                                                                                                    UIPreferredWidth(UI_PX(TabCloseWidthPX, 1.0f)) {
-                                                                                                        UITextAlignment(UI_TEXT_ALIGN_CENTRE) {
-                                                                                                            AppFont(APP_FONT_SLOT_ICONS) {
-                                                                                                                UIFontSize(UIHeadFontSize() * 0.75f) {
-                                                                                                                    UITag("."_s8) {
-                                                                                                                        UITag("weak"_s8) {
-                                                                                                                            UITag("implicit"_s8) {
-                                                                                                                                UICornerRadius(0) {
-                                                                                                                                    UIBox* EditBox = UIBuildBoxFromStrFmt(
+                                                                                                        if (
+                                                                                                            TabIsSelected &&
+                                                                                                            PanelTree.Focused == Panel
+                                                                                                        ) {
+                                                                                                            UIPreferredWidth(UI_PX(TabCloseWidthPX, 1.0f)) {
+                                                                                                                UITextAlignment(UI_TEXT_ALIGN_CENTRE) {
+                                                                                                                    AppFont(APP_FONT_SLOT_ICONS) {
+                                                                                                                        UIFontSize(UIHeadFontSize() * 0.75f) {
+                                                                                                                            UITag("."_s8) {
+                                                                                                                                UITag("weak"_s8) {
+                                                                                                                                    UITag("implicit"_s8) {
+                                                                                                                                        UICornerRadius(0) {
+                                                                                                                                            UIBox* EditBox = UIBuildBoxFromStrFmt(
+                                                                                                                                                (
+                                                                                                                                                    UI_BOX_KIND_CLICKABLE |
+                                                                                                                                                    UI_BOX_KIND_DRAW_BORDER |
+                                                                                                                                                    UI_BOX_KIND_DRAW_BACKGROUND |
+                                                                                                                                                    UI_BOX_KIND_DRAW_TEXT |
+                                                                                                                                                    UI_BOX_KIND_DRAW_HOT_EFFECTS |
+                                                                                                                                                    UI_BOX_KIND_DRAW_ACTIVE_EFFECTS
+                                                                                                                                                ),
+                                                                                                                                                "%S###edit_view_%p",
+                                                                                                                                                PRINT_STR(APP_ICON_KIND_TEXT_TABLE[APP_ICON_KIND_GEAR]),
+                                                                                                                                                Tab
+                                                                                                                                            );
+
+                                                                                                                                            UISignal Sig = UISignalFromBox(EditBox);
+
+                                                                                                                                            if (UI_PRESSED(Sig)) {
+                                                                                                                                                if (WS->QueryIsActive && Sig.Box->Key == WS->QueryRegs->UI) {
+                                                                                                                                                    AppCmd(APP_COMMAND_KIND_CANCEL_QUERY);
+                                                                                                                                                } else {
+                                                                                                                                                    AppCmd(
+                                                                                                                                                        APP_COMMAND_KIND_PUSH_QUERY,
+                                                                                                                                                        __Registers.UI = Sig.Box->Key,
+                                                                                                                                                        __Registers.Expression = ArenaPushStrFmt(
+                                                                                                                                                            Scratch.MemPool,
+                                                                                                                                                            "query:config.$%llx",
+                                                                                                                                                            Tab->ID
+                                                                                                                                                        )
+                                                                                                                                                    );
+                                                                                                                                                }
+                                                                                                                                            }
+                                                                                                                                        }
+                                                                                                                                    }
+                                                                                                                                }
+                                                                                                                            }
+                                                                                                                        }
+                                                                                                                    }
+                                                                                                                }
+                                                                                                            }
+                                                                                                        }
+
+                                                                                                        UIPreferredWidth(UI_PX(TabCloseWidthPX, 1.0f)) {
+                                                                                                            UITextAlignment(UI_TEXT_ALIGN_CENTRE) {
+                                                                                                                AppFont(APP_FONT_SLOT_ICONS) {
+                                                                                                                    UIFontSize(UIHeadFontSize() * 0.75f) {
+                                                                                                                        UITag("."_s8) {
+                                                                                                                            UITag("weak"_s8) {
+                                                                                                                                UITag("implicit"_s8) {
+                                                                                                                                    UIBox* CloseBox = UIBuildBoxFromStrFmt(
                                                                                                                                         (
                                                                                                                                             UI_BOX_KIND_CLICKABLE |
                                                                                                                                             UI_BOX_KIND_DRAW_BORDER |
@@ -19775,28 +20526,15 @@ AppWindowFrame(void)
                                                                                                                                             UI_BOX_KIND_DRAW_HOT_EFFECTS |
                                                                                                                                             UI_BOX_KIND_DRAW_ACTIVE_EFFECTS
                                                                                                                                         ),
-                                                                                                                                        "%S###edit_view_%p",
-                                                                                                                                        PRINT_STR(APP_ICON_KIND_TEXT_TABLE[APP_ICON_KIND_GEAR]),
+                                                                                                                                        "%S###close_view_%p",
+                                                                                                                                        PRINT_STR(APP_ICON_KIND_TEXT_TABLE[APP_ICON_KIND_X]),
                                                                                                                                         Tab
                                                                                                                                     );
 
-                                                                                                                                    UISignal Sig = UISignalFromBox(EditBox);
+                                                                                                                                    UISignal Sig = UISignalFromBox(CloseBox);
 
-                                                                                                                                    if (UI_PRESSED(Sig)) {
-                                                                                                                                        if (WS->QueryIsActive && Sig.Box->Key == WS->QueryRegs->UI) {
-                                                                                                                                            AppCmd(APP_COMMAND_KIND_CANCEL_QUERY);
-                                                                                                                                        } else {
-                                                                                                                                            AppCmd(
-                                                                                                                                                APP_COMMAND_KIND_PUSH_QUERY,
-                                                                                                                                                __Registers.UI = Sig.Box->Key,
-                                                                                                                                                __Registers.Expression = ArenaPushStrFmt(
-                                                                                                                                                    Scratch.MemPool,
-                                                                                                                                                    "query:config.$%llx",
-                                                                                                                                                    Tab->ID
-                                                                                                                                                )
-                                                                                                                                            );
-                                                                                                                                        }
-                                                                                                                                    }
+                                                                                                                                    if (UI_CLICKED(Sig) || UI_MIDDLE_CLICKED(Sig))
+                                                                                                                                    AppCmd(APP_COMMAND_KIND_CLOSE_TAB);
                                                                                                                                 }
                                                                                                                             }
                                                                                                                         }
@@ -19807,170 +20545,137 @@ AppWindowFrame(void)
                                                                                                     }
                                                                                                 }
 
-                                                                                                UIPreferredWidth(UI_PX(TabCloseWidthPX, 1.0f)) {
-                                                                                                    UITextAlignment(UI_TEXT_ALIGN_CENTRE) {
-                                                                                                        AppFont(APP_FONT_SLOT_ICONS) {
-                                                                                                            UIFontSize(UIHeadFontSize() * 0.75f) {
-                                                                                                                UITag("."_s8) {
-                                                                                                                    UITag("weak"_s8) {
-                                                                                                                        UITag("implicit"_s8) {
-                                                                                                                            UIBox* CloseBox = UIBuildBoxFromStrFmt(
-                                                                                                                                (
-                                                                                                                                    UI_BOX_KIND_CLICKABLE |
-                                                                                                                                    UI_BOX_KIND_DRAW_BORDER |
-                                                                                                                                    UI_BOX_KIND_DRAW_BACKGROUND |
-                                                                                                                                    UI_BOX_KIND_DRAW_TEXT |
-                                                                                                                                    UI_BOX_KIND_DRAW_HOT_EFFECTS |
-                                                                                                                                    UI_BOX_KIND_DRAW_ACTIVE_EFFECTS
-                                                                                                                                ),
-                                                                                                                                "%S###close_view_%p",
-                                                                                                                                PRINT_STR(APP_ICON_KIND_TEXT_TABLE[APP_ICON_KIND_X]),
-                                                                                                                                Tab
-                                                                                                                            );
+                                                                                                {
+                                                                                                    UISignal Sig = UISignalFromBox(TabBox);
 
-                                                                                                                            UISignal Sig = UISignalFromBox(CloseBox);
-
-                                                                                                                            if (UI_CLICKED(Sig) || UI_MIDDLE_CLICKED(Sig))
-                                                                                                                            AppCmd(APP_COMMAND_KIND_CLOSE_TAB);
-                                                                                                                        }
-                                                                                                                    }
-                                                                                                                }
-                                                                                                            }
-                                                                                                        }
+                                                                                                    if (UI_PRESSED(Sig)) {
+                                                                                                        AppCmd(APP_COMMAND_KIND_FOCUS_TAB);
+                                                                                                        AppCmd(APP_COMMAND_KIND_FOCUS_PANEL);
+                                                                                                    } else if (UI_DRAGGING(Sig) && !AppDragIsActive() && Length(UIDragDelta()) > 10.0f) {
+                                                                                                        AppDragBegin(APP_REGISTERS_SLOT_VIEW);
+                                                                                                    } else if (UI_RIGHT_CLICKED(Sig)) {
+                                                                                                        AppCmd(
+                                                                                                            APP_COMMAND_KIND_PUSH_QUERY,
+                                                                                                            __Registers.UI = Sig.Box->Key,
+                                                                                                            __Registers.Expression = ArenaPushStrFmt(Scratch.MemPool,  "query:config.$%llx", Tab->ID)
+                                                                                                        );
+                                                                                                    } else if (UI_MIDDLE_CLICKED(Sig)) {
+                                                                                                        AppCmd(APP_COMMAND_KIND_CLOSE_TAB);
                                                                                                     }
                                                                                                 }
-                                                                                            }
-                                                                                        }
-
-                                                                                        {
-                                                                                            UISignal Sig = UISignalFromBox(TabBox);
-
-                                                                                            if (UI_PRESSED(Sig)) {
-                                                                                                AppCmd(APP_COMMAND_KIND_FOCUS_TAB);
-                                                                                                AppCmd(APP_COMMAND_KIND_FOCUS_PANEL);
-                                                                                            } else if (UI_DRAGGING(Sig) && !AppDragIsActive() && Length(UIDragDelta()) > 10.0f) {
-                                                                                                AppDragBegin(APP_REGISTERS_SLOT_VIEW);
-                                                                                            } else if (UI_RIGHT_CLICKED(Sig)) {
-                                                                                                AppCmd(
-                                                                                                    APP_COMMAND_KIND_PUSH_QUERY,
-                                                                                                    __Registers.UI = Sig.Box->Key,
-                                                                                                    __Registers.Expression = ArenaPushStrFmt(Scratch.MemPool,  "query:config.$%llx", Tab->ID)
-                                                                                                );
-                                                                                            } else if (UI_MIDDLE_CLICKED(Sig)) {
-                                                                                                AppCmd(APP_COMMAND_KIND_CLOSE_TAB);
                                                                                             }
                                                                                         }
                                                                                     }
                                                                                 }
                                                                             }
+
+                                                                            UISpacer(UI_PX(FloorF32(UIHeadFontSize() * 0.4f), 1.0f));
                                                                         }
                                                                     }
 
-                                                                    UISpacer(UI_PX(FloorF32(UIHeadFontSize() * 0.4f), 1.0f));
-                                                                }
-                                                            }
+                                                                    if (
+                                                                        TabDropIsActive && 
+                                                                        AppDragIsActive() && 
+                                                                        APP_STATE->DragDropRegistersSlot == APP_REGISTERS_SLOT_VIEW &&
+                                                                        Tab == TabDropPrev
+                                                                    ) {
+                                                                        UISetNextChildLayoutAxis(AXIS_2D_Y);
+                                                                        UISetNextPreferredWidth(UI_PX(UIHeadFontSize() * 4.0f, 1));
 
-                                                            if (
-                                                                TabDropIsActive && 
-                                                                AppDragIsActive() && 
-                                                                APP_STATE->DragDropRegistersSlot == APP_REGISTERS_SLOT_VIEW &&
-                                                                Tab == TabDropPrev
-                                                            ) {
-                                                                UISetNextChildLayoutAxis(AXIS_2D_Y);
-                                                                UISetNextPreferredWidth(UI_PX(UIHeadFontSize() * 4.0f, 1));
+                                                                        UIBox* TabColumnBox = UIBuildBoxFromStrFmt(
+                                                                            !IsChangingPanelBoundaries * UI_BOX_KIND_ANIMATE_POS_X,
+                                                                            "tab_column_%p",
+                                                                            Tab
+                                                                        );
 
-                                                                UIBox* TabColumnBox = UIBuildBoxFromStrFmt(
-                                                                    !IsChangingPanelBoundaries * UI_BOX_KIND_ANIMATE_POS_X,
-                                                                    "tab_column_%p",
-                                                                    Tab
-                                                                );
+                                                                        UIParent(TabColumnBox) {
+                                                                            UIPreferredHeight(UI_PX(TabBarVHeight, 1)) {
+                                                                                UITag("hollow"_s8) {
+                                                                                    if (Panel->TabSide == SIDE_MAX)
+                                                                                        UISpacer(UI_PX(TabBarRVDiff - 1.0f, 1.0f));
+                                                                                    else
+                                                                                        UISpacer(UI_PX(1.0f, 1.0f));
 
-                                                                UIParent(TabColumnBox) {
-                                                                    UIPreferredHeight(UI_PX(TabBarVHeight, 1)) {
-                                                                        UITag("hollow"_s8) {
-                                                                            if (Panel->TabSide == SIDE_MAX)
-                                                                                UISpacer(UI_PX(TabBarRVDiff - 1.0f, 1.0f));
-                                                                            else
-                                                                                UISpacer(UI_PX(1.0f, 1.0f));
+                                                                                    UISetNextGroupKey(CatchAllDropSiteKey);
 
-                                                                            UISetNextGroupKey(CatchAllDropSiteKey);
+                                                                                    UIBox* TabBox = UIBuildBoxFromKey(
+                                                                                        (
+                                                                                            UI_BOX_KIND_DRAW_HOT_EFFECTS |
+                                                                                            UI_BOX_KIND_DRAW_BACKGROUND |
+                                                                                            UI_BOX_KIND_DRAW_BORDER |
+                                                                                            UI_BOX_KIND_CLICKABLE
+                                                                                        ),
+                                                                                        EMPTY_UI_KEY_VALUE
+                                                                                    );
+                                                                                }
+                                                                            }
+                                                                        }
 
-                                                                            UIBox* TabBox = UIBuildBoxFromKey(
-                                                                                (
-                                                                                    UI_BOX_KIND_DRAW_HOT_EFFECTS |
-                                                                                    UI_BOX_KIND_DRAW_BACKGROUND |
-                                                                                    UI_BOX_KIND_DRAW_BORDER |
-                                                                                    UI_BOX_KIND_CLICKABLE
-                                                                                ),
-                                                                                EMPTY_UI_KEY_VALUE
-                                                                            );
+                                                                        {
+                                                                            UISpacer(UI_PX(FloorF32(UIHeadFontSize() * 0.4f), 1.0f));
                                                                         }
                                                                     }
-                                                                }
-
-                                                                {
-                                                                    UISpacer(UI_PX(FloorF32(UIHeadFontSize() * 0.4f), 1.0f));
                                                                 }
                                                             }
                                                         }
                                                     }
                                                 }
-                                            }
-                                        }
 
-                                        UITextAlignment(UI_TEXT_ALIGN_CENTRE) {
-                                            UIPreferredWidth(UI_PX(TabBarVHeight, 1.0f)) {
-                                                UIPreferredHeight(UI_PX(TabBarVHeight, 1.0f)) {
-                                                    UITag("."_s8) {
-                                                        UISetNextChildLayoutAxis(AXIS_2D_Y);
+                                                UITextAlignment(UI_TEXT_ALIGN_CENTRE) {
+                                                    UIPreferredWidth(UI_PX(TabBarVHeight, 1.0f)) {
+                                                        UIPreferredHeight(UI_PX(TabBarVHeight, 1.0f)) {
+                                                            UITag("."_s8) {
+                                                                UISetNextChildLayoutAxis(AXIS_2D_Y);
 
-                                                        UIBox* Container = UIBuildBoxFromStr(
-                                                            !IsChangingPanelBoundaries * UI_BOX_KIND_ANIMATE_POS_X,
-                                                            "###add_new_tab"_s8
-                                                        );
+                                                                UIBox* Container = UIBuildBoxFromStr(
+                                                                    !IsChangingPanelBoundaries * UI_BOX_KIND_ANIMATE_POS_X,
+                                                                    "###add_new_tab"_s8
+                                                                );
 
-                                                        UIParent(Container) {
-                                                            if (Panel->TabSide == SIDE_MAX)
-                                                                UISpacer(UI_PX(TabBarRVDiff - 1.0f, 1.0f));
-                                                            else
-                                                                UISpacer(UI_PX(1.0f, 1.0f));
+                                                                UIParent(Container) {
+                                                                    if (Panel->TabSide == SIDE_MAX)
+                                                                        UISpacer(UI_PX(TabBarRVDiff - 1.0f, 1.0f));
+                                                                    else
+                                                                        UISpacer(UI_PX(1.0f, 1.0f));
 
-                                                            AppFont(APP_FONT_SLOT_ICONS) {
-                                                                UIFontSize(UIHeadFontSize()) {
-                                                                    UITag("implicit"_s8) {
-                                                                        UITag("weak"_s8) {
-                                                                            UIBox* AddNewBox = UIBuildBoxFromStrFmt(
-                                                                                (
-                                                                                    UI_BOX_KIND_DRAW_TEXT |
-                                                                                    UI_BOX_KIND_DRAW_BORDER |
-                                                                                    UI_BOX_KIND_DRAW_BACKGROUND |
-                                                                                    UI_BOX_KIND_DRAW_HOT_EFFECTS |
-                                                                                    UI_BOX_KIND_DRAW_ACTIVE_EFFECTS |
-                                                                                    UI_BOX_KIND_CLICKABLE |
-                                                                                    UI_BOX_KIND_DISABLE_TEXT_TRUNC
-                                                                                ),
-                                                                                "%S##add_new_tab_button_%p",
-                                                                                PRINT_STR(APP_ICON_KIND_TEXT_TABLE[APP_ICON_KIND_ADD]),
-                                                                                Panel->Config
-                                                                            );
-                                                                            UISignal Sig = UISignalFromBox(AddNewBox);
-
-                                                                            if (UI_PRESSED(Sig)) {
-                                                                                AppCmd(APP_COMMAND_KIND_FOCUS_PANEL, __Registers.Panel = Panel->Config->ID);
-
-                                                                                if (WS->QueryIsActive && (AddNewBox->Key == WS->QueryRegs->UI)) {
-                                                                                    AppCmd(APP_COMMAND_KIND_CANCEL_QUERY);
-                                                                                } else {
-                                                                                    AppCmd(
-                                                                                        APP_COMMAND_KIND_PUSH_QUERY,
-                                                                                        __Registers.Expression = "query:tab_commands"_s8,
-                                                                                        __Registers.Panel = Panel->Config->ID,
-                                                                                        __Registers.DoImplicitRoot = TRUE,
-                                                                                        __Registers.DoSmall = TRUE,
-                                                                                        __Registers.DoLister = TRUE,
-                                                                                        __Registers.ActivateWithSingleClick = TRUE,
-                                                                                        __Registers.UI = AddNewBox->Key
+                                                                    AppFont(APP_FONT_SLOT_ICONS) {
+                                                                        UIFontSize(UIHeadFontSize()) {
+                                                                            UITag("implicit"_s8) {
+                                                                                UITag("weak"_s8) {
+                                                                                    UIBox* AddNewBox = UIBuildBoxFromStrFmt(
+                                                                                        (
+                                                                                            UI_BOX_KIND_DRAW_TEXT |
+                                                                                            UI_BOX_KIND_DRAW_BORDER |
+                                                                                            UI_BOX_KIND_DRAW_BACKGROUND |
+                                                                                            UI_BOX_KIND_DRAW_HOT_EFFECTS |
+                                                                                            UI_BOX_KIND_DRAW_ACTIVE_EFFECTS |
+                                                                                            UI_BOX_KIND_CLICKABLE |
+                                                                                            UI_BOX_KIND_DISABLE_TEXT_TRUNC
+                                                                                        ),
+                                                                                        "%S##add_new_tab_button_%p",
+                                                                                        PRINT_STR(APP_ICON_KIND_TEXT_TABLE[APP_ICON_KIND_ADD]),
+                                                                                        Panel->Config
                                                                                     );
+                                                                                    UISignal Sig = UISignalFromBox(AddNewBox);
+
+                                                                                    if (UI_PRESSED(Sig)) {
+                                                                                        AppCmd(APP_COMMAND_KIND_FOCUS_PANEL, __Registers.Panel = Panel->Config->ID);
+
+                                                                                        if (WS->QueryIsActive && (AddNewBox->Key == WS->QueryRegs->UI)) {
+                                                                                            AppCmd(APP_COMMAND_KIND_CANCEL_QUERY);
+                                                                                        } else {
+                                                                                            AppCmd(
+                                                                                                APP_COMMAND_KIND_PUSH_QUERY,
+                                                                                                __Registers.Expression = "query:tab_commands"_s8,
+                                                                                                __Registers.Panel = Panel->Config->ID,
+                                                                                                __Registers.DoImplicitRoot = TRUE,
+                                                                                                __Registers.DoSmall = TRUE,
+                                                                                                __Registers.DoLister = TRUE,
+                                                                                                __Registers.ActivateWithSingleClick = TRUE,
+                                                                                                __Registers.UI = AddNewBox->Key
+                                                                                            );
+                                                                                        }
+                                                                                    }
                                                                                 }
                                                                             }
                                                                         }
@@ -19985,44 +20690,44 @@ AppWindowFrame(void)
                                     }
                                 }
                             }
+
+                            UISignalFromBox(TabBarBox);
                         }
-                    }
 
-                    UISignalFromBox(TabBarBox);
-                }
+                        if (TabDropIsActive && AppDragDrop() && APP_STATE->DragDropRegistersSlot == APP_REGISTERS_SLOT_VIEW) {
+                            AppCmd(
+                                APP_COMMAND_KIND_MOVE_VIEW,
+                                __Registers.DstPanel = Panel->Config->ID,
+                                __Registers.Panel = APP_STATE->DragDropRegisters->Panel,
+                                __Registers.View = APP_STATE->DragDropRegisters->View,
+                                __Registers.PrevTab = TabDropPrev->ID
+                            );
+                        }
 
-                if (TabDropIsActive && AppDragDrop() && APP_STATE->DragDropRegistersSlot == APP_REGISTERS_SLOT_VIEW) {
-                    AppCmd(
-                        APP_COMMAND_KIND_MOVE_VIEW,
-                        __Registers.DstPanel = Panel->Config->ID,
-                        __Registers.Panel = APP_STATE->DragDropRegisters->Panel,
-                        __Registers.View = APP_STATE->DragDropRegisters->View,
-                        __Registers.PrevTab = TabDropPrev->ID
-                    );
-                }
+                        {
+                            for (UIEvent* Evt = NULL; UINextEvent(&Evt); ) {
+                                if (
+                                    Evt->Kind == UI_EVENT_KIND_FILE_DROP && 
+                                    InRange(ContentRect, Evt->Position)
+                                ) {
+                                    b32 NeedDropCompletion = FALSE;
 
-                {
-                    for (UIEvent* Evt = NULL; UINextEvent(&Evt); ) {
-                        if (
-                            Evt->Kind == UI_EVENT_KIND_FILE_DROP && 
-                            InRange(ContentRect, Evt->Position)
-                        ) {
-                            b32 NeedDropCompletion = FALSE;
+                                    ArenaClear(WS->DropCompletionMemPool);
+                                    WS->HeadDropCompletionTask = NULL;
+                                    WS->DropCompletionPanel = Panel->Config->ID;
 
-                            ArenaClear(WS->DropCompletionMemPool);
-                            WS->HeadDropCompletionTask = NULL;
-                            WS->DropCompletionPanel = Panel->Config->ID;
+                                    AppRegistersScope(
+                                        __Registers.Panel = Panel->Config->ID
+                                    ) {
+                                        AppOpenDroppedPaths(&Evt->Paths);
+                                    }
 
-                            AppRegistersScope(
-                                __Registers.Panel = Panel->Config->ID
-                            ) {
-                                AppOpenDroppedPaths(&Evt->Paths);
+                                    if (NeedDropCompletion)
+                                        UIContextMenuOpen(APP_STATE->DropCompletionKey, EMPTY_UI_KEY_VALUE, Evt->Position);
+
+                                    UIEatEvent(Evt);
+                                }
                             }
-
-                            if (NeedDropCompletion)
-                                UIContextMenuOpen(APP_STATE->DropCompletionKey, EMPTY_UI_KEY_VALUE, Evt->Position);
-
-                            UIEatEvent(Evt);
                         }
                     }
                 }
@@ -20154,16 +20859,29 @@ AppWindowFrame(void)
             }
 
             if (DoDropShadows && Box->Kind & UI_BOX_KIND_DRAW_DROP_SHADOW) {
-                r2f32 DropShadowRect = Shift(Widen(Box->Rect, 8.0f), Vec(4.0f, 4.0f));
-                Rect2DInstr* Instruction = DrawRect(
-                    DropShadowRect,
-                    DropShadowColour,
+                v4f32 AmbientColour = DropShadowColour;
+                v4f32 ContactColour = DropShadowColour;
+
+                AmbientColour.W *= 0.6f;
+                ContactColour.W *= 0.5f;
+
+                Rect2DInstr* Ambient = DrawRect(
+                    Shift(Widen(Box->Rect, 24.0f), Vec(0.0f, 6.0f)),
+                    AmbientColour,
                     0.8f,
                     0.0f,
-                    8.0f
+                    16.0f
+                );
+                Rect2DInstr* Contact = DrawRect(
+                    Shift(Widen(Box->Rect, 3.0f), Vec(0.0f, 2.0f)),
+                    ContactColour,
+                    0.8f,
+                    0.0f,
+                    3.0f
                 );
 
-                MemCpyArray(Instruction->CornerRadii, BoxCornerRadii);
+                MemCpyArray(Ambient->CornerRadii, BoxCornerRadii);
+                MemCpyArray(Contact->CornerRadii, BoxCornerRadii);
             }
 
             if (DoBackgroundBlur && Box->Kind & UI_BOX_KIND_DRAW_BACKGROUND_BLUR) {
@@ -20484,6 +21202,16 @@ AppWindowFrame(void)
 
                         MemCpyArray(Instruction->CornerRadii, BCornerRadii);
 
+                        if (B->Kind & UI_BOX_KIND_DRAW_BACKGROUND_BLUR) {
+                            v4f32 Lit = BorderColour;
+
+                            Lit.X += (1.0f - Lit.X) * 0.06f;
+                            Lit.Y += (1.0f - Lit.Y) * 0.06f;
+                            Lit.Z += (1.0f - Lit.Z) * 0.06f;
+                            Instruction->Colours[CORNER_00] = Lit;
+                            Instruction->Colours[CORNER_10] = Lit;
+                        }
+
                         if (B->Kind & UI_BOX_KIND_DRAW_HOT_EFFECTS) {
                             v4f32 Colour = UIColourFromTagsKeyName(
                                 Box->TagsKey,
@@ -20746,7 +21474,10 @@ AppWindowFrame(void)
 
                         if (B->Kind & UI_BOX_KIND_FLOATING) {
                             Rect = Widen(Rect, 1.0f);
-                            Rect = Intersect(WindowRect, Rect);
+                            Rect.X0 = MAX(Rect.X0, MIN(WindowRect.X0, B->Rect.X0));
+                            Rect.Y0 = MAX(Rect.Y0, MIN(WindowRect.Y0, B->Rect.Y0));
+                            Rect.X1 = MIN(Rect.X1, MAX(WindowRect.X1, B->Rect.X1));
+                            Rect.Y1 = MIN(Rect.Y1, MAX(WindowRect.Y1, B->Rect.Y1));
                         }
 
                         Str8 Extras[] = {
@@ -20896,6 +21627,90 @@ AppWindowFrame(void)
 
     // NOTE(nathan): Update per-window frame counters/info
     ++WS->FramesAlive;
+
+    {
+        r2f32 WindowRect = GetWindowClientRect(WS->WinHandle);
+        r2f32 FloatRects[8] = {};
+        u64 FloatRectCount = 2;
+
+        for (
+            UIBox* Child = WS->UI->TooltipRoot->Head;
+            !IsUIBoxEmpty(Child);
+            Child = Child->Next
+        ) {
+            if (FloatRects[0].X0 == FloatRects[0].X1) {
+                FloatRects[0] = Child->Rect;
+            } else {
+                FloatRects[0].X0 = MIN(FloatRects[0].X0, Child->Rect.X0);
+                FloatRects[0].Y0 = MIN(FloatRects[0].Y0, Child->Rect.Y0);
+                FloatRects[0].X1 = MAX(FloatRects[0].X1, Child->Rect.X1);
+                FloatRects[0].Y1 = MAX(FloatRects[0].Y1, Child->Rect.Y1);
+            }
+        }
+
+        FloatRects[1] = WS->UI->ContextMenuRoot->Rect;
+
+        for (
+            FloatingViewTask* T = HeadFloatingViewTask;
+            T && FloatRectCount < ARRAY_COUNT(FloatRects);
+            T = T->Next
+        ) {
+            if (!IsUIBoxEmpty(T->Signal.Box))
+                FloatRects[FloatRectCount++] = T->Signal.Box->Rect;
+        }
+
+        WS->OverhangCount = 0;
+
+        for (u64 Index = 0; Index < FloatRectCount; ++Index) {
+            r2f32 Rect = FloatRects[Index];
+            v2f32 Size = Length(Rect);
+
+            if (
+                WS->OverhangCount == ARRAY_COUNT(WS->OverhangSurfaces) ||
+                Size.X <= 0.0f ||
+                Size.Y <= 0.0f ||
+                (
+                    Rect.X0 >= WindowRect.X0 &&
+                    Rect.Y0 >= WindowRect.Y0 &&
+                    Rect.X1 <= WindowRect.X1 &&
+                    Rect.Y1 <= WindowRect.Y1
+                )
+            ) {
+                continue;
+            }
+
+            u64 Slot = WS->OverhangCount++;
+
+            WS->OverhangLastUsedTimeUSecs = TimeNow();
+
+            if (WS->OverhangSurfaces[Slot] == EMPTY_HANDLE_VALUE) {
+                WS->OverhangSurfaces[Slot] = SimpleWindowOpen(WS->WinHandle);
+                WS->OverhangRends[Slot] = RendEquipWindow(
+                    WS->OverhangSurfaces[Slot],
+                    TRUE
+                );
+            }
+
+            WS->OverhangRects[Slot] = Rect;
+            WS->OverhangBuckets[Slot] = DBucketAlloc();
+
+            DBucketScope(WS->OverhangBuckets[Slot]) {
+                DrawRect(
+                    Rng(0.0f, 0.0f, Size.X, Size.Y),
+                    UIColourFromName("background"_s8),
+                    0.0f,
+                    0.0f,
+                    0.0f
+                );
+                DPushXForm2D(Translation(Vec(-Rect.X0, -Rect.Y0)));
+                DPushClip(Rng(0.0f, 0.0f, Size.X, Size.Y));
+                DrawSubBucket(WS->DrawBucket);
+                DPopClip();
+                DPopXForm2D();
+            }
+        }
+    }
+
     WS->LastWindowRect = GetWindowClientRect(WS->WinHandle);
     ReleaseScratch(Scratch);
 }

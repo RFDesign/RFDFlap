@@ -7,6 +7,7 @@
 #include "nc_thread.h"
 #include "nc_cli.h"
 #include "nc_file.h"
+#include "nc_ring.h"
 
 #include "fli.h"
 
@@ -74,6 +75,7 @@ struct CLIShared {
     Str8Array       SearchPaths;
     Str8            GraphFontPath;
     FLAPRasterFont* GraphFont;
+    SafeByteRing**  TileRings;
     CLIRunTask*     RunTasks;
     u64             RunTasksCount;
     u64             RunTakeCounter;
@@ -92,6 +94,8 @@ struct CLIShared {
     b32             HasGraphGrid;
     b32             HasGraphModes;
     b32             HasGraphFlags;
+    b32             HasMapTiles;
+    u32             __Padding;
 };
 
 // @runtime____________________________________________________________________

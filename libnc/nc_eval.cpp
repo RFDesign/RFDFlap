@@ -1336,7 +1336,8 @@ EvalBaseContextSelect(EvalBaseContext* Ctx)
     );
     __EvalCache->FileTypeKey = EvalTypeKeyConstruct(
         __Params.Kind = EVAL_TYPE_KIND_SET,
-        __Params.Name = "file"_s8
+        __Params.Name = "file"_s8,
+        __Params.AccessFunc = EVAL_TYPE_ACCESS_FUNC_NAME(File)
     );
     __EvalCache->FolderTypeKey = EvalTypeKeyConstruct(
         __Params.Kind = EVAL_TYPE_KIND_SET,
@@ -2798,6 +2799,44 @@ EVAL_TYPE_EXPAND_ID_FROM_NUM_FUNC_DEF(Identity)
 EVAL_TYPE_EXPAND_NUM_FROM_ID_FUNC_DEF(Identity)
 {
     return ID;
+}
+
+EVAL_TYPE_ACCESS_FUNC_DEF(File)
+{
+    EvalIRTreeAndType Result = {
+        EMPTY_EVAL_IR_NODE_VALUE
+    };
+
+    if (
+        Expr->Kind == EVAL_EXPR_KIND_MEMBER_ACCESS &&
+        StrMatch(Expr->Head->Next->String, "data"_s8, 0)
+    ) {
+        TempArena Scratch = GetScratch(&MemPool, 1);
+        EvalOpList OpList = EvalOpListFromIRTree(
+            Scratch.MemPool,
+            LHSIRTree->Root
+        );
+        Str8 ByteCode = EvalByteCodeFromOpList(Scratch.MemPool, &OpList);
+        EvalInterp Interp = EvalInterpret(ByteCode);
+        Str8 FilePath = EvalStrFromID(Interp.Value.U64);
+        EvalSpace Space = EvalSpaceAlloc(EVAL_SPACE_KIND_FILE);
+
+        Space.U64 = EvalIDFromStr(FilePath);
+        Result.Root = EvalIRTreeSetSpace(
+            MemPool,
+            Space,
+            EvalIRTreeConstU(MemPool, 0)
+        );
+        Result.TypeKey = EvalTypeKeyConstructArray(
+            EvalTypeKeyBasic(EVAL_TYPE_KIND_U8),
+            SystemGetFileProperties(FilePath).Size,
+            0
+        );
+        Result.Mode = EVAL_MODE_OFFSET;
+        ReleaseScratch(Scratch);
+    }
+
+    return Result;
 }
 
 struct EvalFolderAccel {

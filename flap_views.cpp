@@ -305,6 +305,9 @@ FLAPRasterOptionsFromSettings(r1u64 TimeRangeUSecs, u32 Settings)
     Result.HasModes = !!(
         Settings & (1 << FLAP_GRAPH_SETTING_KIND_SHOW_MODES)
     );
+    Result.HasTiles = !!(
+        Settings & (1 << FLAP_GRAPH_SETTING_KIND_SHOW_MAP_TILES)
+    );
 
     return Result;
 }

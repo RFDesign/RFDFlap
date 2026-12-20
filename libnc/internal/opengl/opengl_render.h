@@ -65,7 +65,6 @@ enum OGLShaderKind {
     X(glBlitFramebuffer, void, (GLint SrcX0, GLint SrcY0, GLint SrcX1, GLint SrcY1, GLint DstX0, GLint DstY0, GLint DstX1, GLint DstY1, GLbitfield Mask, GLenum filter))                              \
     X(glMapBufferRange, void*, (GLenum Target, GLintptr Offset, GLsizeiptr Length, GLbitfield Access))                                                                                                \
     X(glUnmapBuffer, GLboolean, (GLenum Target))                                                                                                                                                      \
-    // X(glCompressedTexImage2D, void, (GLenum Target, GLint Level, GLenum InternalFormat, GLsizei Width, GLsizei Height, GLint Border, GLsizei ImageSize, void const* Data))                            \
 
 
 #define X(Y, Z, W) typedef Z Y##FuncType W;
@@ -127,6 +126,7 @@ struct OGLWindow {
     GLuint          CapturePBO;
     r2i32           CaptureRect;
     b32             IsCapturePending;
+    b32             IsSimple;
 };
 
 struct OGLState {
@@ -147,6 +147,7 @@ struct OGLState {
     Arena*          BufferFlushMemPool;
     OGLFlushBuffer* HeadBufferToFlush;
     OGLFlushBuffer* TailBufferToFlush;
+    u64             PrevFrameEndUSecs;
 };
 
 // @runtime____________________________________________________________________
@@ -167,7 +168,7 @@ extern OGLState* OGL_STATE;
 // @functions__________________________________________________________________
 extern vproc* OGLLoadProcedure(char* Name);
 extern void OGLInit(CommandLine* CLI);
-extern RendHandle OGLEquipWindow(Handle WindowHandle);
+extern RendHandle OGLEquipWindow(Handle WindowHandle, b32 IsSimple);
 extern void OGLUnequipWindow(Handle WindowHandle, RendHandle Renderer);
 extern void OGLSelectWindow(Handle WindowHandle, RendHandle Renderer);
 extern void OGLSwapWindow(Handle WindowHandle, RendHandle Renderer);

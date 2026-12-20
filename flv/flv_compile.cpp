@@ -131,7 +131,7 @@ FLVImportSource(Arena *MemPool, Str8 Path, u128 *Hash)
     u128 SourceHash = FLVSourceHash(Path);
     Str8 Source = CDataFromHash(Acc, SourceHash);
 
-    if (Source.Size) {
+    if (Source.Str) {
         Result = FLVSourceCpy(MemPool, Source);
         *Hash = SourceHash;
     }
@@ -431,7 +431,13 @@ FLVUnitCompile(
     Root.Path = Unit->Path;
     Root.Source = FLVSourceCpy(MemPool, Source);
     Root.Hash = RootHash;
-    Root.Tokens = LexString(MemPool, Root.Source, Compiler->Names);
+    Root.Tokens = LexString(
+        MemPool, 
+        Root.Source, 
+        Compiler->Names,
+        TOKEN_KIND_EOF,
+        0
+    );
     Root.LineOffsets = LineOffsetsFromSource(
         MemPool, 
         Root.Source, 
@@ -656,7 +662,7 @@ FLVUnitObjectCreate(
         ? Path
         : CDataFromHash(Acc, RootHash);
 
-    if (!SchemaReady || !Source.Size) {
+    if (!SchemaReady || !Source.Str) {
         *Retry = TRUE;
         FLVCompilerUnlock();
         AccessClose(Acc);
