@@ -17942,72 +17942,6 @@ AppWindowFrame(void)
                                 }
                             }
 
-                            if (IsLister && !IsAnchored) {
-                                // TODO(nc): maybe show something in the footer? it does look clean with nothing
-                                // UIParent(Container) {
-                                //     UIWidthFill() {
-                                //         UIHeightFill() {
-                                //             UIFocus(UI_FOCUS_KIND_OFF) {
-                                //                 UISetNextFlags(
-                                //                     UI_BOX_KIND_DRAW_BACKGROUND |
-                                //                     UI_BOX_KIND_DRAW_BORDER
-                                //                 );
-
-                                //                 UIColumn() {
-                                //                     UIPadding(UI_EM(1.0f, 1.0f)) {
-                                //                         UIRow() {
-                                //                             UIPadding(UI_PERCENT(1.0f, 0.0f)) {
-                                //                                 AppFont(APP_FONT_SLOT_MAIN) {
-                                //                                     UIFontSize(UIHeadFontSize() * 0.8f) {
-                                //                                         UITag("alt"_s8) {
-                                //                                             UIPreferredWidth(UI_TEXT_DIM(1.0f, 1.0f)) {
-                                //                                                 UITextAlignment(UI_TEXT_ALIGN_CENTRE) {
-                                //                                                     AppCommandBindingButtons(
-                                //                                                         APP_COMMAND_KIND_INFO_TABLE[APP_COMMAND_KIND_MOVE_UP].String,
-                                //                                                         ""_s8,
-                                //                                                         1,
-                                //                                                         APP_COMMAND_BINDING_BTN_FLAG_NO_EDIT
-                                //                                                     );
-                                //                                                     UISpacer(UI_EM(1.0f, 1.0f));
-                                //                                                     UILabel("/"_s8);
-                                //                                                     AppCommandBindingButtons(
-                                //                                                         APP_COMMAND_KIND_INFO_TABLE[APP_COMMAND_KIND_MOVE_DOWN].String,
-                                //                                                         ""_s8,
-                                //                                                         1,
-                                //                                                         APP_COMMAND_BINDING_BTN_FLAG_NO_EDIT
-                                //                                                     );
-                                //                                                     UILabel("to navigate"_s8);
-                                //                                                     UISpacer(UI_EM(1.0f, 1.0f));
-                                //                                                     AppCommandBindingButtons(
-                                //                                                         APP_COMMAND_KIND_INFO_TABLE[APP_COMMAND_KIND_ACCEPT].String,
-                                //                                                         ""_s8,
-                                //                                                         1,
-                                //                                                         APP_COMMAND_BINDING_BTN_FLAG_NO_EDIT
-                                //                                                     );
-                                //                                                     UILabel("to use"_s8);
-                                //                                                     UISpacer(UI_EM(1.0f, 1.0f));
-                                //                                                     AppCommandBindingButtons(
-                                //                                                         APP_COMMAND_KIND_INFO_TABLE[APP_COMMAND_KIND_CANCEL].String,
-                                //                                                         ""_s8,
-                                //                                                         1,
-                                //                                                         APP_COMMAND_BINDING_BTN_FLAG_NO_EDIT
-                                //                                                     );
-                                //                                                     UILabel("to cancel"_s8);
-                                //                                                 }
-                                //                                             }
-                                //                                         }
-                                //                                     }
-                                //                                 }
-                                //                             }
-                                //                         }
-                                //                     }
-                                //                 }
-                                //             }
-                                //         }
-                                //     }
-                                // }
-                            }
-
                             {
                                 AppViewState* VS = AppViewStateFromConfig(View);
                                 f32 LoadingT = VS->LoadingT;
@@ -20148,29 +20082,31 @@ AppWindowFrame(void)
 
                                             AppFont(APP_FONT_SLOT_ICONS) {
                                                 UICornerRadius((TabBarVHeight - TabBarVHeight / 4.0f) / 3.0f) {
-                                                    UITag("implicit"_s8) {
-                                                        UITag("weak"_s8) {
-                                                            UIFontSize(UIHeadFontSize() * 0.65f) {
-                                                                ZoomBox = UIBuildBoxFromStrFmt(
-                                                                    (
-                                                                        UI_BOX_KIND_DRAW_TEXT |
-                                                                        UI_BOX_KIND_DRAW_BORDER |
-                                                                        UI_BOX_KIND_DRAW_BACKGROUND |
-                                                                        UI_BOX_KIND_DRAW_HOT_EFFECTS |
-                                                                        UI_BOX_KIND_DRAW_ACTIVE_EFFECTS |
-                                                                        UI_BOX_KIND_CLICKABLE |
-                                                                        UI_BOX_KIND_DISABLE_TEXT_TRUNC
-                                                                    ),
-                                                                    "%S###zoom_panel_button_%p",
-                                                                    PRINT_STR(
-                                                                        APP_ICON_KIND_TEXT_TABLE[
-                                                                            PanelTree.ZoomRoot == Panel 
-                                                                                ? APP_ICON_KIND_WINDOW_RESTORE 
-                                                                                : APP_ICON_KIND_WINDOW
-                                                                        ]
-                                                                    ),
-                                                                    Panel->Config
-                                                                );
+                                                    UIVisualMargin(TabBarVHeight / 5.0f) {
+                                                        UITag("implicit"_s8) {
+                                                            UITag("weak"_s8) {
+                                                                UIFontSize(UIHeadFontSize() * 0.65f) {
+                                                                    ZoomBox = UIBuildBoxFromStrFmt(
+                                                                        (
+                                                                            UI_BOX_KIND_DRAW_TEXT |
+                                                                            UI_BOX_KIND_DRAW_BORDER |
+                                                                            UI_BOX_KIND_DRAW_BACKGROUND |
+                                                                            UI_BOX_KIND_DRAW_HOT_EFFECTS |
+                                                                            UI_BOX_KIND_DRAW_ACTIVE_EFFECTS |
+                                                                            UI_BOX_KIND_CLICKABLE |
+                                                                            UI_BOX_KIND_DISABLE_TEXT_TRUNC
+                                                                        ),
+                                                                        "%S###zoom_panel_button_%p",
+                                                                        PRINT_STR(
+                                                                            APP_ICON_KIND_TEXT_TABLE[
+                                                                                PanelTree.ZoomRoot == Panel 
+                                                                                    ? APP_ICON_KIND_WINDOW_RESTORE 
+                                                                                    : APP_ICON_KIND_WINDOW
+                                                                            ]
+                                                                        ),
+                                                                        Panel->Config
+                                                                    );
+                                                                }
                                                             }
                                                         }
                                                     }
@@ -20911,8 +20847,18 @@ AppWindowFrame(void)
             }
 
             if (Box->Kind & UI_BOX_KIND_DRAW_BACKGROUND) {
+                r2f32 BoxBackgroundRect = Rng(
+                    Box->Rect.X0 + Box->VisualMargin.X,
+                    Box->Rect.Y0 + Box->VisualMargin.Y,
+                    Box->Rect.X1 - Box->VisualMargin.X,
+                    Box->Rect.Y1 - Box->VisualMargin.Y
+                );
+
                 if (Box->Kind & UI_BOX_KIND_DRAW_HOT_EFFECTS) {
-                    r2f32 DropShadowRect = Shift(Widen(Box->Rect, 8.0f), Vec(4.0f, 4.0f));
+                    r2f32 DropShadowRect = Shift(
+                        Widen(BoxBackgroundRect, 8.0f), 
+                        Vec(4.0f, 4.0f)
+                    );
                     v4f32 Colour = DropShadowColour;
 
                     Colour.W *= T * BoxBackgroundColour.W;
@@ -20926,7 +20872,7 @@ AppWindowFrame(void)
                 }
 
                 Rect2DInstr* Instruction = DrawRect(
-                    Widen(Box->Rect, 1.0f),
+                    Widen(BoxBackgroundRect, 1.0f),
                     BoxBackgroundColour,
                     0.0f,
                     0.0f,
@@ -20954,7 +20900,7 @@ AppWindowFrame(void)
                             Colour.W *= T;
 
                         Rect2DInstr* Instruction = DrawRect(
-                            Widen(Box->Rect, 1.0f),
+                            Widen(BoxBackgroundRect, 1.0f),
                             Vec(0.0f, 0.0f, 0.0f, 0.0f),
                             0.0f,
                             0.0f,
@@ -20967,7 +20913,7 @@ AppWindowFrame(void)
                     }
 
                     if (Box->Hot > 0.01f) {
-                        DClipScope(Intersect(Box->Rect, DTopClip())) {
+                        DClipScope(Intersect(BoxBackgroundRect, DTopClip())) {
                             v4f32 Colour = HoverColour;
 
                             Colour.W *= 0.025f;
@@ -20999,20 +20945,28 @@ AppWindowFrame(void)
                         ShadowColour.W *= 0.5f * Box->Active;
 
                         v2f32 ShadowSize = {
-                            (Box->Rect.X1 - Box->Rect.X0) * 0.60f * Box->Active,
-                            (Box->Rect.Y1 - Box->Rect.Y0) * 0.60f * Box->Active
+                            (BoxBackgroundRect.X1 - BoxBackgroundRect.X0) * 0.60f * Box->Active,
+                            (BoxBackgroundRect.Y1 - BoxBackgroundRect.Y0) * 0.60f * Box->Active
                         };
 
-                        ShadowSize.X = CLAMP(0.0f, ShadowSize.X, Box->FontSize * 2.0f);
-                        ShadowSize.Y = CLAMP(0.0f, ShadowSize.Y, Box->FontSize * 2.0f);
+                        ShadowSize.X = CLAMP(
+                            0.0f, 
+                            ShadowSize.X, 
+                            Box->FontSize * 2.0f
+                        );
+                        ShadowSize.Y = CLAMP(
+                            0.0f, 
+                            ShadowSize.Y, 
+                            Box->FontSize * 2.0f
+                        );
 
                         {
                             Rect2DInstr* Instruction = DrawRect(
                                 {
-                                    Box->Rect.X0, 
-                                    Box->Rect.Y0, 
-                                    Box->Rect.X1, 
-                                    Box->Rect.Y0 + ShadowSize.Y
+                                    BoxBackgroundRect.X0, 
+                                    BoxBackgroundRect.Y0, 
+                                    BoxBackgroundRect.X1, 
+                                    BoxBackgroundRect.Y0 + ShadowSize.Y
                                 },
                                 Vec(0.0f, 0.0f, 0.0f, 0.0f),
                                 0.0f,
@@ -21030,10 +20984,10 @@ AppWindowFrame(void)
                         {
                             Rect2DInstr* Instruction = DrawRect(
                                 {
-                                    Box->Rect.X0, 
-                                    Box->Rect.Y1 - ShadowSize.Y, 
-                                    Box->Rect.X1, 
-                                    Box->Rect.Y1
+                                    BoxBackgroundRect.X0, 
+                                    BoxBackgroundRect.Y1 - ShadowSize.Y, 
+                                    BoxBackgroundRect.X1, 
+                                    BoxBackgroundRect.Y1
                                 },
                                 Vec(0.0f, 0.0f, 0.0f, 0.0f),
                                 0.0f,
@@ -21051,10 +21005,10 @@ AppWindowFrame(void)
                         {
                             Rect2DInstr* Instruction = DrawRect(
                                 {
-                                    Box->Rect.X0, 
-                                    Box->Rect.Y0, 
-                                    Box->Rect.X0 + ShadowSize.X, 
-                                    Box->Rect.Y1
+                                    BoxBackgroundRect.X0, 
+                                    BoxBackgroundRect.Y0, 
+                                    BoxBackgroundRect.X0 + ShadowSize.X, 
+                                    BoxBackgroundRect.Y1
                                 },
                                 Vec(0.0f, 0.0f, 0.0f, 0.0f),
                                 0.0f,
@@ -21072,10 +21026,10 @@ AppWindowFrame(void)
                         {
                             Rect2DInstr* Instruction = DrawRect(
                                 {
-                                    Box->Rect.X1 - ShadowSize.X, 
-                                    Box->Rect.Y0, 
-                                    Box->Rect.X1, 
-                                    Box->Rect.Y1
+                                    BoxBackgroundRect.X1 - ShadowSize.X, 
+                                    BoxBackgroundRect.Y0, 
+                                    BoxBackgroundRect.X1, 
+                                    BoxBackgroundRect.Y1
                                 },
                                 Vec(0.0f, 0.0f, 0.0f, 0.0f),
                                 0.0f,
@@ -21191,7 +21145,12 @@ AppWindowFrame(void)
 
                     if (B->Kind & UI_BOX_KIND_DRAW_BORDER) {
                         v4f32 BorderColour = B->BorderColour;
-                        r2f32 BBorderRect = Widen(B->Rect, 1.0f);
+                        r2f32 BBorderRect = Rng(
+                            B->Rect.X0 - 1.0f + B->VisualMargin.X,
+                            B->Rect.Y0 - 1.0f + B->VisualMargin.Y,
+                            B->Rect.X1 + 1.0f - B->VisualMargin.X,
+                            B->Rect.Y1 + 1.0f - B->VisualMargin.Y
+                        );
                         Rect2DInstr* Instruction = DrawRect(
                             BBorderRect,
                             BorderColour,
