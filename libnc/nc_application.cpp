@@ -6493,7 +6493,7 @@ AppCell(AppCellParams* Params, Str8 String)
                                                                                     UIPreferredHeight(UI_PX(TogglerSizePX, 1.0f)) {
                                                                                         UICornerRadius(FloorF32(TogglerSizePX / 2.0f - 1.0f)) {
                                                                                             UIBuildBoxFromKey(
-                                                                                                UI_BOX_KIND_DRAW_BACKGROUND | UI_BOX_KIND_DRAW_DROP_SHADOW,
+                                                                                                UI_BOX_KIND_DRAW_BACKGROUND,
                                                                                                 EMPTY_UI_KEY_VALUE
                                                                                             );
                                                                                         }
@@ -14295,7 +14295,10 @@ AppFrame(void)
                                 WS->QueryRegs = CopyRegisters(WS->QueryMemPool, Registers());
                             }
 
-                            ConfigNode* WindowQuery = AppImmediateConfigFromKey("window_query_%p", Window);
+                            ConfigNode* WindowQuery = AppImmediateConfigFromKey(
+                                "window_query_%p", 
+                                Window
+                            );
 
                             ConfigNodeReleaseAllChildren(
                                 APP_STATE->Config,
@@ -17743,9 +17746,9 @@ AppWindowFrame(void)
                 }
 
                 Rect = Rng(
-                    ContentRectCentre.X - QueryWidthPX / 2.0f,
+                    ContentRectCentre.X - QueryWidthPX,
                     ContentRectCentre.Y - MaxQueryHeightPX / 2.0f,
-                    ContentRectCentre.X + QueryWidthPX / 2.0f,
+                    ContentRectCentre.X + QueryWidthPX,
                     ContentRectCentre.Y - MaxQueryHeightPX / 2.0f + QueryHeightPX
                 );
 
@@ -17855,14 +17858,11 @@ AppWindowFrame(void)
                                 ) != EMPTY_CFG_NODE_VALUE
                             );
                             b32 HasFooter = (IsLister && !IsAnchored);
-                            // NOTE(nc): a small lister is a menu. it has the
-                            //         : corners of the palette, with a
-                            //         : footer or with none.
                             b32 IsRound = (HasFooter || (IsLister && IsSmall));
                             UIBox* Container = EMPTY_UI_BOX_VALUE;
                             f32 ContainerCornerRadiusPX = IsRound
                                 ? UIHeadFontSize()
-                                : UIHeadFontSize() * 0.15f;
+                                : UIHeadFontSize() * 0.6f;
 
                             UIRect(Rect) {
                                 UIChildLayoutAxis(AXIS_2D_Y) {
@@ -17928,6 +17928,10 @@ AppWindowFrame(void)
                                     UISetNextPreferredWidth(UI_PERCENT(1.0f, 0.0f));
                                     UISetNextPreferredHeight(UI_PX(TotalHeightPX - FooterHeightPX, 1.0f));
                                     UISetNextChildLayoutAxis(AXIS_2D_Y);
+                                    UISetNextCornerRadius00(ContainerCornerRadiusPX);
+                                    UISetNextCornerRadius10(ContainerCornerRadiusPX);
+                                    UISetNextCornerRadius01(HasFooter ? 0.0f : ContainerCornerRadiusPX);
+                                    UISetNextCornerRadius11(HasFooter ? 0.0f : ContainerCornerRadiusPX);
 
                                     UIBox* ViewContentsContainer = UIBuildBoxFromStr(
                                         UI_BOX_KIND_CLIP,
@@ -19825,41 +19829,25 @@ AppWindowFrame(void)
                             }
                         }
 
-                        if (BuildPanel) {
-                            if (Panel != PanelTree.Focused) {
-                                UIRect(ContentRect) {
-                                    UITag("inactive"_s8) {
-                                        UIBuildBoxFromKey(UI_BOX_KIND_DRAW_BACKGROUND, {});
-                                    }
-                                }
-                            }
-                        }
-
-                        b32 IsOccluding = FALSE;
-
-                        if (PanelTrees[PanelTreeIndex] == FrontPanel) {
-                            IsOccluding = (
-                                AbsF32(PanelRect.X0 - TargetRectPX.X0) > 2 ||
-                                AbsF32(PanelRect.Y0 - TargetRectPX.Y0) > 2
-                            );
-                        }
-
                         UIBox* PanelBox = EMPTY_UI_BOX_VALUE;
 
                         if (BuildPanel) {
                             UIRect(ContentRect) {
                                 UIChildLayoutAxis(AXIS_2D_Y) {
-                                    UICornerRadius(0) {
+                                    UICornerRadius(UIHeadFontSize() * 0.6f) {
                                         UIFocus(UI_FOCUS_KIND_ON) {
-                                            UIKey PanelKey = UIKeyFromStrFmt({}, "panel_box_%p", Panel->Config);
+                                            UIKey PanelKey = UIKeyFromStrFmt(
+                                                EMPTY_UI_KEY_VALUE, 
+                                                "panel_box_%p", 
+                                                Panel->Config
+                                            );
 
                                             PanelBox = UIBuildBoxFromKey(
                                                 (
                                                     UI_BOX_KIND_MOUSE_CLICKABLE |
                                                     UI_BOX_KIND_CLIP |
-                                                    UI_BOX_KIND_DRAW_BORDER |
+                                                    UI_BOX_KIND_DRAW_BACKGROUND |
                                                     UI_BOX_KIND_DISABLE_FOCUS_OVERLAY |
-                                                    (IsOccluding * UI_BOX_KIND_DRAW_BACKGROUND) |
                                                     ((PanelTree.Focused != Panel) * UI_BOX_KIND_DISABLE_FOCUS_BORDER)
                                                 ),
                                                 PanelKey
@@ -19876,6 +19864,15 @@ AppWindowFrame(void)
                             UIParent(PanelBox) {
                                 UIWidthFill() {
                                     UIHeightFill() {
+                                        if (Panel != PanelTree.Focused) {
+                                            UITag("inactive"_s8) {
+                                                UIBuildBoxFromKey(
+                                                    UI_BOX_KIND_FLOATING | UI_BOX_KIND_DRAW_BACKGROUND,
+                                                    EMPTY_UI_KEY_VALUE
+                                                );
+                                            }
+                                        }
+
                                         LoadingOverlayContainer = UIBuildBoxFromKey(
                                             UI_BOX_KIND_FLOATING, 
                                             EMPTY_UI_KEY_VALUE
@@ -19887,7 +19884,11 @@ AppWindowFrame(void)
 
                         if (BuildPanel) {
                             UIParent(PanelBox) {
-                                UIFocus((PanelIsFocused) ? UI_FOCUS_KIND_NULL : UI_FOCUS_KIND_OFF) {
+                                UIFocus(
+                                    (PanelIsFocused) 
+                                        ? UI_FOCUS_KIND_NULL 
+                                        : UI_FOCUS_KIND_OFF
+                                ) {
                                     UIWidthFill() {
                                         AppPushRegisters(
                                             __Registers.Panel = Panel->Config->ID,
@@ -19931,10 +19932,30 @@ AppWindowFrame(void)
 
                                         UIBox* ViewContainerBox = EMPTY_UI_BOX_VALUE;
 
-                                        UIFixedWidth(Length(ContentRect).X) {
-                                            UIFixedHeight(Length(ContentRect).Y) {
+                                        f32 ViewMarginPX = FloorF32(UIHeadFontSize() * 0.5f);
+                                        r2f32 ViewRect = Rng(
+                                            ContentRect.X0 + ViewMarginPX,
+                                            ContentRect.Y0 + ViewMarginPX,
+                                            ContentRect.X1 - ViewMarginPX,
+                                            ContentRect.Y1 - ViewMarginPX
+                                        );
+
+                                        UIRect(
+                                            Shift(
+                                                ViewRect, 
+                                                Vec(-ContentRect.X0, -ContentRect.Y0)
+                                            )
+                                        ) {
+                                            UICornerRadius(UIHeadFontSize() * 0.6f) {
                                                 UIChildLayoutAxis(AXIS_2D_Y) {
-                                                    ViewContainerBox = UIBuildBoxFromKey(0, EMPTY_UI_KEY_VALUE);
+                                                    ViewContainerBox = UIBuildBoxFromKey(
+                                                        (
+                                                            UI_BOX_KIND_FLOATING | 
+                                                            UI_BOX_KIND_DRAW_BORDER |
+                                                            UI_BOX_KIND_DRAW_DROP_SHADOW
+                                                        ),
+                                                        EMPTY_UI_KEY_VALUE
+                                                    );
                                                 }
                                             }
                                         }
@@ -19979,7 +20000,7 @@ AppWindowFrame(void)
 
                                         UIParent(ViewContainerBox) {
                                             if (SelectedTab != EMPTY_CFG_NODE_VALUE) {
-                                                AppViewUI(ContentRect);
+                                                AppViewUI(ViewRect);
                                             }
                                         }
 
@@ -20177,7 +20198,7 @@ AppWindowFrame(void)
                                 UITag(
                                     Tab != Panel->SelectedTab
                                         ? "inactive"_s8
-                                        : ""_s8
+                                        : "."_s8
                                 ) {
                                     FancyStrList TabTitleFStrings = AppTitleFStrFromConfig(
                                         Scratch.MemPool,
@@ -20313,130 +20334,129 @@ AppWindowFrame(void)
                                     UIPadding(UI_EM(0.5f, 1.0f)) {
                                         UIPreferredHeight(UI_PERCENT(1, 0)) {
                                             UITag("tab"_s8) {
-                                                f32 CornerRadius = UIHeadFontSize() * 0.6f;
                                                 TabTask StartBoundaryTabTask = {
                                                     HeadTabTask,
                                                     EMPTY_CFG_NODE_VALUE
                                                 };
 
-                                                UICornerRadius00(Panel->TabSide == SIDE_MIN ? CornerRadius : 0) {
-                                                    UICornerRadius01(Panel->TabSide == SIDE_MIN ? 0 : CornerRadius) {
-                                                        UICornerRadius10(Panel->TabSide == SIDE_MIN ? CornerRadius : 0) {
-                                                            UICornerRadius11(Panel->TabSide == SIDE_MIN ? 0 : CornerRadius) {
-                                                                for (TabTask* TTask = &StartBoundaryTabTask; TTask; TTask = TTask->Next) {
-                                                                    ConfigNode* Tab = TTask->Tab;
-                                                                    FancyStrList String = TTask->FancyStrings;
-                                                                    f32 TabWidthPX = TTask->TabWidth;
+                                                UICornerRadius(UIHeadFontSize() * 0.6f) {
+                                                    for (
+                                                        TabTask* TTask = &StartBoundaryTabTask; 
+                                                        TTask; 
+                                                        TTask = TTask->Next
+                                                    ) {
+                                                        ConfigNode* Tab = TTask->Tab;
+                                                        FancyStrList String = TTask->FancyStrings;
+                                                        f32 TabWidthPX = TTask->TabWidth;
 
-                                                                    if (Tab != EMPTY_CFG_NODE_VALUE) {
-                                                                        AppRegistersScope(
-                                                                            __Registers.Panel = Panel->Config->ID,
-                                                                            __Registers.View = Tab->ID,
-                                                                            __Registers.Tab = Tab->ID
-                                                                        ) {
-                                                                            b32 TabIsSelected = (Tab == Panel->SelectedTab);
-                                                                            b32 TabIsAuto = AppViewSettingFromNameb32("auto"_s8);
+                                                        if (Tab != EMPTY_CFG_NODE_VALUE) {
+                                                            AppRegistersScope(
+                                                                __Registers.Panel = Panel->Config->ID,
+                                                                __Registers.View = Tab->ID,
+                                                                __Registers.Tab = Tab->ID
+                                                            ) {
+                                                                b32 TabIsSelected = (Tab == Panel->SelectedTab);
+                                                                b32 TabIsAuto = AppViewSettingFromNameb32("auto"_s8);
 
-                                                                            UISetNextChildLayoutAxis(AXIS_2D_Y);
-                                                                            UISetNextPreferredWidth(UI_PX(TabWidthPX, 1));
+                                                                UISetNextChildLayoutAxis(AXIS_2D_Y);
+                                                                UISetNextPreferredWidth(UI_PX(TabWidthPX, 1));
 
-                                                                            UIBox* TabColumnBox = UIBuildBoxFromStrFmt(
-                                                                                (
-                                                                                    !IsChangingPanelBoundaries * UI_BOX_KIND_ANIMATE_POS_X
-                                                                                ),
-                                                                                "tab_column_%p",
-                                                                                Tab
-                                                                            );
-                                                                            b32 OmitName = FALSE;
+                                                                UIBox* TabColumnBox = UIBuildBoxFromStrFmt(
+                                                                    (
+                                                                        !IsChangingPanelBoundaries * UI_BOX_KIND_ANIMATE_POS_X
+                                                                    ),
+                                                                    "tab_column_%p",
+                                                                    Tab
+                                                                );
+                                                                b32 OmitName = FALSE;
 
-                                                                            if (
-                                                                                AppDragIsActive() &&
-                                                                                APP_STATE->DragDropRegisters->View == Tab->ID &&
-                                                                                APP_STATE->DragDropRegistersSlot == APP_REGISTERS_SLOT_VIEW
-                                                                            ) {
-                                                                                OmitName = TRUE;
-                                                                            }
+                                                                if (
+                                                                    AppDragIsActive() &&
+                                                                    APP_STATE->DragDropRegisters->View == Tab->ID &&
+                                                                    APP_STATE->DragDropRegistersSlot == APP_REGISTERS_SLOT_VIEW
+                                                                ) {
+                                                                    OmitName = TRUE;
+                                                                }
 
-                                                                            UIParent(TabColumnBox) {
-                                                                                UIPreferredHeight(UI_PX(TabBarVHeight, 1)) {
-                                                                                    UITag((OmitName) ? "hollow"_s8 : ""_s8) {
-                                                                                        UITag((!OmitName && !TabIsSelected) ? "inactive"_s8 : ""_s8) {
-                                                                                            UITag((!OmitName && TabIsAuto) ? "auto"_s8 : ""_s8) {
-                                                                                                if (Panel->TabSide == SIDE_MAX)
-                                                                                                    UISpacer(UI_PX(TabBarRVDiff - 1.0f, 1.0f));
-                                                                                                else
-                                                                                                    UISpacer(UI_PX(1.0f, 1.0f));
+                                                                UIParent(TabColumnBox) {
+                                                                    UIPreferredHeight(UI_PX(TabBarVHeight, 1)) {
+                                                                        UITag((OmitName) ? "hollow"_s8 : ""_s8) {
+                                                                            UITag((!OmitName && TabIsSelected) ? "inactive"_s8 : ""_s8) {
+                                                                                UITag((!OmitName && TabIsAuto && TabIsSelected) ? "auto"_s8 : ""_s8) {
+                                                                                    if (Panel->TabSide == SIDE_MAX)
+                                                                                        UISpacer(UI_PX(TabBarRVDiff - 1.0f, 1.0f));
+                                                                                    else
+                                                                                        UISpacer(UI_PX(1.0f, 1.0f));
 
-                                                                                                UIBox* TabBox = UIBuildBoxFromStrFmt(
-                                                                                                    (
-                                                                                                        UI_BOX_KIND_DRAW_HOT_EFFECTS |
-                                                                                                        UI_BOX_KIND_DRAW_BACKGROUND |
-                                                                                                        UI_BOX_KIND_DRAW_BORDER |
-                                                                                                        (TabIsSelected * UI_BOX_KIND_DRAW_DROP_SHADOW) |
-                                                                                                        UI_BOX_KIND_CLICKABLE
-                                                                                                    ),
-                                                                                                    "tab_%p",
-                                                                                                    Tab
-                                                                                                );
+                                                                                    if (!TabIsSelected && !OmitName)
+                                                                                        UISetNextBackgroundColour(Vec(0.0f, 0.0f, 0.0f, 0.0f));
 
-                                                                                                if (!OmitName) {
-                                                                                                    UIParent(TabBox) {
-                                                                                                        UIWidthFill() {
-                                                                                                            UIRow() {
-                                                                                                                UISpacer(UI_EM(0.5f, 1.0f));
+                                                                                    UIBox* TabBox = UIBuildBoxFromStrFmt(
+                                                                                        (
+                                                                                            UI_BOX_KIND_DRAW_HOT_EFFECTS |
+                                                                                            UI_BOX_KIND_DRAW_BACKGROUND |
+                                                                                            ((TabIsSelected || OmitName) * UI_BOX_KIND_DRAW_BORDER) |
+                                                                                            UI_BOX_KIND_CLICKABLE
+                                                                                        ),
+                                                                                        "tab_%p",
+                                                                                        Tab
+                                                                                    );
 
-                                                                                                                UIPreferredWidth(UI_TEXT_DIM(10, 0)) {
-                                                                                                                    UIBox* NameBox = UIBuildBoxFromKey(UI_BOX_KIND_DRAW_TEXT, {});
+                                                                                    if (!OmitName) {
+                                                                                        UIParent(TabBox) {
+                                                                                            UIWidthFill() {
+                                                                                                UIRow() {
+                                                                                                    UISpacer(UI_EM(0.5f, 1.0f));
 
-                                                                                                                    UIBoxEquipDisplayFancyStrs(NameBox, &String);
-                                                                                                                }
-                                                                                                            }
-                                                                                                        }
+                                                                                                    UIPreferredWidth(UI_TEXT_DIM(10, 0)) {
+                                                                                                        UIBox* NameBox = UIBuildBoxFromKey(UI_BOX_KIND_DRAW_TEXT, {});
 
-                                                                                                        if (
-                                                                                                            TabIsSelected &&
-                                                                                                            PanelTree.Focused == Panel
-                                                                                                        ) {
-                                                                                                            UIPreferredWidth(UI_PX(TabCloseWidthPX, 1.0f)) {
-                                                                                                                UITextAlignment(UI_TEXT_ALIGN_CENTRE) {
-                                                                                                                    AppFont(APP_FONT_SLOT_ICONS) {
-                                                                                                                        UIFontSize(UIHeadFontSize() * 0.75f) {
-                                                                                                                            UITag("."_s8) {
-                                                                                                                                UITag("weak"_s8) {
-                                                                                                                                    UITag("implicit"_s8) {
-                                                                                                                                        UICornerRadius(0) {
-                                                                                                                                            UIBox* EditBox = UIBuildBoxFromStrFmt(
-                                                                                                                                                (
-                                                                                                                                                    UI_BOX_KIND_CLICKABLE |
-                                                                                                                                                    UI_BOX_KIND_DRAW_BORDER |
-                                                                                                                                                    UI_BOX_KIND_DRAW_BACKGROUND |
-                                                                                                                                                    UI_BOX_KIND_DRAW_TEXT |
-                                                                                                                                                    UI_BOX_KIND_DRAW_HOT_EFFECTS |
-                                                                                                                                                    UI_BOX_KIND_DRAW_ACTIVE_EFFECTS
-                                                                                                                                                ),
-                                                                                                                                                "%S###edit_view_%p",
-                                                                                                                                                PRINT_STR(APP_ICON_KIND_TEXT_TABLE[APP_ICON_KIND_GEAR]),
-                                                                                                                                                Tab
-                                                                                                                                            );
+                                                                                                        UIBoxEquipDisplayFancyStrs(NameBox, &String);
+                                                                                                    }
+                                                                                                }
+                                                                                            }
 
-                                                                                                                                            UISignal Sig = UISignalFromBox(EditBox);
+                                                                                            if (
+                                                                                                TabIsSelected &&
+                                                                                                PanelTree.Focused == Panel
+                                                                                            ) {
+                                                                                                UIPreferredWidth(UI_PX(TabCloseWidthPX, 1.0f)) {
+                                                                                                    UITextAlignment(UI_TEXT_ALIGN_CENTRE) {
+                                                                                                        AppFont(APP_FONT_SLOT_ICONS) {
+                                                                                                            UIFontSize(UIHeadFontSize() * 0.75f) {
+                                                                                                                UITag("."_s8) {
+                                                                                                                    UITag("weak"_s8) {
+                                                                                                                        UITag("implicit"_s8) {
+                                                                                                                            UICornerRadius(0) {
+                                                                                                                                UIBox* EditBox = UIBuildBoxFromStrFmt(
+                                                                                                                                    (
+                                                                                                                                        UI_BOX_KIND_CLICKABLE |
+                                                                                                                                        UI_BOX_KIND_DRAW_BORDER |
+                                                                                                                                        UI_BOX_KIND_DRAW_BACKGROUND |
+                                                                                                                                        UI_BOX_KIND_DRAW_TEXT |
+                                                                                                                                        UI_BOX_KIND_DRAW_HOT_EFFECTS |
+                                                                                                                                        UI_BOX_KIND_DRAW_ACTIVE_EFFECTS
+                                                                                                                                    ),
+                                                                                                                                    "%S###edit_view_%p",
+                                                                                                                                    PRINT_STR(APP_ICON_KIND_TEXT_TABLE[APP_ICON_KIND_GEAR]),
+                                                                                                                                    Tab
+                                                                                                                                );
 
-                                                                                                                                            if (UI_PRESSED(Sig)) {
-                                                                                                                                                if (WS->QueryIsActive && Sig.Box->Key == WS->QueryRegs->UI) {
-                                                                                                                                                    AppCmd(APP_COMMAND_KIND_CANCEL_QUERY);
-                                                                                                                                                } else {
-                                                                                                                                                    AppCmd(
-                                                                                                                                                        APP_COMMAND_KIND_PUSH_QUERY,
-                                                                                                                                                        __Registers.UI = Sig.Box->Key,
-                                                                                                                                                        __Registers.Expression = ArenaPushStrFmt(
-                                                                                                                                                            Scratch.MemPool,
-                                                                                                                                                            "query:config.$%llx",
-                                                                                                                                                            Tab->ID
-                                                                                                                                                        )
-                                                                                                                                                    );
-                                                                                                                                                }
-                                                                                                                                            }
-                                                                                                                                        }
+                                                                                                                                UISignal Sig = UISignalFromBox(EditBox);
+
+                                                                                                                                if (UI_PRESSED(Sig)) {
+                                                                                                                                    if (WS->QueryIsActive && Sig.Box->Key == WS->QueryRegs->UI) {
+                                                                                                                                        AppCmd(APP_COMMAND_KIND_CANCEL_QUERY);
+                                                                                                                                    } else {
+                                                                                                                                        AppCmd(
+                                                                                                                                            APP_COMMAND_KIND_PUSH_QUERY,
+                                                                                                                                            __Registers.UI = Sig.Box->Key,
+                                                                                                                                            __Registers.Expression = ArenaPushStrFmt(
+                                                                                                                                                Scratch.MemPool,
+                                                                                                                                                "query:config.$%llx",
+                                                                                                                                                Tab->ID
+                                                                                                                                            )
+                                                                                                                                        );
                                                                                                                                     }
                                                                                                                                 }
                                                                                                                             }
@@ -20445,34 +20465,34 @@ AppWindowFrame(void)
                                                                                                                 }
                                                                                                             }
                                                                                                         }
+                                                                                                    }
+                                                                                                }
 
-                                                                                                        UIPreferredWidth(UI_PX(TabCloseWidthPX, 1.0f)) {
-                                                                                                            UITextAlignment(UI_TEXT_ALIGN_CENTRE) {
-                                                                                                                AppFont(APP_FONT_SLOT_ICONS) {
-                                                                                                                    UIFontSize(UIHeadFontSize() * 0.75f) {
-                                                                                                                        UITag("."_s8) {
-                                                                                                                            UITag("weak"_s8) {
-                                                                                                                                UITag("implicit"_s8) {
-                                                                                                                                    UIBox* CloseBox = UIBuildBoxFromStrFmt(
-                                                                                                                                        (
-                                                                                                                                            UI_BOX_KIND_CLICKABLE |
-                                                                                                                                            UI_BOX_KIND_DRAW_BORDER |
-                                                                                                                                            UI_BOX_KIND_DRAW_BACKGROUND |
-                                                                                                                                            UI_BOX_KIND_DRAW_TEXT |
-                                                                                                                                            UI_BOX_KIND_DRAW_HOT_EFFECTS |
-                                                                                                                                            UI_BOX_KIND_DRAW_ACTIVE_EFFECTS
-                                                                                                                                        ),
-                                                                                                                                        "%S###close_view_%p",
-                                                                                                                                        PRINT_STR(APP_ICON_KIND_TEXT_TABLE[APP_ICON_KIND_X]),
-                                                                                                                                        Tab
-                                                                                                                                    );
+                                                                                                UIPreferredWidth(UI_PX(TabCloseWidthPX, 1.0f)) {
+                                                                                                    UITextAlignment(UI_TEXT_ALIGN_CENTRE) {
+                                                                                                        AppFont(APP_FONT_SLOT_ICONS) {
+                                                                                                            UIFontSize(UIHeadFontSize() * 0.75f) {
+                                                                                                                UITag("."_s8) {
+                                                                                                                    UITag("weak"_s8) {
+                                                                                                                        UITag("implicit"_s8) {
+                                                                                                                            UIBox* CloseBox = UIBuildBoxFromStrFmt(
+                                                                                                                                (
+                                                                                                                                    UI_BOX_KIND_CLICKABLE |
+                                                                                                                                    UI_BOX_KIND_DRAW_BORDER |
+                                                                                                                                    UI_BOX_KIND_DRAW_BACKGROUND |
+                                                                                                                                    UI_BOX_KIND_DRAW_TEXT |
+                                                                                                                                    UI_BOX_KIND_DRAW_HOT_EFFECTS |
+                                                                                                                                    UI_BOX_KIND_DRAW_ACTIVE_EFFECTS
+                                                                                                                                ),
+                                                                                                                                "%S###close_view_%p",
+                                                                                                                                PRINT_STR(APP_ICON_KIND_TEXT_TABLE[APP_ICON_KIND_X]),
+                                                                                                                                Tab
+                                                                                                                            );
 
-                                                                                                                                    UISignal Sig = UISignalFromBox(CloseBox);
+                                                                                                                            UISignal Sig = UISignalFromBox(CloseBox);
 
-                                                                                                                                    if (UI_CLICKED(Sig) || UI_MIDDLE_CLICKED(Sig))
-                                                                                                                                    AppCmd(APP_COMMAND_KIND_CLOSE_TAB);
-                                                                                                                                }
-                                                                                                                            }
+                                                                                                                            if (UI_CLICKED(Sig) || UI_MIDDLE_CLICKED(Sig))
+                                                                                                                            AppCmd(APP_COMMAND_KIND_CLOSE_TAB);
                                                                                                                         }
                                                                                                                     }
                                                                                                                 }
@@ -20480,78 +20500,78 @@ AppWindowFrame(void)
                                                                                                         }
                                                                                                     }
                                                                                                 }
-
-                                                                                                {
-                                                                                                    UISignal Sig = UISignalFromBox(TabBox);
-
-                                                                                                    if (UI_PRESSED(Sig)) {
-                                                                                                        AppCmd(APP_COMMAND_KIND_FOCUS_TAB);
-                                                                                                        AppCmd(APP_COMMAND_KIND_FOCUS_PANEL);
-                                                                                                    } else if (UI_DRAGGING(Sig) && !AppDragIsActive() && Length(UIDragDelta()) > 10.0f) {
-                                                                                                        AppDragBegin(APP_REGISTERS_SLOT_VIEW);
-                                                                                                    } else if (UI_RIGHT_CLICKED(Sig)) {
-                                                                                                        AppCmd(
-                                                                                                            APP_COMMAND_KIND_PUSH_QUERY,
-                                                                                                            __Registers.UI = Sig.Box->Key,
-                                                                                                            __Registers.Expression = ArenaPushStrFmt(Scratch.MemPool,  "query:config.$%llx", Tab->ID)
-                                                                                                        );
-                                                                                                    } else if (UI_MIDDLE_CLICKED(Sig)) {
-                                                                                                        AppCmd(APP_COMMAND_KIND_CLOSE_TAB);
-                                                                                                    }
-                                                                                                }
                                                                                             }
+                                                                                        }
+                                                                                    }
+
+                                                                                    {
+                                                                                        UISignal Sig = UISignalFromBox(TabBox);
+
+                                                                                        if (UI_PRESSED(Sig)) {
+                                                                                            AppCmd(APP_COMMAND_KIND_FOCUS_TAB);
+                                                                                            AppCmd(APP_COMMAND_KIND_FOCUS_PANEL);
+                                                                                        } else if (UI_DRAGGING(Sig) && !AppDragIsActive() && Length(UIDragDelta()) > 10.0f) {
+                                                                                            AppDragBegin(APP_REGISTERS_SLOT_VIEW);
+                                                                                        } else if (UI_RIGHT_CLICKED(Sig)) {
+                                                                                            AppCmd(
+                                                                                                APP_COMMAND_KIND_PUSH_QUERY,
+                                                                                                __Registers.UI = Sig.Box->Key,
+                                                                                                __Registers.Expression = ArenaPushStrFmt(Scratch.MemPool,  "query:config.$%llx", Tab->ID)
+                                                                                            );
+                                                                                        } else if (UI_MIDDLE_CLICKED(Sig)) {
+                                                                                            AppCmd(APP_COMMAND_KIND_CLOSE_TAB);
                                                                                         }
                                                                                     }
                                                                                 }
                                                                             }
-
-                                                                            UISpacer(UI_PX(FloorF32(UIHeadFontSize() * 0.4f), 1.0f));
-                                                                        }
-                                                                    }
-
-                                                                    if (
-                                                                        TabDropIsActive && 
-                                                                        AppDragIsActive() && 
-                                                                        APP_STATE->DragDropRegistersSlot == APP_REGISTERS_SLOT_VIEW &&
-                                                                        Tab == TabDropPrev
-                                                                    ) {
-                                                                        UISetNextChildLayoutAxis(AXIS_2D_Y);
-                                                                        UISetNextPreferredWidth(UI_PX(UIHeadFontSize() * 4.0f, 1));
-
-                                                                        UIBox* TabColumnBox = UIBuildBoxFromStrFmt(
-                                                                            !IsChangingPanelBoundaries * UI_BOX_KIND_ANIMATE_POS_X,
-                                                                            "tab_column_%p",
-                                                                            Tab
-                                                                        );
-
-                                                                        UIParent(TabColumnBox) {
-                                                                            UIPreferredHeight(UI_PX(TabBarVHeight, 1)) {
-                                                                                UITag("hollow"_s8) {
-                                                                                    if (Panel->TabSide == SIDE_MAX)
-                                                                                        UISpacer(UI_PX(TabBarRVDiff - 1.0f, 1.0f));
-                                                                                    else
-                                                                                        UISpacer(UI_PX(1.0f, 1.0f));
-
-                                                                                    UISetNextGroupKey(CatchAllDropSiteKey);
-
-                                                                                    UIBox* TabBox = UIBuildBoxFromKey(
-                                                                                        (
-                                                                                            UI_BOX_KIND_DRAW_HOT_EFFECTS |
-                                                                                            UI_BOX_KIND_DRAW_BACKGROUND |
-                                                                                            UI_BOX_KIND_DRAW_BORDER |
-                                                                                            UI_BOX_KIND_CLICKABLE
-                                                                                        ),
-                                                                                        EMPTY_UI_KEY_VALUE
-                                                                                    );
-                                                                                }
-                                                                            }
-                                                                        }
-
-                                                                        {
-                                                                            UISpacer(UI_PX(FloorF32(UIHeadFontSize() * 0.4f), 1.0f));
                                                                         }
                                                                     }
                                                                 }
+
+                                                                UISpacer(UI_PX(FloorF32(UIHeadFontSize() * 0.4f), 1.0f));
+                                                            }
+                                                        }
+
+                                                        if (
+                                                            TabDropIsActive && 
+                                                            AppDragIsActive() && 
+                                                            APP_STATE->DragDropRegistersSlot == APP_REGISTERS_SLOT_VIEW &&
+                                                            Tab == TabDropPrev
+                                                        ) {
+                                                            UISetNextChildLayoutAxis(AXIS_2D_Y);
+                                                            UISetNextPreferredWidth(UI_PX(UIHeadFontSize() * 4.0f, 1));
+
+                                                            UIBox* TabColumnBox = UIBuildBoxFromStrFmt(
+                                                                !IsChangingPanelBoundaries * UI_BOX_KIND_ANIMATE_POS_X,
+                                                                "tab_column_%p",
+                                                                Tab
+                                                            );
+
+                                                            UIParent(TabColumnBox) {
+                                                                UIPreferredHeight(UI_PX(TabBarVHeight, 1)) {
+                                                                    UITag("hollow"_s8) {
+                                                                        if (Panel->TabSide == SIDE_MAX)
+                                                                            UISpacer(UI_PX(TabBarRVDiff - 1.0f, 1.0f));
+                                                                        else
+                                                                            UISpacer(UI_PX(1.0f, 1.0f));
+
+                                                                        UISetNextGroupKey(CatchAllDropSiteKey);
+
+                                                                        UIBox* TabBox = UIBuildBoxFromKey(
+                                                                            (
+                                                                                UI_BOX_KIND_DRAW_HOT_EFFECTS |
+                                                                                UI_BOX_KIND_DRAW_BACKGROUND |
+                                                                                UI_BOX_KIND_DRAW_BORDER |
+                                                                                UI_BOX_KIND_CLICKABLE
+                                                                            ),
+                                                                            EMPTY_UI_KEY_VALUE
+                                                                        );
+                                                                    }
+                                                                }
+                                                            }
+
+                                                            {
+                                                                UISpacer(UI_PX(FloorF32(UIHeadFontSize() * 0.4f), 1.0f));
                                                             }
                                                         }
                                                     }
@@ -20734,7 +20754,12 @@ AppWindowFrame(void)
 
         DrawRect(
             GetWindowClientRect(WS->WinHandle),
-            BaseBackgroundColour,
+            Vec(
+                BaseBackgroundColour.X * 0.6f,
+                BaseBackgroundColour.Y * 0.6f,
+                BaseBackgroundColour.Z * 0.6f,
+                BaseBackgroundColour.W
+            ),
             0.0f,
             0.0f,
             0.0f
@@ -20794,6 +20819,13 @@ AppWindowFrame(void)
                 DPushTex2DSampleKind(TEX2D_SAMPLE_LINEAR);
             }
 
+            r2f32 BoxVisualRect = Rng(
+                Box->Rect.X0 + Box->VisualMargin.X,
+                Box->Rect.Y0 + Box->VisualMargin.Y,
+                Box->Rect.X1 - Box->VisualMargin.X,
+                Box->Rect.Y1 - Box->VisualMargin.Y
+            );
+
             if (DoDropShadows && Box->Kind & UI_BOX_KIND_DRAW_DROP_SHADOW) {
                 v4f32 AmbientColour = DropShadowColour;
                 v4f32 ContactColour = DropShadowColour;
@@ -20802,14 +20834,14 @@ AppWindowFrame(void)
                 ContactColour.W *= 0.5f;
 
                 Rect2DInstr* Ambient = DrawRect(
-                    Shift(Widen(Box->Rect, 24.0f), Vec(0.0f, 6.0f)),
+                    Shift(Widen(BoxVisualRect, 24.0f), Vec(0.0f, 6.0f)),
                     AmbientColour,
                     0.8f,
                     0.0f,
                     16.0f
                 );
                 Rect2DInstr* Contact = DrawRect(
-                    Shift(Widen(Box->Rect, 3.0f), Vec(0.0f, 2.0f)),
+                    Shift(Widen(BoxVisualRect, 3.0f), Vec(0.0f, 2.0f)),
                     ContactColour,
                     0.8f,
                     0.0f,
@@ -20822,7 +20854,7 @@ AppWindowFrame(void)
 
             if (DoBackgroundBlur && Box->Kind & UI_BOX_KIND_DRAW_BACKGROUND_BLUR) {
                 RendPassBlurParams* Params = DrawBlur(
-                    Widen(Box->Rect, 1.0f),
+                    Widen(BoxVisualRect, 1.0f),
                     Box->BlurSize * (1.0f - Box->Transparency),
                     0.0f
                 );
@@ -20830,12 +20862,6 @@ AppWindowFrame(void)
                 MemCpyArray(Params->CornerRadii, BoxCornerRadii);
             }
 
-            f32 EffectiveActiveT = Box->Active;
-
-            if (!(Box->Kind & UI_BOX_KIND_DRAW_ACTIVE_EFFECTS))
-                EffectiveActiveT = 0.0f;
-
-            f32 T = Box->Hot * (1.0f - EffectiveActiveT);
             v4f32 BoxBackgroundColour = Box->BackgroundColour;
 
             if (
@@ -20847,32 +20873,8 @@ AppWindowFrame(void)
             }
 
             if (Box->Kind & UI_BOX_KIND_DRAW_BACKGROUND) {
-                r2f32 BoxBackgroundRect = Rng(
-                    Box->Rect.X0 + Box->VisualMargin.X,
-                    Box->Rect.Y0 + Box->VisualMargin.Y,
-                    Box->Rect.X1 - Box->VisualMargin.X,
-                    Box->Rect.Y1 - Box->VisualMargin.Y
-                );
-
-                if (Box->Kind & UI_BOX_KIND_DRAW_HOT_EFFECTS) {
-                    r2f32 DropShadowRect = Shift(
-                        Widen(BoxBackgroundRect, 8.0f), 
-                        Vec(4.0f, 4.0f)
-                    );
-                    v4f32 Colour = DropShadowColour;
-
-                    Colour.W *= T * BoxBackgroundColour.W;
-                    DrawRect(
-                        DropShadowRect,
-                        Colour,
-                        0.8f,
-                        0.0f,
-                        8.0f
-                    );
-                }
-
                 Rect2DInstr* Instruction = DrawRect(
-                    Widen(BoxBackgroundRect, 1.0f),
+                    Widen(BoxVisualRect, 1.0f),
                     BoxBackgroundColour,
                     0.0f,
                     0.0f,
@@ -20881,169 +20883,31 @@ AppWindowFrame(void)
 
                 MemCpyArray(Instruction->CornerRadii, BoxCornerRadii);
 
-                if (Box->Kind & UI_BOX_KIND_DRAW_HOT_EFFECTS) {
-                    b32 IsHot = (
-                        Box->Key != EMPTY_UI_KEY_VALUE && 
-                        Box->Key == UIHotKey()
-                    );
+                f32 HoverStep = Box->Hot;
+
+                if (Box->Key != EMPTY_UI_KEY_VALUE && Box->Key == UIHotKey())
+                    HoverStep = 1.0f;
+
+                if (Box->Kind & UI_BOX_KIND_DRAW_ACTIVE_EFFECTS)
+                    HoverStep += Box->Active;
+
+                if (Box->Kind & UI_BOX_KIND_DRAW_HOT_EFFECTS && HoverStep > 0.001f) {
                     v4f32 HoverColour = UIColourFromTagsKeyName(
-                        Box->TagsKey, 
+                        Box->TagsKey,
                         "hover"_s8
                     );
 
-                    {
-                        v4f32 Colour = HoverColour;
+                    HoverColour.W *= 0.1f * HoverStep;
 
-                        Colour.W *= 0.05f;
+                    Rect2DInstr* Hover = DrawRect(
+                        Widen(BoxVisualRect, 1.0f),
+                        HoverColour,
+                        0.0f,
+                        0.0f,
+                        BorderSoftness * 1.0f
+                    );
 
-                        if (!IsHot)
-                            Colour.W *= T;
-
-                        Rect2DInstr* Instruction = DrawRect(
-                            Widen(BoxBackgroundRect, 1.0f),
-                            Vec(0.0f, 0.0f, 0.0f, 0.0f),
-                            0.0f,
-                            0.0f,
-                            BorderSoftness * 1.0f
-                        );
-
-                        Instruction->Colours[CORNER_00] = Colour;
-                        Instruction->Colours[CORNER_10] = Colour;
-                        MemCpyArray(Instruction->CornerRadii, BoxCornerRadii);
-                    }
-
-                    if (Box->Hot > 0.01f) {
-                        DClipScope(Intersect(BoxBackgroundRect, DTopClip())) {
-                            v4f32 Colour = HoverColour;
-
-                            Colour.W *= 0.025f;
-
-                            if (!IsHot)
-                                Colour.W *= T;
-
-                            v2f32 MouseCentre = UIMouse();
-                            v2f32 BoxLength = Length(Box->Rect);
-                            f32 MaxLength = MAX(BoxLength.X, BoxLength.Y);
-                            f32 Radius = Box->FontSize * 12.0f;
-
-                            // FIXME(nathan): the radius drawn goes over the 
-                            //              : corner radius, shown as square
-                            Radius = MIN(MaxLength, Radius);
-                            DrawRect(
-                                Widen(Rng(MouseCentre, MouseCentre), Radius),
-                                Colour,
-                                Radius,
-                                0.0f,
-                                Radius / 3.0f
-                            );
-                        }
-                    }
-
-                    if (Box->Kind & UI_BOX_KIND_DRAW_ACTIVE_EFFECTS) {
-                        v4f32 ShadowColour = DropShadowColour;
-
-                        ShadowColour.W *= 0.5f * Box->Active;
-
-                        v2f32 ShadowSize = {
-                            (BoxBackgroundRect.X1 - BoxBackgroundRect.X0) * 0.60f * Box->Active,
-                            (BoxBackgroundRect.Y1 - BoxBackgroundRect.Y0) * 0.60f * Box->Active
-                        };
-
-                        ShadowSize.X = CLAMP(
-                            0.0f, 
-                            ShadowSize.X, 
-                            Box->FontSize * 2.0f
-                        );
-                        ShadowSize.Y = CLAMP(
-                            0.0f, 
-                            ShadowSize.Y, 
-                            Box->FontSize * 2.0f
-                        );
-
-                        {
-                            Rect2DInstr* Instruction = DrawRect(
-                                {
-                                    BoxBackgroundRect.X0, 
-                                    BoxBackgroundRect.Y0, 
-                                    BoxBackgroundRect.X1, 
-                                    BoxBackgroundRect.Y0 + ShadowSize.Y
-                                },
-                                Vec(0.0f, 0.0f, 0.0f, 0.0f),
-                                0.0f,
-                                0.0f,
-                                1.0f
-                            );
-
-                            Instruction->Colours[CORNER_00] = ShadowColour;
-                            Instruction->Colours[CORNER_10] = ShadowColour;
-                            Instruction->Colours[CORNER_01] = Vec(0.0f, 0.0f, 0.0f, 0.0f);
-                            Instruction->Colours[CORNER_11] = Vec(0.0f, 0.0f, 0.0f, 0.0f);
-                            MemCpyArray(Instruction->CornerRadii, BoxCornerRadii);
-                        }
-
-                        {
-                            Rect2DInstr* Instruction = DrawRect(
-                                {
-                                    BoxBackgroundRect.X0, 
-                                    BoxBackgroundRect.Y1 - ShadowSize.Y, 
-                                    BoxBackgroundRect.X1, 
-                                    BoxBackgroundRect.Y1
-                                },
-                                Vec(0.0f, 0.0f, 0.0f, 0.0f),
-                                0.0f,
-                                0.0f,
-                                1.0f
-                            );
-
-                            Instruction->Colours[CORNER_00] = Vec(0.0f, 0.0f, 0.0f, 0.0f);
-                            Instruction->Colours[CORNER_10] = Vec(0.0f, 0.0f, 0.0f, 0.0f);
-                            Instruction->Colours[CORNER_01] = Vec(1.0f, 1.0f, 1.0f, 0.8f * Box->Active);
-                            Instruction->Colours[CORNER_11] = Vec(1.0f, 1.0f, 1.0f, 0.8f * Box->Active);
-                            MemCpyArray(Instruction->CornerRadii, BoxCornerRadii);
-                        }
-
-                        {
-                            Rect2DInstr* Instruction = DrawRect(
-                                {
-                                    BoxBackgroundRect.X0, 
-                                    BoxBackgroundRect.Y0, 
-                                    BoxBackgroundRect.X0 + ShadowSize.X, 
-                                    BoxBackgroundRect.Y1
-                                },
-                                Vec(0.0f, 0.0f, 0.0f, 0.0f),
-                                0.0f,
-                                0.0f,
-                                1.0f
-                            );
-
-                            Instruction->Colours[CORNER_00] = ShadowColour;
-                            Instruction->Colours[CORNER_10] = Vec(0.0f, 0.0f, 0.0f, 0.0f);
-                            Instruction->Colours[CORNER_01] = ShadowColour;
-                            Instruction->Colours[CORNER_11] = Vec(0.0f, 0.0f, 0.0f, 0.0f);
-                            MemCpyArray(Instruction->CornerRadii, BoxCornerRadii);
-                        }
-
-                        {
-                            Rect2DInstr* Instruction = DrawRect(
-                                {
-                                    BoxBackgroundRect.X1 - ShadowSize.X, 
-                                    BoxBackgroundRect.Y0, 
-                                    BoxBackgroundRect.X1, 
-                                    BoxBackgroundRect.Y1
-                                },
-                                Vec(0.0f, 0.0f, 0.0f, 0.0f),
-                                0.0f,
-                                0.0f,
-                                1.0f
-                            );
-
-                            Instruction->Colours[CORNER_00] = Vec(0.0f, 0.0f, 0.0f, 0.0f);
-                            Instruction->Colours[CORNER_10] = ShadowColour;
-                            Instruction->Colours[CORNER_01] = Vec(0.0f, 0.0f, 0.0f, 0.0f);
-                            Instruction->Colours[CORNER_11] = ShadowColour;
-                            MemCpyArray(Instruction->CornerRadii, BoxCornerRadii);
-                        }
-                    }
+                    MemCpyArray(Hover->CornerRadii, BoxCornerRadii);
                 }
             }
 
@@ -21107,6 +20971,23 @@ AppWindowFrame(void)
                     NewClip = Intersect(NewClip, TopClip);
 
                 DPushClip(NewClip);
+
+                if (
+                    BoxCornerRadii[CORNER_00] > 0.0f ||
+                    BoxCornerRadii[CORNER_01] > 0.0f ||
+                    BoxCornerRadii[CORNER_10] > 0.0f ||
+                    BoxCornerRadii[CORNER_11] > 0.0f
+                ) {
+                    ClipNode* Clip = DTopBucket()->HeadClip;
+
+                    Clip->RoundClip = Widen(BoxVisualRect, -1.0f);
+                    Clip->RoundClipRadii = Vec(
+                        MAX(BoxCornerRadii[CORNER_00] - 1.0f, 0.0f),
+                        MAX(BoxCornerRadii[CORNER_01] - 1.0f, 0.0f),
+                        MAX(BoxCornerRadii[CORNER_10] - 1.0f, 0.0f),
+                        MAX(BoxCornerRadii[CORNER_11] - 1.0f, 0.0f)
+                    );
+                }
             }
 
             if (Box->Kind & UI_BOX_KIND_DRAW_BUCKET) {
@@ -21142,60 +21023,23 @@ AppWindowFrame(void)
                         B->CornerRadii[CORNER_10] * RoundedCornerAmount,
                         B->CornerRadii[CORNER_11] * RoundedCornerAmount
                     };
+                    r2f32 BVisualRect = Rng(
+                        B->Rect.X0 + B->VisualMargin.X,
+                        B->Rect.Y0 + B->VisualMargin.Y,
+                        B->Rect.X1 - B->VisualMargin.X,
+                        B->Rect.Y1 - B->VisualMargin.Y
+                    );
 
                     if (B->Kind & UI_BOX_KIND_DRAW_BORDER) {
-                        v4f32 BorderColour = B->BorderColour;
-                        r2f32 BBorderRect = Rng(
-                            B->Rect.X0 - 1.0f + B->VisualMargin.X,
-                            B->Rect.Y0 - 1.0f + B->VisualMargin.Y,
-                            B->Rect.X1 + 1.0f - B->VisualMargin.X,
-                            B->Rect.Y1 + 1.0f - B->VisualMargin.Y
-                        );
                         Rect2DInstr* Instruction = DrawRect(
-                            BBorderRect,
-                            BorderColour,
+                            Widen(BVisualRect, 1.0f),
+                            B->BorderColour,
                             0.0f,
                             1.0f,
                             BorderSoftness * 1.0f
                         );
 
                         MemCpyArray(Instruction->CornerRadii, BCornerRadii);
-
-                        if (B->Kind & UI_BOX_KIND_DRAW_BACKGROUND_BLUR) {
-                            v4f32 Lit = BorderColour;
-
-                            Lit.X += (1.0f - Lit.X) * 0.06f;
-                            Lit.Y += (1.0f - Lit.Y) * 0.06f;
-                            Lit.Z += (1.0f - Lit.Z) * 0.06f;
-                            Instruction->Colours[CORNER_00] = Lit;
-                            Instruction->Colours[CORNER_10] = Lit;
-                        }
-
-                        if (B->Kind & UI_BOX_KIND_DRAW_HOT_EFFECTS) {
-                            v4f32 Colour = UIColourFromTagsKeyName(
-                                Box->TagsKey,
-                                "hover"_s8
-                            );
-
-                            if (
-                                B->Key == EMPTY_UI_KEY_VALUE || 
-                                B->Key != UIHotKey()
-                            ) {
-                                Colour.W *= B->Hot;
-                            }
-
-                            Colour.W *= 0.01f;
-
-                            Rect2DInstr* Instruction = DrawRect(
-                                BBorderRect,
-                                Colour,
-                                0.0f,
-                                1.0f,
-                                1.0f
-                            );
-
-                            MemCpyArray(Instruction->CornerRadii, BCornerRadii);
-                        }
                     }
 
                     if (
@@ -21209,7 +21053,7 @@ AppWindowFrame(void)
                         v2f32 FadeLength = Length(B->Rect) * 0.05f;
                         v4f32 FadeColour = DropShadowColour;
 
-                        if (B->Kind * UI_BOX_KIND_DRAW_FADE_TOP) {
+                        if (B->Kind & UI_BOX_KIND_DRAW_FADE_TOP) {
                             f32 T = UIAnimate(
                                 UIKeyFromStr(B->Key, "fade_top"_s8),
                                 1.0f,
@@ -21234,7 +21078,7 @@ AppWindowFrame(void)
                             Instr->Colours[CORNER_11] = Vec(0.0f, 0.0f, 0.0f, 0.0f);
                         }
 
-                        if (B->Kind * UI_BOX_KIND_DRAW_FADE_BOTTOM) {
+                        if (B->Kind & UI_BOX_KIND_DRAW_FADE_BOTTOM) {
                             f32 T = UIAnimate(
                                 UIKeyFromStr(B->Key, "fade_bottom"_s8),
                                 1.0f,
@@ -21259,7 +21103,7 @@ AppWindowFrame(void)
                             Instr->Colours[CORNER_10] = Vec(0.0f, 0.0f, 0.0f, 0.0f);
                         }
 
-                        if (B->Kind * UI_BOX_KIND_DRAW_FADE_LEFT) {
+                        if (B->Kind & UI_BOX_KIND_DRAW_FADE_LEFT) {
                             f32 T = UIAnimate(
                                 UIKeyFromStr(B->Key, "fade_left"_s8),
                                 1.0f,
@@ -21268,7 +21112,7 @@ AppWindowFrame(void)
                             r2f32 Rect = Rng(
                                 B->Rect.X0,
                                 B->Rect.Y0,
-                                B->Rect.X1 + FadeLength.X * T,
+                                B->Rect.X0 + FadeLength.X * T,
                                 B->Rect.Y1
                             );
                             Rect2DInstr* Instr = DrawRect(
@@ -21284,7 +21128,7 @@ AppWindowFrame(void)
                             Instr->Colours[CORNER_10] = Vec(0.0f, 0.0f, 0.0f, 0.0f);
                         }
 
-                        if (B->Kind * UI_BOX_KIND_DRAW_FADE_RIGHT) {
+                        if (B->Kind & UI_BOX_KIND_DRAW_FADE_RIGHT) {
                             f32 T = UIAnimate(
                                 UIKeyFromStr(B->Key, "fade_right"_s8),
                                 1.0f,
@@ -21337,7 +21181,7 @@ AppWindowFrame(void)
                     ) {
                         v4f32 BorderColour = B->BorderColour;
                         r2f32 R = B->Rect;
-                        f32 HalfThickness = 1.0f;
+                        f32 HalfThickness = 0.5f;
                         f32 Softness = 0.0f;
 
                         if (B->Kind & UI_BOX_KIND_DRAW_SIDE_TOP) {
@@ -21414,52 +21258,11 @@ AppWindowFrame(void)
                         Colour.W *= B->FocusHot;
 
                         Rect2DInstr* Instruction = DrawRect(
-                            B->Rect,
+                            BVisualRect,
                             Colour,
                             0.0f,
                             0.0f,
                             0.0f
-                        );
-
-                        MemCpyArray(Instruction->CornerRadii, BCornerRadii);
-                    }
-
-                    if (
-                        B->Kind & UI_BOX_KIND_CLICKABLE && 
-                        !(B->Kind & UI_BOX_KIND_DISABLE_FOCUS_BORDER) &&
-                        B->FocusActive > 0.01f
-                    ) {
-                        r2f32 Rect = B->Rect;
-
-                        if (B->Kind & UI_BOX_KIND_FLOATING) {
-                            Rect = Widen(Rect, 1.0f);
-                            Rect.X0 = MAX(Rect.X0, MIN(WindowRect.X0, B->Rect.X0));
-                            Rect.Y0 = MAX(Rect.Y0, MIN(WindowRect.Y0, B->Rect.Y0));
-                            Rect.X1 = MIN(Rect.X1, MAX(WindowRect.X1, B->Rect.X1));
-                            Rect.Y1 = MIN(Rect.Y1, MAX(WindowRect.Y1, B->Rect.Y1));
-                        }
-
-                        Str8 Extras[] = {
-                            "focus"_s8,
-                            "border"_s8
-                        };
-                        Str8Array ExtrasArray = {
-                            Extras,
-                            ARRAY_COUNT(Extras)
-                        };
-                        v4f32 Colour = UIColourFromTagsKeyExtras(
-                            B->TagsKey,
-                            ExtrasArray
-                        );
-
-                        Colour.W *= B->FocusActive;
-
-                        Rect2DInstr* Instruction = DrawRect(
-                            B->Rect,
-                            Colour,
-                            0.0f,
-                            1.0f,
-                            BorderSoftness * 1.0f
                         );
 
                         MemCpyArray(Instruction->CornerRadii, BCornerRadii);
@@ -21473,7 +21276,7 @@ AppWindowFrame(void)
                             B->Disabled * 0.3f
                         );
                         Rect2DInstr* Instruction = DrawRect(
-                            B->Rect,
+                            BVisualRect,
                             DisabledOverlayColour,
                             0.0f,
                             0.0f,
@@ -21910,9 +21713,6 @@ AppDropDown(
         UIPreferredWidth(UI_PX(WidthPX, 1.0f)) {
             UIPreferredHeight(UI_EM(2.5f, 1.0f)) {
                 UITextAlignment(UI_TEXT_ALIGN_LEFT) {
-                    // NOTE(nc): the entry under the cursor is reported, or 
-                    //         : failing that the entry selected with the 
-                    //         : keyboard.
                     UIKey SelectedKey = GetTLS()->UI_STATE->ContextMenuRoot->DefaultNavFocusHotKey;
                     i64 KeyboardIndex = -1;
 

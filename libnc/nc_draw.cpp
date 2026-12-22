@@ -59,6 +59,8 @@ DPushClip(r2f32 Clip)
     );
 
     Node->V = Clip;
+    Node->RoundClip = Bucket->HeadClip->RoundClip;
+    Node->RoundClipRadii = Bucket->HeadClip->RoundClipRadii;
     SLL_STACK_PUSH(Bucket->HeadClip, Node);
     ++Bucket->StackGeneration;
 
@@ -435,6 +437,8 @@ DrawRect(
         Node->Params.SampleKind = Bucket->HeadTex2DSampleKind->V;
         Node->Params.XForm = Bucket->HeadXForm2D->V;
         Node->Params.Clip = Bucket->HeadClip->V;
+        Node->Params.RoundClip = Bucket->HeadClip->RoundClip;
+        Node->Params.RoundClipRadii = Bucket->HeadClip->RoundClipRadii;
         Node->Params.Transparency = Bucket->HeadTransparency->V;
     }
 
@@ -500,6 +504,8 @@ DrawImage(
         Node->Params.SampleKind = Bucket->HeadTex2DSampleKind->V;
         Node->Params.XForm = Bucket->HeadXForm2D->V;
         Node->Params.Clip = Bucket->HeadClip->V;
+        Node->Params.RoundClip = Bucket->HeadClip->RoundClip;
+        Node->Params.RoundClipRadii = Bucket->HeadClip->RoundClipRadii;
         Node->Params.Transparency = Bucket->HeadTransparency->V;
     }
 
@@ -534,6 +540,8 @@ DrawBlur(r2f32 Rect, f32 BlurSize, f32 CornerRadius)
 
     Params->Rect = Rect;
     Params->Clip = DTopClip();
+    Params->RoundClip = Bucket->HeadClip->RoundClip;
+    Params->RoundClipRadii = Bucket->HeadClip->RoundClipRadii;
     Params->BlurSize = BlurSize;
     Params->CornerRadii[CORNER_00] = CornerRadius;
     Params->CornerRadii[CORNER_01] = CornerRadius;
@@ -666,6 +674,8 @@ DrawSubBucket(DBucket* Bucket)
         );
         r2f32* Rects[2] = {};
         r2f32* PassClip = NULL;
+        r2f32* PassRound = NULL;
+        v4f32* PassRadii = NULL;
 
         switch (DestinationPass->Kind) {
             default: {
@@ -681,6 +691,8 @@ DrawSubBucket(DBucket* Bucket)
                 Rects[0] = &DestinationPass->BlurParams->Rect;
                 Rects[1] = &DestinationPass->BlurParams->Clip;
                 PassClip = &DestinationPass->BlurParams->Clip;
+                PassRound = &DestinationPass->BlurParams->RoundClip;
+                PassRadii = &DestinationPass->BlurParams->RoundClipRadii;
             } break;
 
             case PASS_KIND_CAD: {
@@ -692,6 +704,8 @@ DrawSubBucket(DBucket* Bucket)
                 DestinationPass->CADParams->XForm = XForm * SourcePass->CADParams->XForm;
                 Rects[0] = &DestinationPass->CADParams->Clip;
                 PassClip = &DestinationPass->CADParams->Clip;
+                PassRound = &DestinationPass->CADParams->RoundClip;
+                PassRadii = &DestinationPass->CADParams->RoundClipRadii;
             } break;
 
             case PASS_KIND_UI: {
@@ -743,6 +757,23 @@ DrawSubBucket(DBucket* Bucket)
                             ? Intersect(DestinationClip, *Clip)
                             : DestinationClip;
                     }
+
+                    r2f32* Round = &DestinationGroupNode->Params.RoundClip;
+                    v4f32* Radii = &DestinationGroupNode->Params.RoundClipRadii;
+
+                    if (Radii->X + Radii->Y + Radii->Z + Radii->W > 0.0f) {
+                        Round->X0 = Round->X0 * XForm.V[0][0] + XForm.V[2][0];
+                        Round->Y0 = Round->Y0 * XForm.V[1][1] + XForm.V[2][1];
+                        Round->X1 = Round->X1 * XForm.V[0][0] + XForm.V[2][0];
+                        Round->Y1 = Round->Y1 * XForm.V[1][1] + XForm.V[2][1];
+                        Radii->X *= XForm.V[0][0];
+                        Radii->Y *= XForm.V[0][0];
+                        Radii->Z *= XForm.V[0][0];
+                        Radii->W *= XForm.V[0][0];
+                    } else {
+                        *Round = Destination->HeadClip->RoundClip;
+                        *Radii = Destination->HeadClip->RoundClipRadii;
+                    }
                 }
             } break;
         }
@@ -777,6 +808,24 @@ DrawSubBucket(DBucket* Bucket)
             *PassClip = PassClipIsSet
                 ? Intersect(DestinationClip, *PassClip)
                 : DestinationClip;
+        }
+
+        if (PassRound) {
+            if (
+                PassRadii->X + PassRadii->Y + PassRadii->Z + PassRadii->W > 0.0f
+            ) {
+                PassRound->X0 = PassRound->X0 * XForm.V[0][0] + XForm.V[2][0];
+                PassRound->Y0 = PassRound->Y0 * XForm.V[1][1] + XForm.V[2][1];
+                PassRound->X1 = PassRound->X1 * XForm.V[0][0] + XForm.V[2][0];
+                PassRound->Y1 = PassRound->Y1 * XForm.V[1][1] + XForm.V[2][1];
+                PassRadii->X *= XForm.V[0][0];
+                PassRadii->Y *= XForm.V[0][0];
+                PassRadii->Z *= XForm.V[0][0];
+                PassRadii->W *= XForm.V[0][0];
+            } else {
+                *PassRound = Destination->HeadClip->RoundClip;
+                *PassRadii = Destination->HeadClip->RoundClipRadii;
+            }
         }
     }
 }
@@ -1123,6 +1172,8 @@ DrawCADBegin(r2f32 ViewPort, m3f32 View, m3f32 Projection)
     Params->View = View;
     Params->Projection = Projection;
     Params->XForm = View;
+    Params->RoundClip = Bucket->HeadClip->RoundClip;
+    Params->RoundClipRadii = Bucket->HeadClip->RoundClipRadii;
 
     return Params;
 }

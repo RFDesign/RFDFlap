@@ -185,6 +185,8 @@ struct RendBatch2DParams {
     RendTex2DSampleKind SampleKind;
     m3f32               XForm;
     r2f32               Clip;
+    r2f32               RoundClip;
+    v4f32               RoundClipRadii;
     f32                 Transparency;
 };
 
@@ -229,6 +231,8 @@ struct RendPassUIParams {
 struct RendPassBlurParams {
     r2f32 Rect;
     r2f32 Clip;
+    r2f32 RoundClip;
+    v4f32 RoundClipRadii;
     f32   BlurSize;
     f32   CornerRadii[CORNER_COUNT];
 };
@@ -247,6 +251,8 @@ struct RendPassCADParams {
     m3f32         Projection;
     m3f32         XForm;
     r2f32         Clip;
+    r2f32         RoundClip;
+    v4f32         RoundClipRadii;
     RendBatchList Triangles;
     RendBatchList Arcs;
     RendBatchList Ribbons;

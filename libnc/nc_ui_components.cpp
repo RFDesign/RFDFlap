@@ -1672,95 +1672,67 @@ UIScrollBar(
     r1i64 IndexRange, 
     i64 ViewNumIndices
 ) {
+    if (IndexRange.Min == IndexRange.Max) {
+        UIBuildBoxFromKey(0, {});
+
+        return Point;
+    }
+
     UIPushTag("scroll_bar"_s8);
-    UIPushFontSize(UITailFontSize() * 0.65f);
 
     i64 IndexRangeDim = MAX(Length(IndexRange), 1);
-    UIBoxKind DisabledKind = 0;
-
-    if (IndexRange.Min == IndexRange.Max)
-        DisabledKind |= UI_BOX_KIND_DISABLED;
-
     f32 ScrollerFrac = CLAMP(
         0.05f,
-        (f32)((f64) MAX(ViewNumIndices, 1) / (f64) IndexRangeDim),
+        (f32) ((f64) MAX(ViewNumIndices, 1) / (f64) IndexRangeDim),
         1.0f
     );
-f32 ScrollFrac = (f32)((f64)(Point.Index - IndexRange.Min) / (f64) IndexRangeDim);
-f32 BeforeFrac = (1.0f - ScrollerFrac) * ScrollFrac;
-f32 AfterFrac  = (1.0f - ScrollerFrac) - BeforeFrac;
+    f32 ScrollFrac = (f32) ((f64) (Point.Index - IndexRange.Min) / (f64) IndexRangeDim);
+    f32 BeforeFrac = (1.0f - ScrollerFrac) * ScrollFrac;
+    f32 AfterFrac = (1.0f - ScrollerFrac) - BeforeFrac;
 
     UISetNextPreferredSize(FLIP_AXIS(Axis), OffsetAxisSize);
     UISetNextChildLayoutAxis(Axis);
 
-    UIBox* ContainerBox = UIBuildBoxFromKey(UI_BOX_KIND_DRAW_BORDER, {});
-    UISignal MinScrollSig = {};
-
-    UIParent(ContainerBox) {
-        UIPreferredSize(Axis, OffsetAxisSize) {
-            UIFlags(UI_BOX_KIND_DRAW_BORDER | DisabledKind) {
-                UITextAlignment(UI_TEXT_ALIGN_CENTRE) {
-                    UIFont(UIIconFont()) {
-                        Str8 ArrowString = UIIconStringFromIconKind((Axis == AXIS_2D_X) ? UI_ICON_KIND_LEFT_ARROW : UI_ICON_KIND_UP_ARROW);
-
-                        MinScrollSig = UIButton("%S##_min_scroll_%i", PRINT_STR(ArrowString), Axis);
-                    }
-                }
-            }
-        }
-    }
-
+    UIBox* ScrollAreaBox = UIBuildBoxFromStrFmt(0, (char*) "##_scroll_area_%i", Axis);
+    UIBox* ScrollerBox = EMPTY_UI_BOX_VALUE;
     UISignal SpaceBeforeSig = {};
     UISignal SpaceAfterSig = {};
     UISignal ScrollerSig = {};
-    UIBox* ScrollAreaBox = EMPTY_UI_BOX_VALUE;
-    UIBox* ScrollerBox = EMPTY_UI_BOX_VALUE;
 
-    UIParent(ContainerBox) {
-        UISetNextPreferredSize(Axis, UI_PERCENT(1, 0));
-        UISetNextChildLayoutAxis(Axis);
-        ScrollAreaBox = UIBuildBoxFromStrFmt(0, (char*) "##_scroll_area_%i", Axis);
+    UIParent(ScrollAreaBox) {
+        UISetNextPreferredSize(Axis, UI_PERCENT(BeforeFrac, 0));
 
-        UIParent(ScrollAreaBox) {
-            if (IndexRange.Max != IndexRange.Min) {
-                UISetNextPreferredSize(Axis, UI_PERCENT(BeforeFrac, 0));
+        UIBox* SpaceBeforeBox = UIBuildBoxFromStrFmt(UI_BOX_KIND_CLICKABLE, (char*) "##scroll_area_before");
 
-                UIBox* SpaceBeforeBox = UIBuildBoxFromStrFmt(UI_BOX_KIND_CLICKABLE, (char*) "##scroll_area_before");
+        SpaceBeforeSig = UISignalFromBox(SpaceBeforeBox);
 
-                SpaceBeforeSig = UISignalFromBox(SpaceBeforeBox);
-            }
+        UISetNextPreferredSize(Axis, UI_PERCENT(ScrollerFrac, 0));
 
-            UIFlags(DisabledKind) {
-                UIPreferredSize(Axis, UI_PERCENT(ScrollerFrac, 0)) {
-                    ScrollerSig = UIButton((char*) "##_scroller_%i", Axis);
-                    ScrollerBox = ScrollerSig.Box;
-                }
-            }
+        if (Axis == AXIS_2D_Y)
+            UISetNextVisualMarginX(FloorF32(OffsetAxisSize.Value * 0.25f));
+        else
+            UISetNextVisualMarginY(FloorF32(OffsetAxisSize.Value * 0.25f));
 
-            if (IndexRange.Max != IndexRange.Min) {
-                UISetNextPreferredSize(Axis, UI_PERCENT(AfterFrac, 0));
-
-                UIBox* SpaceAfterBox = UIBuildBoxFromStrFmt(UI_BOX_KIND_CLICKABLE, (char*) "##scroll_area_after");
-
-                SpaceAfterSig = UISignalFromBox(SpaceAfterBox);
-            }
+        UICornerRadius(OffsetAxisSize.Value * 0.25f) {
+            ScrollerBox = UIBuildBoxFromStrFmt(
+                (
+                    UI_BOX_KIND_CLICKABLE |
+                    UI_BOX_KIND_DRAW_BACKGROUND |
+                    UI_BOX_KIND_DRAW_HOT_EFFECTS |
+                    UI_BOX_KIND_DRAW_ACTIVE_EFFECTS
+                ),
+                (char*) "##_scroller_%i",
+                Axis
+            );
         }
-    }
 
-    UISignal MaxScrollSig = {};
+        ScrollerSig = UISignalFromBox(ScrollerBox);
 
-    UIParent(ContainerBox) {
-        UIPreferredSize(Axis, OffsetAxisSize) {
-            UIFlags(UI_BOX_KIND_DRAW_BORDER | DisabledKind) {
-                UITextAlignment(UI_TEXT_ALIGN_CENTRE) {
-                    UIFont(UIIconFont()) {
-                        Str8 ArrowString = UIIconStringFromIconKind((Axis == AXIS_2D_X) ? UI_ICON_KIND_RIGHT_ARROW : UI_ICON_KIND_DOWN_ARROW);
+        UISetNextPreferredSize(Axis, UI_PERCENT(AfterFrac, 0));
 
-                        MaxScrollSig = UIButton("%S##_max_scroll_%i", PRINT_STR(ArrowString), Axis);
-                    }
-                }
-            }
-        }
+        UIBox* SpaceAfterBox = UIBuildBoxFromStrFmt(UI_BOX_KIND_CLICKABLE, (char*) "##scroll_area_after");
+
+        SpaceAfterSig = UISignalFromBox(SpaceAfterBox);
     }
 
     UIScrollPoint NewPoint = Point;
@@ -1771,6 +1743,8 @@ f32 AfterFrac  = (1.0f - ScrollerFrac) - BeforeFrac;
     };
 
     if (UI_DRAGGING(ScrollerSig)) {
+        ScrollerBox->Transparency = 0.0f;
+
         if (UI_PRESSED(ScrollerSig)) {
             UIScrollBarDragData DragData = {
                 Point,
@@ -1791,21 +1765,20 @@ f32 AfterFrac  = (1.0f - ScrollerFrac) - BeforeFrac;
         NewPoint.Offset = 0.0f;
     }
 
-    if (UI_DRAGGING(MinScrollSig) || UI_DRAGGING(SpaceBeforeSig)) {
+    if (UI_DRAGGING(SpaceBeforeSig)) {
         i64 NewIndex = NewPoint.Index - 1;
 
         NewIndex = CLAMP(IndexRange.Min, NewIndex, IndexRange.Max);
         UIScrollPointTargetIndex(&NewPoint, NewIndex);
     }
 
-    if (UI_DRAGGING(MaxScrollSig) || UI_DRAGGING(SpaceAfterSig)) {
+    if (UI_DRAGGING(SpaceAfterSig)) {
         i64 NewIndex = NewPoint.Index + 1;
 
         NewIndex = CLAMP(IndexRange.Min, NewIndex, IndexRange.Max);
         UIScrollPointTargetIndex(&NewPoint, NewIndex);
     }
 
-    UIPopFontSize();
     UIPopTag();
 
     return NewPoint;
@@ -1935,7 +1908,7 @@ UIScrollListBegin(
     VisibleRowRangePosition.Min = Clamp(Params->ItemRange, VisibleRowRangePosition.Min);
     VisibleRowRangePosition.Max = Clamp(Params->ItemRange, VisibleRowRangePosition.Max);
     *VisibleRowRange = VisibleRowRangePosition;
-    GetTLS()->UIScrollListScrollBarDimensionsPX = UITailFontSize() * 1.5f;
+    GetTLS()->UIScrollListScrollBarDimensionsPX = FloorF32(UITailFontSize() * 0.6f);
     GetTLS()->UIScrollListScrollPointPtr = ScrollPoint;
     GetTLS()->UIScrollListDimensionsPX = Params->DimensionsPX;
     GetTLS()->UIScrollListScrollIndexRange = *(r1u64*) &ScrollRowIndexRange;
@@ -1981,16 +1954,27 @@ UIScrollListBegin(
 
     UIParent(ContainerBox) {
         UIFocus(UI_FOCUS_KIND_NULL) {
-            UISetNextFixedWidth(GetTLS()->UIScrollListScrollBarDimensionsPX);
-            UISetNextFixedHeight(GetTLS()->UIScrollListDimensionsPX.Y);
+            r2f32 HoverRect = ScrollableContainerBox->Rect;
 
-            *GetTLS()->UIScrollListScrollPointPtr = UIScrollBar(
-                AXIS_2D_Y,
-                UI_PX(GetTLS()->UIScrollListScrollBarDimensionsPX, 1.0f),
-                *GetTLS()->UIScrollListScrollPointPtr,
-                ScrollRowIndexRange,
-                NumPossibleVisibleRows
+            HoverRect.X1 += GetTLS()->UIScrollListScrollBarDimensionsPX;
+
+            f32 HoverT = UIAnimate(
+                UIKeyFromStr(ScrollableContainerBox->Key, "scroll_bar_hover"_s8),
+                (f32) InRange(HoverRect, UIMouse())
             );
+
+            UITransparency(1.0f - (1.0f - UIHeadTransparency()) * HoverT) {
+                UISetNextFixedWidth(GetTLS()->UIScrollListScrollBarDimensionsPX);
+                UISetNextFixedHeight(GetTLS()->UIScrollListDimensionsPX.Y);
+
+                *GetTLS()->UIScrollListScrollPointPtr = UIScrollBar(
+                    AXIS_2D_Y,
+                    UI_PX(GetTLS()->UIScrollListScrollBarDimensionsPX, 1.0f),
+                    *GetTLS()->UIScrollListScrollPointPtr,
+                    ScrollRowIndexRange,
+                    NumPossibleVisibleRows
+                );
+            }
         }
     }
 

@@ -51,6 +51,25 @@ global OGLAttribute OGL_SINGLE_COLOUR_OUTPUT_ATTRIBUTES[] = {
 };
 
 EXTERN_C_LINK_BEGIN
+#define OGL_ROUND_CLIP_SOURCE                                                                                                                    \
+    "uniform vec4 u_clip_rect_px;\n"                                                                                                             \
+    "uniform vec4 u_clip_radii_px;\n"                                                                                                            \
+    "\n"                                                                                                                                         \
+    "float round_clip()\n"                                                                                                                       \
+    "{\n"                                                                                                                                        \
+    "  if(u_clip_radii_px.x + u_clip_radii_px.y + u_clip_radii_px.z + u_clip_radii_px.w <= 0.0)\n"                                               \
+    "  {\n"                                                                                                                                      \
+    "    return 1.0;\n"                                                                                                                          \
+    "  }\n"                                                                                                                                      \
+    "  vec2 half_size = (u_clip_rect_px.zw - u_clip_rect_px.xy) * 0.5;\n"                                                                        \
+    "  vec2 pos = gl_FragCoord.xy - (u_clip_rect_px.xy + half_size);\n"                                                                          \
+    "  float r = pos.x < 0.0 ? (pos.y < 0.0 ? u_clip_radii_px.y : u_clip_radii_px.x) : (pos.y < 0.0 ? u_clip_radii_px.w : u_clip_radii_px.z);\n" \
+    "  vec2 q = abs(pos) - half_size + r;\n"                                                                                                     \
+    "  float d = length(max(q, 0.0)) + min(max(q.x, q.y), 0.0) - r;\n"                                                                           \
+    "  return 1.0 - smoothstep(-0.5, 0.5, d);\n"                                                                                                 \
+    "}\n"                                                                                                                                        \
+    "\n"
+
 global Str8 OGL_RECT_VSHADER_SOURCE = Str8Lit(
     ""
     "\n"
@@ -143,6 +162,7 @@ global Str8 OGL_RECT_PSHADER_SOURCE = Str8Lit(
     "in float v2p_omit_texture;\n"
     "\n"
     "out vec4 final_colour;\n"
+    OGL_ROUND_CLIP_SOURCE
     "\n"
     "uniform float u_opacity;\n"
     "uniform sampler2D u_tex_colour;\n"
@@ -207,6 +227,7 @@ global Str8 OGL_RECT_PSHADER_SOURCE = Str8Lit(
     "  final_colour.a *= u_opacity;\n"
     "  final_colour.a *= corner_sdf_t;\n"
     "  final_colour.a *= border_sdf_t;\n"
+    "  final_colour.a *= round_clip();\n"
     "}\n"
     ""
 );
@@ -268,6 +289,7 @@ global Str8 OGL_BLUR_PSHADER_SOURCE = Str8Lit(
     "in float corner_radius;\n"
     "\n"
     "out vec4 final_colour;\n"
+    OGL_ROUND_CLIP_SOURCE
     "\n"
     "float rect_sdf(vec2 sample_pos, vec2 rect_half_size, float r)\n"
     "{\n"
@@ -308,6 +330,10 @@ global Str8 OGL_BLUR_PSHADER_SOURCE = Str8Lit(
     "    discard;\n"
     "  }\n"
     "  \n"
+    "  if(round_clip() < 0.5)\n"
+    "  {\n"
+    "    discard;\n"
+    "  }\n"
     "  final_colour = vec4(colour, 1.f);\n"
     "}\n"
     ""
@@ -381,6 +407,7 @@ global Str8 OGL_CAD_LINE_PSHADER_SOURCE = Str8Lit(
     "flat in vec4 v2p_tint;\n"
     "\n"
     "out vec4 final_colour;\n"
+    OGL_ROUND_CLIP_SOURCE
     "\n"
     "uniform float u_opacity;\n"
     "\n"
@@ -489,6 +516,7 @@ global Str8 OGL_CAD_ARC_PSHADER_SOURCE = Str8Lit(
     "flat in vec4 v2p_tint;\n"
     "\n"
     "out vec4 final_colour;\n"
+    OGL_ROUND_CLIP_SOURCE
     "\n"
     "uniform float u_opacity;\n"
     "\n"
@@ -521,7 +549,7 @@ global Str8 OGL_CAD_ARC_PSHADER_SOURCE = Str8Lit(
     "  }\n"
     "  \n"
     "  final_colour = v2p_tint;\n"
-    "  final_colour.a *= cov * u_opacity;\n"
+    "  final_colour.a *= cov * u_opacity * round_clip();\n"
     "}\n"
     ""
 );
@@ -562,13 +590,14 @@ global Str8 OGL_CAD_TRIANGLE_PSHADER_SOURCE = Str8Lit(
     "in vec4 v2p_tint;\n"
     "\n"
     "out vec4 final_colour;\n"
+    OGL_ROUND_CLIP_SOURCE
     "\n"
     "uniform float u_opacity;\n"
     "\n"
     "void main(void)\n"
     "{\n"
     "  final_colour = v2p_tint;\n"
-    "  final_colour.a *= u_opacity;\n"
+    "  final_colour.a *= u_opacity * round_clip();\n"
     "}\n"
     ""
 );
@@ -642,6 +671,7 @@ global Str8 OGL_CAD_RIBBON_PSHADER_SOURCE = Str8Lit(
     "flat in vec4 v2p_tint;\n"
     "\n"
     "out vec4 final_colour;\n"
+    OGL_ROUND_CLIP_SOURCE
     "\n"
     "uniform float u_opacity;\n"
     "\n"
@@ -659,7 +689,7 @@ global Str8 OGL_CAD_RIBBON_PSHADER_SOURCE = Str8Lit(
     "  }\n"
     "  \n"
     "  final_colour = v2p_tint;\n"
-    "  final_colour.a *= cov * u_opacity;\n"
+    "  final_colour.a *= cov * u_opacity * round_clip();\n"
     "}\n"
     ""
 );
@@ -1732,6 +1762,24 @@ RendSubmitWindow(
                                         0,
                                         &BatchParams->XForm.V[0][0]
                                     );
+                                    glUniform4f(
+                                        glGetUniformLocation(
+                                            Shader,
+                                            "u_clip_rect_px"
+                                        ),
+                                        BatchParams->RoundClip.X0,
+                                        ViewPortRectLength.Y - BatchParams->RoundClip.Y1,
+                                        BatchParams->RoundClip.X1,
+                                        ViewPortRectLength.Y - BatchParams->RoundClip.Y0
+                                    );
+                                    glUniform4fv(
+                                        glGetUniformLocation(
+                                            Shader,
+                                            "u_clip_radii_px"
+                                        ),
+                                        1,
+                                        BatchParams->RoundClipRadii.V
+                                    );
                                 }
 
                                 if (
@@ -1861,6 +1909,24 @@ RendSubmitWindow(
                             ), 
                             ARRAY_COUNT(Kernel), 
                             (f32*) &Kernel[0]
+                        );
+                        glUniform4f(
+                            glGetUniformLocation(
+                                Shader,
+                                "u_clip_rect_px"
+                            ),
+                            Params->RoundClip.X0,
+                            ViewPortRectLength.Y - Params->RoundClip.Y1,
+                            Params->RoundClip.X1,
+                            ViewPortRectLength.Y - Params->RoundClip.Y0
+                        );
+                        glUniform4fv(
+                            glGetUniformLocation(
+                                Shader,
+                                "u_clip_radii_px"
+                            ),
+                            1,
+                            Params->RoundClipRadii.V
                         );
                         glActiveTexture(GL_TEXTURE0);
 
@@ -2118,6 +2184,24 @@ RendSubmitWindow(
                                         0,
                                         &Params->XForm.V[0][0]
                                     );
+                                glUniform4f(
+                                    glGetUniformLocation(
+                                        Shader,
+                                        "u_clip_rect_px"
+                                    ),
+                                    Params->RoundClip.X0,
+                                    ViewPortRectLength.Y - Params->RoundClip.Y1,
+                                    Params->RoundClip.X1,
+                                    ViewPortRectLength.Y - Params->RoundClip.Y0
+                                );
+                                glUniform4fv(
+                                    glGetUniformLocation(
+                                        Shader,
+                                        "u_clip_radii_px"
+                                    ),
+                                    1,
+                                    Params->RoundClipRadii.V
+                                );
                                 }
 
                                 glDrawArraysInstanced(

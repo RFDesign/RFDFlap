@@ -6,6 +6,25 @@
 #include "dx11_render.h"
 
 EXTERN_C_LINK_BEGIN
+#define DX11_ROUND_CLIP_SOURCE                                                                                              \
+    "float\n"                                                                                                               \
+    "RoundClip(float2 PixelPos)\n"                                                                                          \
+    "{\n"                                                                                                                   \
+    "   if (ClipRadiiPX.x + ClipRadiiPX.y + ClipRadiiPX.z + ClipRadiiPX.w <= 0)\n"                                          \
+    "       return 1;\n"                                                                                                    \
+    "\n"                                                                                                                    \
+    "   float2 HalfSize = (ClipRectPX.zw - ClipRectPX.xy) * 0.5f;\n"                                                        \
+    "   float2 Pos = PixelPos - (ClipRectPX.xy + HalfSize);\n"                                                              \
+    "   float R = Pos.x < 0 ? (Pos.y < 0 ? ClipRadiiPX.x : ClipRadiiPX.y) : (Pos.y < 0 ? ClipRadiiPX.z : ClipRadiiPX.w);\n" \
+    "   float2 Q = abs(Pos) - HalfSize + R;\n"                                                                              \
+    "   float2 O = max(Q, 0);\n"                                                                                            \
+    "   float Circle = saturate(2 * R / max(min(HalfSize.x, HalfSize.y), 0.001f) - 1);\n"                                   \
+    "   float D = lerp(sqrt(length(O * O)), length(O), Circle) + min(max(Q.x, Q.y), 0) - R;\n"                              \
+    "\n"                                                                                                                    \
+    "   return 1 - smoothstep(-0.5f, 0.5f, D);\n"                                                                           \
+    "}\n"                                                                                                                   \
+    "\n"
+
 global readonly Str8 DX11_RECT_SHADER_SOURCE = Str8Lit(
     ""
     "\n"
@@ -16,8 +35,11 @@ global readonly Str8 DX11_RECT_SHADER_SOURCE = Str8Lit(
     "             float2   TextureT2DSizePX;\n"
     "   row_major float3x3 XForm;\n"
     "             float2   XFormScale;\n"
+    "             float4   ClipRectPX;\n"
+    "             float4   ClipRadiiPX;\n"
     "};\n"
     "\n"
+    DX11_ROUND_CLIP_SOURCE
     "struct CPU2Vertex {\n"
     "   float4 DstRectPX     : POS;\n"
     "   float4 SrcRectPX     : TEX;\n"
@@ -179,6 +201,7 @@ global readonly Str8 DX11_RECT_SHADER_SOURCE = Str8Lit(
     "   FinalColour.a *= Opacity;\n"
     "   FinalColour.a *= CornerSDFT;\n"
     "   FinalColour.a *= BorderSDFT;\n"
+    "   FinalColour.a *= RoundClip(Vert2Pixel.Position.xy);\n"
     "\n"
     "   return FinalColour;\n"
     "}\n"
@@ -193,8 +216,11 @@ global readonly Str8 DX11_BLUR_SHADER_SOURCE = Str8Lit(
     "   float2 Direction;\n"
     "   float2 ViewportSize;\n"
     "   uint   BlurCount;\n"
+    "   float4 ClipRectPX;\n"
+    "   float4 ClipRadiiPX;\n"
     "}\n"
     "\n"
+    DX11_ROUND_CLIP_SOURCE
     "cbuffer Kernel : register(b1) {\n"
     "   float4 Kernel[32];\n"
     "}\n"
@@ -295,6 +321,9 @@ global readonly Str8 DX11_BLUR_SHADER_SOURCE = Str8Lit(
     "   // weight output color by sdf\n"
     "   // this is doing alpha testing, leave blurring only where mostly opaque pixels are\n"
     "   if (CornerSDFT < 0.9f)\n"
+    "       discard;\n"
+    "\n"
+    "   if (RoundClip(V2P.Position.xy) < 0.5f)\n"
     "       discard;\n"
     "\n"
     "   return float4(Colour, 1.0f);\n"
@@ -400,8 +429,11 @@ global readonly Str8 DX11_CAD_LINE_SHADER_SOURCE = Str8Lit(
     "             float    Opacity;\n"
     "             float    XFormScale;\n"
     "   row_major float3x3 XForm;\n"
+    "             float4   ClipRectPX;\n"
+    "             float4   ClipRadiiPX;\n"
     "};\n"
     "\n"
+    DX11_ROUND_CLIP_SOURCE
     "struct CPU2Vertex {\n"
     "   float4 P0P1   : POS;\n"
     "   float4 Colour : COL;\n"
@@ -499,8 +531,11 @@ global readonly Str8 DX11_CAD_ARC_SHADER_SOURCE = Str8Lit(
     "             float    Opacity;\n"
     "             float    XFormScale;\n"
     "   row_major float3x3 XForm;\n"
+    "             float4   ClipRectPX;\n"
+    "             float4   ClipRadiiPX;\n"
     "};\n"
     "\n"
+    DX11_ROUND_CLIP_SOURCE
     "struct CPU2Vertex {\n"
     "   float4 CenRadThk : ARC0;\n"
     "   float4 Colour    : COL;\n"
@@ -572,7 +607,7 @@ global readonly Str8 DX11_CAD_ARC_SHADER_SOURCE = Str8Lit(
     "   cov *= angMask;\n"
     "   if (cov < 0.001f) discard;\n"
     "   float4 C = In.Tint;\n"
-    "   C.a *= cov * Opacity;\n"
+    "   C.a *= cov * Opacity * RoundClip(In.Position.xy);\n"
     "   return C;\n"
     "}\n"
 );
@@ -584,8 +619,11 @@ global readonly Str8 DX11_CAD_TRIANGLE_SHADER_SOURCE = Str8Lit(
     "             float    Opacity;\n"
     "             float    XFormScale;\n"
     "   row_major float3x3 XForm;\n"
+    "             float4   ClipRectPX;\n"
+    "             float4   ClipRadiiPX;\n"
     "};\n"
     "\n"
+    DX11_ROUND_CLIP_SOURCE
     "struct CPU2Vertex {\n"
     "   float4 P0P1   : POS;\n"
     "   float4 P2     : POS2;\n"
@@ -614,7 +652,7 @@ global readonly Str8 DX11_CAD_TRIANGLE_SHADER_SOURCE = Str8Lit(
     "ps_main(Vertex2Pixel In) : SV_TARGET\n"
     "{\n"
     "   float4 C = In.Tint;\n"
-    "   C.a *= Opacity;\n"
+    "   C.a *= Opacity * RoundClip(In.Position.xy);\n"
     "   return C;\n"
     "}\n"
 );
@@ -626,8 +664,11 @@ global readonly Str8 DX11_CAD_RIBBON_SHADER_SOURCE = Str8Lit(
     "             float    Opacity;\n"
     "             float    XFormScale;\n"
     "   row_major float3x3 XForm;\n"
+    "             float4   ClipRectPX;\n"
+    "             float4   ClipRadiiPX;\n"
     "};\n"
     "\n"
+    DX11_ROUND_CLIP_SOURCE
     "struct CPU2Vertex {\n"
     "   float4 Points : POS;\n"  // x0, top0, x1, top1
     "   float4 Colour : COL;\n"
@@ -698,7 +739,7 @@ global readonly Str8 DX11_CAD_RIBBON_SHADER_SOURCE = Str8Lit(
     "   float  cov = 1.0f - smoothstep(In.HalfThk - In.SoftPX, In.HalfThk + In.SoftPX, dist);\n"
     "   if (cov < 0.001f) discard;\n"
     "   float4 C = In.Tint;\n"
-    "   C.a *= cov * Opacity;\n"
+    "   C.a *= cov * Opacity * RoundClip(In.Position.xy);\n"
     "   return C;\n"
     "}\n"
 );
@@ -2842,6 +2883,8 @@ RendSubmitWindow(Handle WindowHandle, RendHandle Renderer, RendPassList* Passes)
 
                                 Uniforms.XFormScale.X = Length(XFormCol0);
                                 Uniforms.XFormScale.Y = Length(XFormCol1);
+                                Uniforms.ClipRect = GroupParams->RoundClip;
+                                Uniforms.ClipRadii = GroupParams->RoundClipRadii;
                             }
 
                             {
@@ -3135,6 +3178,10 @@ RendSubmitWindow(Handle WindowHandle, RendHandle Renderer, RendPassList* Passes)
                                 Uniforms.Passes[AXIS_2D_Y].CornerRadii.V,
                                 Params->CornerRadii
                             );
+                            Uniforms.Passes[AXIS_2D_X].ClipRect = Params->RoundClip;
+                            Uniforms.Passes[AXIS_2D_X].ClipRadii = Params->RoundClipRadii;
+                            Uniforms.Passes[AXIS_2D_Y].ClipRect = Params->RoundClip;
+                            Uniforms.Passes[AXIS_2D_Y].ClipRadii = Params->RoundClipRadii;
 
                             D3D11_MAPPED_SUBRESOURCE SubResource = {};
 
@@ -3651,6 +3698,8 @@ RendSubmitWindow(Handle WindowHandle, RendHandle Renderer, RendPassList* Passes)
                             );
 
                             Uniforms.XFormScale = Length(Col0);
+                            Uniforms.ClipRect = Params->RoundClip;
+                            Uniforms.ClipRadii = Params->RoundClipRadii;
                         }
 
                         {

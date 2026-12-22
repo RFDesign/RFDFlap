@@ -85,32 +85,6 @@ AppFileRecorded(Str8 Path)
     }
 }
 
-UI_BOX_CUSTOM_DRAW(AppWatchRowExtrasCustomDraw)
-{
-    AppWatchRowExtrasDrawData* DrawData = (AppWatchRowExtrasDrawData*) UserData;
-
-    if (DrawData->BreaksFromPrev) {
-        DClipScope(Intersect(DTopClip(), Box->Rect)) {
-            v4f32 ShadowColour = UIColourFromName("drop_shadow"_s8);
-            Rect2DInstr* Instr = DrawRect(
-                Rng(
-                    Box->Rect.X0,
-                    Box->Rect.Y0,
-                    Box->Rect.X1,
-                    (Box->Rect.Y0 + Box->Rect.Y1) / 2
-                ),
-                ShadowColour,
-                0.0f,
-                0.0f,
-                0.0f
-            );
-
-            Instr->Colours[CORNER_01]  = Vec(0.0f, 0.0f, 0.0f, 0.0f);
-            Instr->Colours[CORNER_11]  = Vec(0.0f, 0.0f, 0.0f, 0.0f);
-        }
-    }
-}
-
 void
 AppViewUI(r2f32 Rect)
 {
@@ -1913,7 +1887,7 @@ AppViewUI(r2f32 Rect)
                             PROFILE(WatchViewBuildUITimer) {
                                 v2f32 RectLength = Length(Rect);
                                 f32 ContentsWidthPX = (
-                                    RectLength.X - FloorF32(UITailFontSize() * 1.5f)
+                                    RectLength.X - FloorF32(UITailFontSize() * 0.6f)
                                 );
                                 r1i64 VisibleRowRange = {};
                                 UIScrollListParameters ScrollParams = {};
@@ -2070,6 +2044,12 @@ AppViewUI(r2f32 Rect)
                                                                         );
                                                                         UISignal Sig = UISignalFromBox(Box);
 
+                                                                        if (UI_HOVERING(Sig) || UI_DRAGGING(Sig)) {
+                                                                            Box->Kind |= UI_BOX_KIND_DRAW_BACKGROUND;
+                                                                            Box->BackgroundColour = Box->BorderColour;
+                                                                            Box->VisualMargin.X = UIHeadFontSize() * 0.4f - 0.5f;
+                                                                        }
+
                                                                         if (UI_DRAGGING(Sig)) {
                                                                             struct DragData {
                                                                                 f32 MinPct;
@@ -2192,6 +2172,7 @@ AppViewUI(r2f32 Rect)
                                                     u64 LocalRowIndex = 0;
                                                     u64 GlobalRowIndex = Rows.CountBeforeSemantic;
                                                     AppWatchRowInfo LastRowInfo = {};
+                                                    UIBox* HotBox = UIBoxFromKey(UIHotKey());
 
                                                     for (
                                                         EVWindowedRowNode* RowNode = Rows.Head;
@@ -2266,22 +2247,30 @@ AppViewUI(r2f32 Rect)
                                                         UISetNextFocusHot(RowSelected ? UI_FOCUS_KIND_ON : UI_FOCUS_KIND_OFF);
 
                                                         UIBox* RowBox = UIBuildBoxFromStrFmt(
-                                                            (
-                                                                RowFlags |
-                                                                (RowNode->Next ? 0 : UI_BOX_KIND_DRAW_SIDE_BOTTOM) |
-                                                                UI_BOX_KIND_CLICKABLE
-                                                            ),
+                                                            RowFlags | UI_BOX_KIND_CLICKABLE,
                                                             "row_%llx",
                                                             RowHash
                                                         );
-                                                        AppWatchRowExtrasDrawData* RowDrawData = ArenaPushArrayZero(
-                                                            UIBuildMemPool(),
-                                                            AppWatchRowExtrasDrawData,
-                                                            1
-                                                        );
 
-                                                        RowDrawData->BreaksFromPrev = !RowMatchesLastRowTopology;
-                                                        UIBoxEquipCustomDraw(RowBox, AppWatchRowExtrasCustomDraw, RowDrawData);
+                                                        for (UIBox* B = HotBox; !IsUIBoxEmpty(B); B = B->Parent) {
+                                                            if (B != RowBox)
+                                                                continue;
+
+                                                            v4f32 HoverColour = UIColourFromName("hover"_s8);
+                                                            f32 HoverT = HoverColour.W * 0.1f;
+
+                                                            if (RowBox->Kind & UI_BOX_KIND_DRAW_BACKGROUND) {
+                                                                RowBox->BackgroundColour.X += (HoverColour.X - RowBox->BackgroundColour.X) * HoverT;
+                                                                RowBox->BackgroundColour.Y += (HoverColour.Y - RowBox->BackgroundColour.Y) * HoverT;
+                                                                RowBox->BackgroundColour.Z += (HoverColour.Z - RowBox->BackgroundColour.Z) * HoverT;
+                                                            } else {
+                                                                RowBox->Kind |= UI_BOX_KIND_DRAW_BACKGROUND;
+                                                                RowBox->BackgroundColour = HoverColour;
+                                                                RowBox->BackgroundColour.W = HoverT;
+                                                            }
+
+                                                            break;
+                                                        }
 
                                                         AppRegistersScope() {
                                                             UIParent(RowBox) {
@@ -2297,7 +2286,7 @@ AppViewUI(r2f32 Rect)
                                                                         UIPushTag("weak"_s8);
 
                                                                     f32 CellWidthPX = Cell->PX + Cell->Percent * (
-                                                                        Length(Rect).X - FloorF32(UIHeadFontSize() * 1.5f)
+                                                                        Length(Rect).X - FloorF32(UIHeadFontSize() * 0.6f)
                                                                     );
                                                                     f32 NextCellXPX = CellXPX + CellWidthPX;
                                                                     f32 CellWidthStrictness = 0.0f;
@@ -2479,7 +2468,7 @@ AppViewUI(r2f32 Rect)
                                                                     UIPreferredWidth(UI_PX(CellWidthPX, CellWidthStrictness)) {
                                                                         UISetNextFixedHeight(FloorF32(Row->VisualSize * RowHeightPX));
                                                                         CellBox = UIBuildBoxFromStrFmt(
-                                                                            UI_BOX_KIND_DRAW_SIDE_LEFT,
+                                                                            0,
                                                                             "cell_%llx_%llx",
                                                                             RowHash,
                                                                             CellID
@@ -2531,15 +2520,31 @@ AppViewUI(r2f32 Rect)
                                                                                                 ) * RowHeightPX
                                                                                             );
 
-                                                                                            UIBox* Box = UIBuildBoxFromStrFmt(
-                                                                                                (
-                                                                                                    UI_BOX_KIND_CLIP |
-                                                                                                    UI_BOX_KIND_CLICKABLE |
-                                                                                                    UI_BOX_KIND_FLOATING_Y
-                                                                                                ),
-                                                                                                "###val_%llx",
-                                                                                                RowHash
-                                                                                            );
+                                                                                            UISetNextCornerRadius00(UIHeadFontSize() * 0.6f);
+                                                                                            UISetNextCornerRadius01(UIHeadFontSize() * 0.6f);
+                                                                                            UISetNextCornerRadius10(UIHeadFontSize() * 0.6f);
+                                                                                            UISetNextCornerRadius11(UIHeadFontSize() * 0.6f);
+                                                                                            UISetNextVisualMarginX(FloorF32(UIHeadFontSize() * 0.3f));
+                                                                                            UISetNextVisualMarginY(FloorF32(UIHeadFontSize() * 0.3f));
+
+                                                                                            UIBox* Box = EMPTY_UI_BOX_VALUE;
+
+                                                                                            UITag("floating"_s8) {
+                                                                                                UITag("alt"_s8) {
+                                                                                                    Box = UIBuildBoxFromStrFmt(
+                                                                                                        (
+                                                                                                            UI_BOX_KIND_CLIP |
+                                                                                                            UI_BOX_KIND_CLICKABLE |
+                                                                                                            UI_BOX_KIND_FLOATING_Y |
+                                                                                                            UI_BOX_KIND_DRAW_BORDER |
+                                                                                                            UI_BOX_KIND_DRAW_BACKGROUND |
+                                                                                                            UI_BOX_KIND_DRAW_BACKGROUND_BLUR
+                                                                                                        ),
+                                                                                                        "###val_%llx",
+                                                                                                        RowHash
+                                                                                                    );
+                                                                                                }
+                                                                                            }
 
                                                                                             UIParent(Box) {
                                                                                                 AppRegistersScope(

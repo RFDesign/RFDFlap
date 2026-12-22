@@ -85,6 +85,8 @@ struct XForm2DNode {
 struct ClipNode {
     ClipNode* Next;
     r2f32     V;
+    r2f32     RoundClip;
+    v4f32     RoundClipRadii;
 };
 
 struct TransparencyNode {

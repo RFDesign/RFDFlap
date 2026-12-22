@@ -2509,6 +2509,7 @@ UIBeginContextMenu(UIKey Key)
             UI_STATE->ContextMenuRoot->Kind |= UI_BOX_KIND_ROUND_CHILDREN_BY_PARENT;
             UI_STATE->ContextMenuRoot->Kind |= UI_BOX_KIND_DRAW_BACKGROUND_BLUR;
             UI_STATE->ContextMenuRoot->Kind |= UI_BOX_KIND_DRAW_BACKGROUND;
+            UI_STATE->ContextMenuRoot->Kind |= UI_BOX_KIND_DRAW_BORDER;
             UI_STATE->ContextMenuRoot->Kind |= UI_BOX_KIND_DISABLE_FOCUS_OVERLAY;
             UI_STATE->ContextMenuRoot->Kind |= UI_BOX_KIND_CLIP;
             UI_STATE->ContextMenuRoot->Kind |= UI_BOX_KIND_CLICKABLE;
@@ -2517,11 +2518,7 @@ UIBeginContextMenu(UIKey Key)
             UI_STATE->ContextMenuRoot->CornerRadii[CORNER_10] = UIHeadFontSize() * 0.25f;
             UI_STATE->ContextMenuRoot->CornerRadii[CORNER_11] = UIHeadFontSize() * 0.25f;
             UI_STATE->ContextMenuRoot->TagsKey = UIHeadTagsKey();
-            UI_STATE->ContextMenuRoot->BlurSize = UIHeadBlurSize();
-
-            if (UI_STATE->ContextMenuRoot->BlurSize <= 0.0f)
-                UI_STATE->ContextMenuRoot->BlurSize = 50.0f;
-
+            UI_STATE->ContextMenuRoot->BlurSize = 50.0f;
             UI_STATE->ContextMenuRoot->TextColour = UIColourFromName("text"_s8);
             UI_STATE->ContextMenuRoot->BackgroundColour = UIColourFromName("background"_s8);
 

@@ -1016,7 +1016,7 @@ AppCodeViewBuild(
         "H"_s8
     ).X;
     v2f32 PanelBoxDim = Length(Rect);
-    f32 ScrollBarDim = FloorF32(MainFontSize * 1.5f);
+    f32 ScrollBarDim = FloorF32(MainFontSize * 0.6f);
     v2f32 CodeAreaDim = Vec(
         PanelBoxDim.X - ScrollBarDim,
         PanelBoxDim.Y - ScrollBarDim
@@ -2065,28 +2065,39 @@ AppCodeViewBuild(
         }
     }
 
-    UISetNextFixedX(0.0f);
-    UISetNextFixedY(CodeAreaDim.Y);
-    UISetNextFixedWidth(PanelBoxDim.X - ScrollBarDim);
-    UISetNextFixedHeight(ScrollBarDim);
-    ScrollPosition.X = UIScrollBar(
-        AXIS_2D_X,
-        UI_PX(ScrollBarDim, 1.0f),
-        ScrollPosition.X,
-        ScrollIndexRange[AXIS_2D_X],
-        (i64) CodeAreaDim.X
+    f32 ScrollBarHoverT = UIAnimate(
+        UIKeyFromStrFmt(
+            EMPTY_UI_KEY_VALUE, 
+            (char*) "code_scroll_bar_hover_%p", 
+            CV
+        ),
+        (f32) InRange(Rect, UIMouse())
     );
-    UISetNextFixedX(CodeAreaDim.X);
-    UISetNextFixedY(0.0f);
-    UISetNextFixedWidth(ScrollBarDim);
-    UISetNextFixedHeight(PanelBoxDim.Y - ScrollBarDim);
-    ScrollPosition.Y = UIScrollBar(
-        AXIS_2D_Y,
-        UI_PX(ScrollBarDim, 1.0f),
-        ScrollPosition.Y,
-        ScrollIndexRange[AXIS_2D_Y],
-        NumPossibleVisibleLines
-    );
+
+    UITransparency(1.0f - (1.0f - UIHeadTransparency()) * ScrollBarHoverT) {
+        UISetNextFixedX(0.0f);
+        UISetNextFixedY(CodeAreaDim.Y);
+        UISetNextFixedWidth(PanelBoxDim.X - ScrollBarDim);
+        UISetNextFixedHeight(ScrollBarDim);
+        ScrollPosition.X = UIScrollBar(
+            AXIS_2D_X,
+            UI_PX(ScrollBarDim, 1.0f),
+            ScrollPosition.X,
+            ScrollIndexRange[AXIS_2D_X],
+            (i64) CodeAreaDim.X
+        );
+        UISetNextFixedX(CodeAreaDim.X);
+        UISetNextFixedY(0.0f);
+        UISetNextFixedWidth(ScrollBarDim);
+        UISetNextFixedHeight(PanelBoxDim.Y - ScrollBarDim);
+        ScrollPosition.Y = UIScrollBar(
+            AXIS_2D_Y,
+            UI_PX(ScrollBarDim, 1.0f),
+            ScrollPosition.Y,
+            ScrollIndexRange[AXIS_2D_Y],
+            NumPossibleVisibleLines
+        );
+    }
 
     if (TextIsReady) {
         UISignal Sig = UISignalFromBox(ContainerBox);
