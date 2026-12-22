@@ -1743,6 +1743,7 @@ UIScrollBar(
     };
 
     if (UI_DRAGGING(ScrollerSig)) {
+        ScrollAreaBox->Transparency = 0.0f;
         ScrollerBox->Transparency = 0.0f;
 
         if (UI_PRESSED(ScrollerSig)) {
