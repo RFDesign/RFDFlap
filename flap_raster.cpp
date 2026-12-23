@@ -955,6 +955,7 @@ FLAPRasterGraphData(
         (Tail - Head) + P->EmitCount
     );
     Data->Metrics = Metrics;
+    Data->Clock = Options->Clock;
     Data->LabelColour = FLAPRasterVecFromColour(FLAP_RASTER_COLOUR_LABEL);
     Fit.Min = U64_MAX;
 
@@ -1137,12 +1138,17 @@ FLAPRasterGraphTicks(FLAPGraphDrawData const* Data)
     }
 
     if (Data->StepUSecs && Span && Data->Width) {
+        FLAPGraphClock const* Clock = Data->Clock;
+        b32 IsLocal = (Clock && Clock->Has);
         u32 MaxTicks = MAX(
             (u32) ((f32) Data->Width / MAX(Metrics.TimeTick, 1.0f)),
             (u32) 1
         );
-        u64 TickUSecs = FLAPGraphTickUSecs(Span, MaxTicks, FALSE);
-        u64 First = ViewRange.Min - (ViewRange.Min % TickUSecs);
+        u64 TickUSecs = FLAPGraphTickUSecs(Span, MaxTicks, IsLocal);
+        u64 Phase = IsLocal
+            ? (TickUSecs - (Clock->LocalStartUSecs % TickUSecs)) % TickUSecs
+            : 0;
+        u64 First = ViewRange.Min - (ViewRange.Min % TickUSecs) + Phase;
 
         if (First < ViewRange.Min)
             First += TickUSecs;
@@ -1294,7 +1300,7 @@ FLAPRasterGraphLabels(
                 Vec(X, (f32) Plot.Y1),
                 FLAPGraphStrFromTime(
                     MemPool,
-                    NULL,
+                    Data->Clock,
                     TimeUSecs,
                     Ticks->TimeDigits,
                     FALSE
@@ -2019,7 +2025,7 @@ INTERNAL void
 FLAPRasterTabTable(
     Arena* MemPool,
     FLAPRasterImage* Image,
-    FLAPRasterFont const* Font,
+    FLAPRasterOptions const* Options,
     Access* Acc,
     FLIKey Flight,
     FLIParsed* FLI,
@@ -2028,15 +2034,18 @@ FLAPRasterTabTable(
     u32 HeadEmit,
     r2i32 Rect
 ) {
+    FLAPRasterFont const* Font = Options->Font;
     FLAPTableParams Params = {};
     FLAPTableCtx Ctx = {};
     i32 RowHeight = (i32) FLAP_RASTER_ROW_HEIGHT;
+    i32 StripWidth = (i32) (0.25f * FLAP_RASTER_FONT_SIZE);
     u32 LabelPixel = FLAPRasterPixelFromColour(FLAP_RASTER_COLOUR_LABEL);
 
     Params.Acc = Acc;
     Params.FLI = FLI;
     Params.Program = P;
     Params.Items = Items;
+    Params.Clock = Options->Clock;
     Params.Flight = Flight;
     Params.HeadEmit = HeadEmit;
 
@@ -2072,7 +2081,7 @@ FLAPRasterTabTable(
                 ? P->Strings[Table->Columns[Column - 1].LabelStringIndex]
                 : "time"_s8,
             LabelPixel,
-            FALSE
+            !Column || !FLAPScalarKindIsChar(Table->Columns[Column - 1].Kind)
         );
     }
 
@@ -2089,8 +2098,24 @@ FLAPRasterTabTable(
 
         FLAPExportTableRow(MemPool, &Ctx, Index, Cells, &TimeUSecs);
 
-        if (FLAPTimeIsFlagged(&Ctx, TimeUSecs))
-            FLAPRasterBlend(Image, Row, LabelPixel, FLAP_RASTER_ROW_ALPHA);
+        i32 StripX = Row.X0;
+
+        for (
+            u64 Bits = FLAPTimeIsFlagged(&Ctx, TimeUSecs);
+            Bits;
+            Bits &= Bits - 1, StripX += StripWidth
+        ) {
+            FLAPRasterFill(
+                Image,
+                Rng(StripX, Row.Y0, StripX + StripWidth, Row.Y1),
+                FLAPRasterPixelFromColour(
+                    FLAP_RASTER_CURVE_COLOUR_TABLE[
+                        (FLAP_RASTER_CURVE_COLOURS - 1) -
+                        (Ctz64(Bits) % FLAP_RASTER_CURVE_COLOURS)
+                    ]
+                )
+            );
+        }
 
         for (i32 Column = 0; Column < ColumnCount; ++Column) {
             r2i32 Cell = Row;
@@ -2119,11 +2144,12 @@ INTERNAL void
 FLAPRasterTabFlagList(
     Arena* MemPool,
     FLAPRasterImage* Image,
-    FLAPRasterFont const* Font,
+    FLAPRasterOptions const* Options,
     FLVProgram const* P,
     FLVRenderItem* Items,
     r2i32 Rect
 ) {
+    FLAPRasterFont const* Font = Options->Font;
     i32 RowHeight = (i32) FLAP_RASTER_ROW_HEIGHT;
     u32 LabelPixel = FLAPRasterPixelFromColour(FLAP_RASTER_COLOUR_LABEL);
     r2i32 Row = Rng(Rect.X0, Rect.Y0, Rect.X1, Rect.Y0 + RowHeight);
@@ -2143,7 +2169,7 @@ FLAPRasterTabFlagList(
             Image,
             Font,
             Row,
-            FLAPFlagLine(MemPool, P, Items, Line),
+            FLAPFlagLine(MemPool, Options->Clock, P, Items, Line),
             LabelPixel,
             FALSE
         );
@@ -2337,7 +2363,7 @@ FLAPRasterTabAnalysis(
             FLAPRasterTabTable(
                 MemPool,
                 &Cell,
-                Font,
+                Options,
                 Acc,
                 Flight,
                 FLI,
@@ -2347,7 +2373,7 @@ FLAPRasterTabAnalysis(
                 Body
             );
         } else if (Font && FlagCount) {
-            FLAPRasterTabFlagList(MemPool, &Cell, Font, P, Items, Body);
+            FLAPRasterTabFlagList(MemPool, &Cell, Options, P, Items, Body);
         }
 
         FLAPRasterTabBlit(Tab, &Cell, Vec(Rect.X0, Rect.Y0));

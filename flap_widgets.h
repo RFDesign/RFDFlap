@@ -100,18 +100,28 @@ enum : u32 {
 };
 
 // @types______________________________________________________________________
+struct FLAPGraphClock {
+    FLIKey Flight;
+    u64    LocalStartUSecs;
+    b32    IsResolved;
+    b32    Has;
+};
+
 struct FLAPTableParams {
-    Access*           Acc;
-    FLIParsed*        FLI;
-    FLVProgram const* Program;
-    FLVRenderItem*    Items;
-    f32**             Percents;
-    UIScrollPoint*    Scroll;
-    v2i64*            Cursor;
-    v2i64*            Mark;
-    FLIKey            Flight;
-    u32               HeadEmit;
-    u32               Key;
+    Access*               Acc;
+    FLIParsed*            FLI;
+    FLVProgram const*     Program;
+    FLVRenderItem*        Items;
+    f32**                 Percents;
+    UIScrollPoint*        Scroll;
+    v2i64*                Cursor;
+    v2i64*                Mark;
+    FLAPGraphClock const* Clock;
+    FLIKey                Flight;
+    ConfigID              Time;
+    ConfigID              SettingsView;
+    u32                   HeadEmit;
+    u32                   Key;
 };
 
 struct FLAPTableCtx {
@@ -120,17 +130,18 @@ struct FLAPTableCtx {
     FLVColumn*            Columns;
     FLVColumn             Time;
     FLVRenderFlag const** Flags;
+    FLAPGraphClock const* Clock;
     u32                   FlagsCount;
     u32                   __Padding;
-    u64                   StartTimeUSecs;
 };
 
 struct FLAPFlagListParams {
-    FLVProgram const* Program;
-    FLVRenderItem*    Items;
-    UIScrollPoint*    Scroll;
-    v2i64*            Cursor;
-    v2i64*            Mark;
+    FLVProgram const*     Program;
+    FLVRenderItem*        Items;
+    UIScrollPoint*        Scroll;
+    v2i64*                Cursor;
+    v2i64*                Mark;
+    FLAPGraphClock const* Clock;
 };
 
 struct FLAPErrorListParams {
@@ -159,13 +170,6 @@ struct FLAPGraphSettingInfo {
 struct FLAPGraphHold {
     r1f32  ValueRanges[2];
     b32    HasRange[2];
-};
-
-struct FLAPGraphClock {
-    FLIKey Flight;
-    u64    LocalStartUSecs;
-    b32    IsResolved;
-    b32    Has;
 };
 
 struct FLAPGraphDrag {
@@ -436,7 +440,7 @@ void FLAPMapTileObjectDestroy(OCObject Object);
 b32 FLAPTableCtxFromParams(Arena* MemPool, FLAPTableParams* Params, OUT FLAPTableCtx* Ctx);
 u64* FLAPGraphFlagMasks(Arena* MemPool, FLAPGraphDrawData const* Data);
 
-INTERNAL UI_BOX_CUSTOM_DRAW(FLAPFlaggedRowDraw);
+INTERNAL UI_BOX_CUSTOM_DRAW(FLAPTableRowDraw);
 INTERNAL UI_BOX_CUSTOM_DRAW(FLAPGraphDraw);
 INTERNAL UI_BOX_CUSTOM_DRAW(FLAPGraphMinimapDraw);
 INTERNAL UI_BOX_CUSTOM_DRAW(FLAPMapDraw);

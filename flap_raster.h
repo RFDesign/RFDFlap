@@ -14,6 +14,7 @@ struct Arena;
 struct Str8;
 struct FPHandle;
 struct FLAPGraphHold;
+struct FLAPGraphClock;
 struct FLAPMapDrawData;
 
 // @defines____________________________________________________________________
@@ -25,7 +26,6 @@ struct FLAPMapDrawData;
 #define FLAP_RASTER_FONT_SIZE  12.0f
 #define FLAP_RASTER_ROW_HEIGHT (2.0f * FLAP_RASTER_FONT_SIZE)
 #define FLAP_RASTER_GRID_ALPHA 0.15f
-#define FLAP_RASTER_ROW_ALPHA  0.15f
 
 #define FLAP_RASTER_COLOUR_BACKGROUND 0x0A0E14FF
 #define FLAP_RASTER_COLOUR_PLOT       0x131721FF
@@ -82,6 +82,7 @@ struct FLAPRasterTicks {
 struct FLAPRasterOptions {
     FLAPRasterFont const* Font;
     FLAPGraphHold const*  Hold;
+    FLAPGraphClock const* Clock;
     SafeByteRing*         TileRing;
     r1u64                 TimeRangeUSecs;
     b32                   HasGrid;

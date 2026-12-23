@@ -29,27 +29,27 @@ struct FLAPGraphViewState {
     Arena*            ColumnsMemPool;
     FLAPGraphColumns* Columns;
     u32               ColumnsCount;
-    b32               IsCursorSource;
+    u32               __Padding;
     FLAPGraphClock    Clock;
 };
 
 struct FLAPTableViewState {
     v2i64          Cursor;
     v2i64          Mark;
+    FLAPGraphClock Clock;
     FLAPExportKind ExportKind;
     u32            __Padding;
 };
 
 struct FLAPFlagsViewState {
-    v2i64 Cursor;
-    v2i64 Mark;
+    v2i64          Cursor;
+    v2i64          Mark;
+    FLAPGraphClock Clock;
 };
 
 struct FLAPMapViewState {
     u64            SettleEndUSecs;
     FLAPGraphClock Clock;
-    b32            IsCursorSource;
-    u32            __Padding;
 };
 
 struct FLAPViewTabState {

@@ -103,14 +103,6 @@ AppViewUI(r2f32 Rect)
                 FilePath
             );
         }
-
-        // if (FilePath.Size) {
-        //     ExprString = ArenaPushStrFmt(
-        //         AppFrameMemPool(),
-        //         "file:\"%S\"",
-        //         PRINT_STR(EscapedFromRawStr8(AppFrameMemPool(), FilePath))
-        //     );
-        // }
     }
 
     for (
@@ -2233,11 +2225,6 @@ AppViewUI(r2f32 Rect)
 
                                                         UIBoxKind RowFlags = UI_BOX_KIND_DISABLE_FOCUS_OVERLAY;
 
-                                                        if (GlobalRowIndex & 1) {
-                                                            UISetNextTag("alt"_s8);
-                                                            RowFlags |= UI_BOX_KIND_DRAW_BACKGROUND;
-                                                        }
-
                                                         if (!RowMatchesLastRowTopology)
                                                             RowFlags |= UI_BOX_KIND_DRAW_SIDE_TOP;
 
@@ -2282,7 +2269,16 @@ AppViewUI(r2f32 Rect)
                                                                     Cell;
                                                                     Cell = Cell->Next, ++CellX
                                                                 ) {
-                                                                    if (RowDepth > 0)
+                                                                    b32 IsWeak = (
+                                                                        RowDepth > 0 ||
+                                                                        (
+                                                                            Cell->Next &&
+                                                                            (Cell->Flags & APP_WATCH_CELL_FLAG_NO_EVAL) &&
+                                                                            Cell->Eval.Space.Kind == APP_EVAL_SPACE_KIND_FLIGHT
+                                                                        )
+                                                                    );
+
+                                                                    if (IsWeak)
                                                                         UIPushTag("weak"_s8);
 
                                                                     f32 CellWidthPX = Cell->PX + Cell->Percent * (
@@ -3306,7 +3302,7 @@ AppViewUI(r2f32 Rect)
 
                                                                     CellXPX = NextCellXPX;
 
-                                                                    if (RowDepth > 0)
+                                                                    if (IsWeak)
                                                                         UIPopTag();
                                                                 }
                                                             }

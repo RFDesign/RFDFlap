@@ -11,6 +11,8 @@
 
 #include "fli.h"
 
+#include "flap_widgets.h"
+
 struct Arena;
 struct FLVUnit;
 struct FLAPRasterFont;
@@ -27,21 +29,22 @@ struct CLIThreadParams {
 };
 
 struct CLIFlight {
-    CLIFlight*    Next;
-    CLIFlight*    HashNext;
-    Str8          BINPath;
-    Str8          FLIPath;
-    u64           BINSize;
-    u64           FLISize;
-    WallClockTime BINTime;
-    WallClockTime FLITime;
-    MappedFile    Mapped;
-    FLIParsed     FLI;
-    FLIKey        Key;
-    b32           HasFLI;
-    b32           IsFLIStale;
-    b32           HasFailed;
-    b32           IsOpen;
+    CLIFlight*     Next;
+    CLIFlight*     HashNext;
+    Str8           BINPath;
+    Str8           FLIPath;
+    u64            BINSize;
+    u64            FLISize;
+    WallClockTime  BINTime;
+    WallClockTime  FLITime;
+    MappedFile     Mapped;
+    FLIParsed      FLI;
+    FLIKey         Key;
+    FLAPGraphClock Clock;
+    b32            HasFLI;
+    b32            IsFLIStale;
+    b32            HasFailed;
+    b32            IsOpen;
 };
 
 struct CLIScript {
@@ -95,7 +98,7 @@ struct CLIShared {
     b32             HasGraphModes;
     b32             HasGraphFlags;
     b32             HasMapTiles;
-    u32             __Padding;
+    b32             IsRelativeTime;
 };
 
 // @runtime____________________________________________________________________

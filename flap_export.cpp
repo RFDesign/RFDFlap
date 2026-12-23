@@ -158,11 +158,52 @@ FLAPExportPutI64(u8* Ptr, i64 Value)
 }
 
 INTERNAL u8*
-FLAPExportPutTime(u8* Ptr, u64 TimeUSecs)
+FLAPExportPutTime(u8* Ptr, FLAPGraphClock const* Clock, u64 TimeUSecs)
 {
-    Ptr = FLAPExportPutU64(Ptr, TimeUSecs / MILLION(1));
-    *Ptr++ = '.';
-    Ptr = FLAPExportPutPadded(Ptr, TimeUSecs % MILLION(1), 6);
+    if (Clock && Clock->Has) {
+        u64 LocalUSecs = Clock->LocalStartUSecs + TimeUSecs;
+        u64 Secs = LocalUSecs / MILLION(1);
+        u64 DaySecs = Secs % FLAP_DAY_SECS;
+        u64 Days = Secs / FLAP_DAY_SECS + 719468;
+        u64 Era = Days / 146097;
+        u64 DayOfEra = Days % 146097;
+        u64 YearOfEra = (
+            DayOfEra - DayOfEra / 1460 + DayOfEra / 36524 - DayOfEra / 146096
+        ) / 365;
+        u64 DayOfYear = DayOfEra - (
+            365 * YearOfEra + YearOfEra / 4 - YearOfEra / 100
+        );
+        u64 MonthIndex = (5 * DayOfYear + 2) / 153;
+        u64 Month = (MonthIndex < 10)
+            ? MonthIndex + 3
+            : MonthIndex - 9;
+
+        Ptr = FLAPExportPutPadded(
+            Ptr,
+            YearOfEra + Era * 400 + ((Month <= 2) ? 1 : 0),
+            4
+        );
+        *Ptr++ = '-';
+        Ptr = FLAPExportPutPadded(Ptr, Month, 2);
+        *Ptr++ = '-';
+        Ptr = FLAPExportPutPadded(
+            Ptr,
+            DayOfYear - (153 * MonthIndex + 2) / 5 + 1,
+            2
+        );
+        *Ptr++ = ' ';
+        Ptr = FLAPExportPutPadded(Ptr, DaySecs / 3600, 2);
+        *Ptr++ = ':';
+        Ptr = FLAPExportPutPadded(Ptr, (DaySecs / 60) % 60, 2);
+        *Ptr++ = ':';
+        Ptr = FLAPExportPutPadded(Ptr, DaySecs % 60, 2);
+        *Ptr++ = '.';
+        Ptr = FLAPExportPutPadded(Ptr, LocalUSecs % MILLION(1), 6);
+    } else {
+        Ptr = FLAPExportPutU64(Ptr, TimeUSecs / MILLION(1));
+        *Ptr++ = '.';
+        Ptr = FLAPExportPutPadded(Ptr, TimeUSecs % MILLION(1), 6);
+    }
 
     return Ptr;
 }
@@ -210,9 +251,12 @@ FLAPExportTableRow(
     );
 
     *TimeUSecs = FLVTimeAt(&Ctx->Time, Sample);
-    Cells[0] = FLAPStrFromTimeOffset(
+    Cells[0] = FLAPGraphStrFromTime(
         MemPool,
-        *TimeUSecs - Ctx->StartTimeUSecs
+        Ctx->Clock,
+        *TimeUSecs,
+        3,
+        FALSE
     );
 
     for (u32 Index = 0; Index < Table->ColumnCount; ++Index) {

@@ -44,23 +44,6 @@ global readonly FLAPGraphSettingInfo FLAP_GRAPH_SETTING_INFO_TABLE[FLAP_GRAPH_SE
     }
 };
 
-internal Str8
-FLAPStrFromTimeOffset(Arena* MemPool, u64 USecs)
-{
-    Str8 Result = "0s"_s8;
- 
-    if (USecs) {
-        Result = ArenaPushStrFmt(
-            MemPool,
-            "+ %llu.%03llus",
-            USecs / MILLION(1),
-            (USecs % MILLION(1)) / THOUSAND(1)
-        );
-    }
- 
-    return Result;
-}
- 
 INTERNAL b32
 FLAPScalarKindIsChar(FLIScalarKind Kind)
 {
@@ -172,58 +155,97 @@ FLAPStrFromCell(
     return Result;
 }
 
-INTERNAL
-UI_BOX_CUSTOM_DRAW(FLAPFlaggedRowDraw)
-{
-    v4f32 Colour = UIColourFromTagsKeyName(Box->TagsKey, "hover"_s8);
- 
-    UNUSED(UserData);
-    Colour.W *= 0.5f;
-    DrawRect(Box->Rect, Colour, 0.0f, 0.0f, 0.0f);
-}
-
-INTERNAL b32
+INTERNAL u64
 FLAPTimeIsFlagged(FLAPTableCtx* Ctx, u64 TimeUSecs)
 {
-    b32 Result = FALSE;
- 
+    u64 Result = 0;
+
     for (
-        u32 FlagIndex = 0; 
-        FlagIndex < Ctx->FlagsCount && !Result; 
+        u32 FlagIndex = 0;
+        FlagIndex < MIN(Ctx->FlagsCount, (u32) 64);
         ++FlagIndex
     ) {
         FLVRenderFlag const* Flag = Ctx->Flags[FlagIndex];
- 
-        for (u64 Index = 0; Index < Flag->Count && !Result; ++Index)
-            Result = InRange(Flag->Ranges[Index], TimeUSecs);
+
+        for (u64 Index = 0; Index < Flag->Count; ++Index) {
+            if (InRange(Flag->Ranges[Index], TimeUSecs)) {
+                Result |= 1ULL << FlagIndex;
+                break;
+            }
+        }
     }
- 
+
     return Result;
 }
 
+INTERNAL
+UI_BOX_CUSTOM_DRAW(FLAPTableRowDraw)
+{
+    TempArena Scratch = GetScratch(NULL, 0);
+    u64* Data = (u64*) UserData;
+    f32 Width = FloorF32(0.25f * Box->FontSize);
+    f32 X = Box->Rect.X0;
+
+    for (u64 Bits = Data[0]; Bits; Bits &= Bits - 1, X += Width) {
+        DrawRect(
+            Rng(X, Box->Rect.Y0, X + Width, Box->Rect.Y1),
+            UIColourFromTagsKeyName(
+                Box->TagsKey,
+                ArenaPushStrFmt(
+                    Scratch.MemPool,
+                    "curve_%u",
+                    7 - (u32) (Ctz64(Bits) % 8)
+                )
+            ),
+            0.0f,
+            0.0f,
+            0.0f
+        );
+    }
+
+    if (Data[1]) {
+        DrawRect(
+            Rng(
+                Box->Rect.X0,
+                Box->Rect.Y0,
+                Box->Rect.X1,
+                Box->Rect.Y0 + 1.0f
+            ),
+            UIColourFromTagsKeyName(Box->TagsKey, "selection"_s8),
+            0.0f,
+            0.0f,
+            0.0f
+        );
+    }
+
+    ReleaseScratch(Scratch);
+}
 
 INTERNAL Str8
 FLAPFlagLine(
     Arena* MemPool,
+    FLAPGraphClock const* Clock,
     FLVProgram const* Program,
     FLVRenderItem* Items,
     u64 Row
 ) {
     Str8 Result = ""_s8;
- 
+
     for (u32 Index = 0; Index < Program->EmitCount; ++Index) {
         if (Program->Emits[Index].DisplayKind != TOKEN_KIND_FLAG)
             continue;
- 
+
         FLVRenderItem const* Item = &Items[Index];
         Str8 Label = Program->Strings[Program->Emits[Index].LabelStringIndex];
-        u64 Lines = Item->IsMissing ? 1 : 1 + Item->Flag.Count;
- 
+        u64 Lines = Item->IsMissing 
+            ? 1 
+            : 1 + Item->Flag.Count;
+
         if (Row >= Lines) {
             Row -= Lines;
             continue;
         }
- 
+
         if (!Row) {
             Result = Item->IsMissing
                 ? ArenaPushStrFmt(MemPool, "%S: missing", PRINT_STR(Label))
@@ -233,26 +255,39 @@ FLAPFlagLine(
                     PRINT_STR(Label),
                     Item->Flag.Count,
                     PRINT_STR(
-                        FLAPStrFromTimeOffset(
+                        FLAPGraphStrFromTime(
                             MemPool,
-                            Item->Flag.TotalDurationUSecs
+                            NULL,
+                            Item->Flag.TotalDurationUSecs,
+                            3,
+                            FALSE
                         )
                     )
                 );
         } else {
             r1u64 Range = Item->Flag.Ranges[Row - 1];
- 
+
             Result = ArenaPushStrFmt(
                 MemPool,
                 "  %S for %S",
-                PRINT_STR(FLAPStrFromTimeOffset(MemPool, Range.Min)),
-                PRINT_STR(FLAPStrFromTimeOffset(MemPool, Length(Range)))
+                PRINT_STR(
+                    FLAPGraphStrFromTime(MemPool, Clock, Range.Min, 3, FALSE)
+                ),
+                PRINT_STR(
+                    FLAPGraphStrFromTime(
+                        MemPool,
+                        NULL,
+                        Length(Range),
+                        3,
+                        FALSE
+                    )
+                )
             );
         }
- 
+
         break;
     }
- 
+
     return Result;
 }
 
@@ -270,6 +305,7 @@ FLAPTableCtxFromParams(
     MemZero(Ctx, sizeof(*Ctx));
     Ctx->Table = Table;
     Ctx->Program = Program;
+    Ctx->Clock = Params->Clock;
     Ctx->Columns = ArenaPushArrayZero(
         MemPool,
         FLVColumn,
@@ -314,16 +350,6 @@ FLAPTableCtxFromParams(
         }
     }
 
-    if (Table->RowCount && !Ctx->Time.IsMissing) {
-        u64 StartSample = FLVSeriesSampleIndex(
-            Table->Ranges,
-            Table->RangesCount,
-            FLAPTablePositionFromRow(Table, 0)
-        );
-
-        Ctx->StartTimeUSecs = FLVTimeAt(&Ctx->Time, StartSample);
-    }
-
     return Result;
 }
 
@@ -338,143 +364,429 @@ FLAPTable(
     FLVRenderTable const* Table = &Items[Params->HeadEmit].Table;
     FLAPTableCtx TableCtx = {};
     u32 ColumnCount = Table->ColumnCount + 1;
- 
+
     FLAPTableCtxFromParams(Scratch.MemPool, Params, &TableCtx);
- 
+
     UIScrollListParameters ListParams = {};
     UIScrollListSignal ListSig = {};
     r1i64 Visible = {};
- 
+    v2f32 Mouse = UIMouse();
+    v4f32 SelectColour = UIColourFromName("selection"_s8);
+    v4f32 CursorColour = UIColourFromName("cursor"_s8);
+    v4f32 HoverColour = UIColourFromName("hover"_s8);
+    b32 HasCursor = (
+        APP_STATE->HoverRegistersSlot == APP_REGISTERS_SLOT_TIME_USECS &&
+        AppGetHoverRegisters()->Config == Params->Time
+    );
+    u64 CursorTimeUSecs = AppGetHoverRegisters()->TimeUSecs;
+    r2f32 RowRect = {};
+    i64 MouseRow = -1;
+    i64 RowMin = 0;
+    i64 RowMax = 0;
+    i64 ColumnMin = 1;
+    i64 ColumnMax = (i64) ColumnCount;
+
+    HoverColour.W *= 0.1f;
     ListParams.Kind = UI_SCROLL_LIST_KIND_ALL;
     ListParams.DimensionsPX = Vec(
         Length(Rect).X,
         Length(Rect).Y - UIHeadPXHeight()
     );
     ListParams.RowHeightPX = UIHeadPXHeight();
+    ListParams.CursorRange.Max.X = (i64) ColumnCount;
     ListParams.CursorRange.Max.Y = (i64) Table->RowCount;
     ListParams.ItemRange = Rng((i64) 0, (i64) Table->RowCount);
+    ListParams.CursorMinIsEmptySelection[AXIS_2D_X] = TRUE;
     ListParams.CursorMinIsEmptySelection[AXIS_2D_Y] = TRUE;
- 
+
     UITableFmt(ColumnCount, Params->Percents, "###table_%u", Params->Key) {
-        UITag("menu_bar"_s8) {
-            UISetNextFlags(UI_BOX_KIND_DRAW_BACKGROUND);
- 
-            UITableVector() {
-                UITableCell() {
-                    UILabel("time"_s8);
-                }
- 
-                for (u32 Index = 0; Index < Table->ColumnCount; ++Index) {
-                    UITableCell() {
-                        UILabel(
-                            Program->Strings[
-                                Table->Columns[Index].LabelStringIndex
-                            ]
+        UITag("weak"_s8) {
+            UIOmitFlags(UI_BOX_KIND_DRAW_SIDE_LEFT) {
+                UITableVector() {
+                    for (u32 Index = 0; Index < ColumnCount; ++Index) {
+                        b32 IsChar = (
+                            Index &&
+                            FLAPScalarKindIsChar(
+                                Table->Columns[Index - 1].Kind
+                            )
                         );
+
+                        UITextAlignment(
+                            IsChar
+                                ? UI_TEXT_ALIGN_LEFT
+                                : UI_TEXT_ALIGN_RIGHT
+                        ) {
+                            UITableCell() {
+                                UILabel(
+                                    "%S###h%u",
+                                    PRINT_STR(
+                                        Index
+                                            ? Program->Strings[
+                                                Table->Columns[
+                                                    Index - 1
+                                                ].LabelStringIndex
+                                            ]
+                                            : "time"_s8
+                                    ),
+                                    Index
+                                );
+                            }
+                        }
                     }
                 }
             }
         }
- 
-        UIScrollList(
-            &ListParams,
-            Params->Scroll,
-            Params->Cursor,
-            Params->Mark,
-            &Visible,
-            &ListSig
-        ) {
-            for (
-                i64 Row = Visible.Min;
-                Row <= Visible.Max && Row < (i64) Table->RowCount;
-                ++Row
+
+        UISetNextPreferredWidth(UI_PX(ListParams.DimensionsPX.X, 1.0f));
+        UISetNextPreferredHeight(UI_PX(ListParams.DimensionsPX.Y, 1.0f));
+
+        UIBox* ListBox = UIBuildBoxFromStrFmt(
+            UI_BOX_KIND_MOUSE_CLICKABLE,
+            "###table_rows_%u",
+            Params->Key
+        );
+        b32 IsHot = (UIHotKey() == ListBox->Key);
+
+        UIParent(ListBox) {
+            UIScrollList(
+                &ListParams,
+                Params->Scroll,
+                Params->Cursor,
+                Params->Mark,
+                &Visible,
+                &ListSig
             ) {
-                b32 IsCursor = (Params->Cursor->Y == Row + 1);
+                RowMin = MAX(
+                    MIN(Params->Cursor->Y, Params->Mark->Y),
+                    (i64) 1
+                );
+
+                if (Params->Cursor->Y) {
+                    RowMax = MIN(
+                        MAX(Params->Cursor->Y, Params->Mark->Y),
+                        (i64) Table->RowCount
+                    );
+                }
+
+                if (Params->Cursor->X && Params->Mark->X) {
+                    ColumnMin = MIN(Params->Cursor->X, Params->Mark->X);
+                    ColumnMax = MAX(Params->Cursor->X, Params->Mark->X);
+                }
+
+                UIOmitFlags(
+                    UI_BOX_KIND_DRAW_SIDE_BOTTOM |
+                    UI_BOX_KIND_DRAW_SIDE_LEFT
+                ) {
+                    AppFont(APP_FONT_SLOT_CODE) {
+                        for (
+                            i64 Row = Visible.Min;
+                            Row <= Visible.Max && Row < (i64) Table->RowCount;
+                            ++Row
+                        ) {
+                            u64 Sample = FLVSeriesSampleIndex(
+                                Table->Ranges,
+                                Table->RangesCount,
+                                FLAPTablePositionFromRow(Table, (u64) Row)
+                            );
+                            u64 TimeUSecs = FLVTimeAt(
+                                &TableCtx.Time,
+                                Sample
+                            );
+                            b32 IsSelectedRow = (
+                                RowMin <= Row + 1 &&
+                                Row + 1 <= RowMax
+                            );
+                            u64* RowDraw = ArenaPushArrayZero(
+                                UIBuildMemPool(),
+                                u64,
+                                2
+                            );
+                            UIBox* RowBox = UITableVectorBegin();
+
+                            RowDraw[0] = FLAPTimeIsFlagged(
+                                &TableCtx,
+                                TimeUSecs
+                            );
+
+                            if (HasCursor && TimeUSecs <= CursorTimeUSecs) {
+                                u64 NextTimeUSecs = TimeUSecs + 1;
+
+                                if (Row + 1 < (i64) Table->RowCount) {
+                                    NextTimeUSecs = FLVTimeAt(
+                                        &TableCtx.Time,
+                                        FLVSeriesSampleIndex(
+                                            Table->Ranges,
+                                            Table->RangesCount,
+                                            FLAPTablePositionFromRow(
+                                                Table,
+                                                (u64) Row + 1
+                                            )
+                                        )
+                                    );
+                                }
+
+                                RowDraw[1] = (
+                                    CursorTimeUSecs < NextTimeUSecs
+                                );
+                            }
+
+                            if (RowDraw[0] | RowDraw[1]) {
+                                UIBoxEquipCustomDraw(
+                                    RowBox,
+                                    FLAPTableRowDraw,
+                                    RowDraw
+                                );
+                            }
+
+                            if (
+                                Mouse.Y >= RowBox->Rect.Y0 &&
+                                Mouse.Y < RowBox->Rect.Y1 &&
+                                Mouse.Y >= ListBox->Rect.Y0 &&
+                                Mouse.Y < ListBox->Rect.Y1
+                            ) {
+                                MouseRow = Row;
+
+                                if (IsHot) {
+                                    RowBox->Kind |= UI_BOX_KIND_DRAW_BACKGROUND;
+                                    RowBox->BackgroundColour = HoverColour;
+                                }
+                            }
+
+                            RowRect = RowBox->Rect;
+
+                            for (
+                                u32 Index = 0;
+                                Index < ColumnCount;
+                                ++Index
+                            ) {
+                                b32 IsChar = (
+                                    Index &&
+                                    FLAPScalarKindIsChar(
+                                        Table->Columns[Index - 1].Kind
+                                    )
+                                );
+                                Str8 String = Index
+                                    ? FLAPStrFromCell(
+                                        UIBuildMemPool(),
+                                        &TableCtx,
+                                        Index - 1,
+                                        (u64) Row,
+                                        Sample
+                                    )
+                                    : FLAPGraphStrFromTime(
+                                        UIBuildMemPool(),
+                                        TableCtx.Clock,
+                                        TimeUSecs,
+                                        3,
+                                        FALSE
+                                    );
+                                b32 IsEmpty = (
+                                    !IsChar &&
+                                    String.Size == 1 &&
+                                    String.Str[0] == '-'
+                                );
+                                UIBoxKind CellFlags = 0;
+
+                                if (
+                                    IsSelectedRow &&
+                                    ColumnMin <= (i64) Index + 1 &&
+                                    (i64) Index + 1 <= ColumnMax
+                                ) {
+                                    CellFlags |= UI_BOX_KIND_DRAW_BACKGROUND;
+                                }
+
+                                if (
+                                    Params->Cursor->Y == Row + 1 &&
+                                    Params->Cursor->X == (i64) Index + 1
+                                ) {
+                                    CellFlags |= UI_BOX_KIND_DRAW_BORDER;
+                                }
+
+                                UITextAlignment(
+                                    IsChar
+                                        ? UI_TEXT_ALIGN_LEFT
+                                        : UI_TEXT_ALIGN_RIGHT
+                                ) {
+                                    if (CellFlags) {
+                                        UISetNextFlags(CellFlags);
+                                        UISetNextBackgroundColour(
+                                            SelectColour
+                                        );
+                                        UISetNextBorderColour(CursorColour);
+                                    }
+
+                                    UITag(IsEmpty ? "weak"_s8 : ""_s8) {
+                                        UITableCell() {
+                                            UILabel(
+                                                "%S###c%u",
+                                                PRINT_STR(String),
+                                                Index
+                                            );
+                                        }
+                                    }
+                                }
+                            }
+
+                            UITableVectorEnd();
+                        }
+                    }
+                }
+            }
+        }
+
+        UISignal Sig = UISignalFromBox(ListBox);
+
+        if (UI_RIGHT_CLICKED(Sig)) {
+            AppCmd(
+                APP_COMMAND_KIND_PUSH_QUERY,
+                __Registers.View = Params->SettingsView,
+                __Registers.UI = ListBox->Key,
+                __Registers.OffsetPX = Vec(
+                    UIMouse().X - ListBox->Rect.X0,
+                    UIMouse().Y - ListBox->Rect.Y1
+                ),
+                __Registers.Expression = ArenaPushStrFmt(
+                    UIBuildMemPool(),
+                    "query:config.$%llx",
+                    Params->SettingsView
+                ),
+                __Registers.DoImplicitRoot = TRUE,
+                __Registers.DoSmall = TRUE,
+                __Registers.DoLister = TRUE
+            );
+        }
+
+        if (
+            UI_DRAGGING(Sig) &&
+            !UI_PRESSED(Sig) &&
+            MouseRow < 0 &&
+            Table->RowCount
+        ) {
+            i64 Step = (Mouse.Y < ListBox->Rect.Y0)
+                ? -1
+                : (Mouse.Y >= ListBox->Rect.Y1)
+                    ? 1
+                    : 0;
+
+            MouseRow = (Step < 0)
+                ? Visible.Min
+                : MIN(Visible.Max, (i64) Table->RowCount - 1);
+
+            if (Step) {
+                UIScrollPointTargetIndex(
+                    Params->Scroll,
+                    CLAMP(
+                        (i64) 0,
+                        Params->Scroll->Index + Step,
+                        (i64) Table->RowCount - 1
+                    )
+                );
+                AppRequestFrame();
+            }
+        }
+
+        if (MouseRow >= 0) {
+            f32 Fraction = (Mouse.X - RowRect.X0) / Length(RowRect).X;
+            i64 MouseColumn = 0;
+
+            for (
+                ;
+                MouseColumn + 1 < (i64) ColumnCount &&
+                Fraction >= *Params->Percents[MouseColumn];
+                ++MouseColumn
+            ) {
+                Fraction -= *Params->Percents[MouseColumn];
+            }
+
+            if (UI_DRAGGING(Sig)) {
+                Params->Cursor->X = MouseColumn + 1;
+                Params->Cursor->Y = MouseRow + 1;
+
+                if (UI_PRESSED(Sig)) {
+                    AppCmd(APP_COMMAND_KIND_FOCUS_PANEL);
+
+                    if (
+                        !(Sig.EventKind & INPUT_MOD_KIND_SHIFT) ||
+                        !Params->Mark->Y
+                    ) {
+                        *Params->Mark = *Params->Cursor;
+                    }
+                }
+            }
+
+            if (UI_HOVERING(Sig) && !TableCtx.Time.IsMissing) {
+                AppRegistersScope(
+                    __Registers.TimeUSecs = FLVTimeAt(
+                        &TableCtx.Time,
+                        FLVSeriesSampleIndex(
+                            Table->Ranges,
+                            Table->RangesCount,
+                            FLAPTablePositionFromRow(Table, (u64) MouseRow)
+                        )
+                    ),
+                    __Registers.FilePath = ConfigNodeChildFromStr(
+                        ConfigNodeFromID(Params->Time),
+                        "file"_s8
+                    )->Head->String,
+                    __Registers.Config = Params->Time,
+                    __Registers.UI = {}
+                ) {
+                    AppSetHoverRegisters(APP_REGISTERS_SLOT_TIME_USECS);
+                }
+            }
+        }
+
+        for (
+            UIEvent* Evt = NULL;
+            RowMax && UIIsFocusActive() && UINextEvent(&Evt);
+        ) {
+            if (!(Evt->Flags & UI_EVENT_FLAG_COPY))
+                continue;
+
+            Str8List Parts = {};
+
+            for (i64 Row = RowMin - 1; Row < RowMax; ++Row) {
                 u64 Sample = FLVSeriesSampleIndex(
                     Table->Ranges,
                     Table->RangesCount,
                     FLAPTablePositionFromRow(Table, (u64) Row)
                 );
-                u64 TimeUSecs = FLVTimeAt(&TableCtx.Time, Sample);
- 
-                UITag(
-                    IsCursor 
-                        ? "pop"_s8 
-                        : ""_s8
-                ) {
-                    UISetNextFlags(
-                        UI_BOX_KIND_MOUSE_CLICKABLE |
-                        UI_BOX_KIND_DRAW_BACKGROUND |
-                        UI_BOX_KIND_DRAW_HOT_EFFECTS
-                    );
- 
-                    UIBox* RowBox = UITableVectorBegin();
- 
-                    if (FLAPTimeIsFlagged(&TableCtx, TimeUSecs)) {
-                        UIBoxEquipCustomDraw(
-                            RowBox, 
-                            FLAPFlaggedRowDraw, 
-                            NULL
-                        );
-                    }
 
-                    UITextAlignment(UI_TEXT_ALIGN_RIGHT) {
-                        UITableCell() {
-                            UILabel(
-                                "%S###c0",
-                                PRINT_STR(
-                                    FLAPStrFromTimeOffset(
-                                        UIBuildMemPool(),
-                                        TimeUSecs - TableCtx.StartTimeUSecs
-                                    )
-                                )
-                            );
-                        }
- 
-                        for (
-                            u32 Index = 0; 
-                            Index < Table->ColumnCount; 
-                            ++Index
-                        ) {
-                            b32 IsChar = FLAPScalarKindIsChar(
-                                Table->Columns[Index].Kind
-                            );
- 
-                            UITextAlignment(
-                                IsChar
-                                    ? UI_TEXT_ALIGN_LEFT
-                                    : UI_TEXT_ALIGN_RIGHT
-                            ) {
-                                UITableCell() {
-                                    UILabel(
-                                        "%S###c%u",
-                                        PRINT_STR(
-                                            FLAPStrFromCell(
-                                                UIBuildMemPool(),
-                                                &TableCtx,
-                                                Index,
-                                                (u64) Row,
-                                                Sample
-                                            )
-                                        ),
-                                        Index + 1
-                                    );
-                                }
-                            }
-                        }
-                    }
- 
-                    UISignal RowSig = UITableVectorEnd();
- 
-                    if (UI_PRESSED(RowSig)) {
-                        Params->Cursor->Y = Row + 1;
-                        *Params->Mark = *Params->Cursor;
-                    }
+                for (i64 Column = ColumnMin - 1; Column < ColumnMax; ++Column) {
+                    ListPush(
+                        Scratch.MemPool,
+                        &Parts,
+                        Column
+                            ? FLAPStrFromCell(
+                                Scratch.MemPool,
+                                &TableCtx,
+                                (u32) Column - 1,
+                                (u64) Row,
+                                Sample
+                            )
+                            : FLAPGraphStrFromTime(
+                                Scratch.MemPool,
+                                TableCtx.Clock,
+                                FLVTimeAt(&TableCtx.Time, Sample),
+                                3,
+                                FALSE
+                            )
+                    );
+                    ListPush(
+                        Scratch.MemPool,
+                        &Parts,
+                        (Column + 1 < ColumnMax)
+                            ? "\t"_s8
+                            : "\n"_s8
+                    );
                 }
             }
+
+            SetClipboardText(StrListJoin(Scratch.MemPool, &Parts, NULL));
+            UIEatEvent(Evt);
         }
     }
- 
+
     ReleaseScratch(Scratch);
 }
 
@@ -523,6 +835,7 @@ FLAPFlagList(
                 UILabel(
                     FLAPFlagLine(
                         UIBuildMemPool(),
+                        Params->Clock,
                         Program,
                         Items,
                         (u64) Row

@@ -2063,7 +2063,7 @@ AppNameSchemaInfo APP_NAME_SCHEMA_INFO_TABLE[17] = {
     {
         Str8Lit("session"),
         FALSE,
-        Str8Lit("@expand_commands(edit_session_theme) x:\n{\n @display_name('Animations') @description(\"Enables animations.\")\n\n@default(1) 'animations': bool,\n@display_name('Scrolling Animations') @description(\"Enables scrolling animations.\")\n@expand_if(\"$.animations\") @default(1) 'scrolling_animations': bool,\n@display_name('Tooltip Animations') @description(\"Enables tooltip animations.\")\n@expand_if(\"$.animations\") @default(1) 'tooltip_animations': bool,\n@display_name('Menu Animations') @description(\"Enables menu animations.\")\n@expand_if(\"$.animations\") @default(1) 'menu_animations': bool,\n\n@display_name('UI Font') @description(\"The name of, or path to, the font used when displaying non-code UI elements.\")\n@default('') 'main_font': string,\n@display_name('Code Font') @description(\"The name of, or path to, the font used when displaying code.\")\n@default('') 'code_font': string,\n  @display_name('Font Size') @description(\"Controls the font size of the whole program, except FLV source.\")\n@default(12.0f) 'font_size': @range[6.0f, 72.0f] f32,\n@display_name('Source Font Size') @description(\"Controls the font size of FLV source views.\")\n@default(12.0f) 'code_font_size': @range[6.0f, 72.0f] f32,\n\n@no_expand @default('query:commands') 'cmd': string,\n\n@default(\"Ayu Dark\") @display_name('Theme')\n@description(\"The session theme, which describes all colours used throughout the UI.\")\n'theme': string,\n@no_expand @display_name('Theme Colours')\n'theme_colours': query,\n\n@display_name('Autocompletion Lister') @description(\"Enables the autocompletion lister while typing expressions.\") @default(1)\n'autocompletion_lister': bool,\n\n@default(1) @display_name('Cursor Trail') @description(\"Shows a trail after the cursor as it moves\")\n'cursor_trail': bool,\n\n@default(0) @display_name('Opaque Backgrounds') @description(\"Controls whether or not all floating background colours are forced to be fully opaque.\")\n'opaque_backgrounds': bool,\n@default(1) @display_name('Background Blur') @description(\"Controls whether or not occluded regions behind floating elements are blurred.\")\n'background_blur': bool,\n\n@default(1) @display_name('Drop Shadows') @description(\"Controls whether or not drop shadows are drawn.\")\n'drop_shadows': bool,\n@default(1.0f) @display_name('Rounded Corner Amount') @description(\"Controls the degree to which UI corners are rounded.\")\n'rounded_corner_amount': @range[0, 1] f32,\n\n@default(2) @display_name('Tab Width') 'tab_width': @range[1, 32] u64,\n\n@default(1) @display_name('Focus Menu Bar With Alt') @description(\"Mimics standard Windows behavior of focusing the menu bar using the Alt key.\")\n'focus_menu_bar_with_alt': bool,\n\n@default(0) @display_name('Use Native File System Dialog') @description(\"Uses the operating system's file system dialog box, rather than the application's built-in UI.\")\n'use_native_file_system_dialog': bool,\n  @default(1) @display_name('Add Folders Recursively') @description(\"When a folder is added, the folders inside it are read too.\")\n'recursive_folders': bool,\n\n}\n")
+        Str8Lit("@expand_commands(edit_session_theme) x:\n{\n @display_name('Animations') @description(\"Enables animations.\")\n\n@default(1) 'animations': bool,\n@display_name('Scrolling Animations') @description(\"Enables scrolling animations.\")\n@expand_if(\"$.animations\") @default(1) 'scrolling_animations': bool,\n@display_name('Tooltip Animations') @description(\"Enables tooltip animations.\")\n@expand_if(\"$.animations\") @default(1) 'tooltip_animations': bool,\n@display_name('Menu Animations') @description(\"Enables menu animations.\")\n@expand_if(\"$.animations\") @default(1) 'menu_animations': bool,\n\n@display_name('UI Font') @description(\"The name of, or path to, the font used when displaying non-code UI elements.\")\n@default('') 'main_font': string,\n@display_name('Code Font') @description(\"The name of, or path to, the font used when displaying code.\")\n@default('') 'code_font': string,\n  @display_name('Font Size') @description(\"Controls the font size of the whole program, except FLV source.\")\n@default(12.0f) 'font_size': @range[6.0f, 72.0f] f32,\n@display_name('Source Font Size') @description(\"Controls the font size of FLV source views.\")\n@default(12.0f) 'code_font_size': @range[6.0f, 72.0f] f32,\n\n@no_expand @default('query:commands') 'cmd': string,\n\n@default(\"Ayu Dark\") @display_name('Theme')\n@description(\"The session theme, which describes all colours used throughout the UI.\")\n'theme': string,\n@no_expand @display_name('Theme Colours')\n'theme_colours': query,\n\n@display_name('Autocompletion Lister') @description(\"Enables the autocompletion lister while typing expressions.\") @default(1)\n'autocompletion_lister': bool,\n\n@default(1) @display_name('Cursor Trail') @description(\"Shows a trail after the cursor as it moves\")\n'cursor_trail': bool,\n\n@default(0) @display_name('Opaque Backgrounds') @description(\"Controls whether or not all floating background colours are forced to be fully opaque.\")\n'opaque_backgrounds': bool,\n@default(1) @display_name('Background Blur') @description(\"Controls whether or not occluded regions behind floating elements are blurred.\")\n'background_blur': bool,\n\n@default(1) @display_name('Drop Shadows') @description(\"Controls whether or not drop shadows are drawn.\")\n'drop_shadows': bool,\n@default(1.0f) @display_name('Rounded Corner Amount') @description(\"Controls the degree to which UI corners are rounded.\")\n'rounded_corner_amount': @range[0, 1] f32,\n\n@default(2) @display_name('Tab Width') 'tab_width': @range[1, 32] u64,\n\n@default(1) @display_name('Focus Menu Bar With Alt') @description(\"Mimics standard Windows behavior of focusing the menu bar using the Alt key.\")\n'focus_menu_bar_with_alt': bool,\n\n@default(0) @display_name('Use Native File System Dialog') @description(\"Uses the operating system's file system dialog box, rather than the application's built-in UI.\")\n'use_native_file_system_dialog': bool,\n  @default(1) @display_name('Add Folders Recursively') @description(\"When a folder is added, the folders inside it are read too.\")\n'recursive_folders': bool,\n  @default(0) @display_name('Time') @description(\"Relative Time is the seconds from the start of the file. Local Time is the local time of day, from the GPS time of the flight. A flight with no GPS time shows Relative Time.\")\n'time_mode': @options('Relative Time', 'Local Time') u64,\n\n}\n")
     },
     {
         Str8Lit("theme_colour"),
@@ -2118,7 +2118,7 @@ AppNameSchemaInfo APP_NAME_SCHEMA_INFO_TABLE[17] = {
     {
         Str8Lit("flv_view"),
         FALSE,
-        Str8Lit("@inherit(tab) @expand_commands(toggle_source) x:\n{\n  @display_name('View File') @description(\"The FLV file that the tab shows.\")\n  'file': @no_relativise path,\n  @display_name('Flight') @description(\"The flight that the tab shows. When empty, the tab shows the active flight.\")\n  'flight': @no_relativise path,\n  @default(0) @display_name('Auto Fit Y') @description(\"Fits the value axis of a graph to the data in view as the view moves. When off, the value axis is held from the last fit.\")\n  @default(0) @display_name('Lock Y Axis') @description(\"Keeps the value axis of a graph where it is. A drag moves the view in time only.\")\n  'lock_y': bool,\n  @default(0) @display_name('Show Minimap') @description(\"Shows a small picture of the whole flight under each graph, with a box for the view.\")\n  'show_minimap': bool,\n   @default(0) @display_name('Show Flags') @description(\"Shows the flags of an analysis as colours on the time scale of its graph, and under the track of its map.\")\n  'show_flags': bool,\n  @default(0) @display_name('Show Modes') @description(\"Shows the flight mode as a tint of the plot and of the minimap of a graph, and as the colour of the track of a map.\") 'show_modes': bool,\n  @default(1) @display_name('Show Map Tiles') @description(\"Shows satellite imagery under a map. When off, no tile is downloaded, loaded or drawn.\")\n  'show_map_tiles': bool,\n  @default(0) @display_name('Time') @description(\"Relative Time is the seconds from the start of the file. Local Time is the local time of day, from the GPS time of the flight. A flight with no GPS time shows Relative Time.\")\n  'time_mode': @options('Relative Time', 'Local Time') u64,\n  @default(0) @display_name('Relative To Cursor') @description(\"Shows the time axis of a graph as the time before and after the cursor, with the time of the cursor at its line. With no cursor on a graph, the time axis has no labels. Turning this on sets Time to Local Time.\")\n  'time_from_cursor': bool,\n  @default(0) @display_name('Time Min') @description(\"The start of the time that the graphs show, in microseconds from the start of the file.\")\n  'time_min': u64,\n  @default(0) @display_name('Time Max') @description(\"The end of the time that the graphs show, in microseconds from the start of the file.\")\n  'time_max': u64,\n  @default(0) @display_name('Unlink Time') @description(\"Keeps the time range of the tab its own. When off, the tabs of the same FLV file that are not unlinked show the same time range.\")\n  'unlink_time': bool,\n}\n")
+        Str8Lit("@inherit(tab) @expand_commands(toggle_source) x:\n{\n  @display_name('View File') @description(\"The FLV file that the tab shows.\")\n  'file': @no_relativise path,\n  @display_name('Flight') @description(\"The flight that the tab shows. When empty, the tab shows the active flight.\")\n  'flight': @no_relativise path,\n  @default(0) @display_name('Auto Fit Y') @description(\"Fits the value axis of a graph to the data in view as the view moves. When off, the value axis is held from the last fit.\")\n  @default(0) @display_name('Lock Y Axis') @description(\"Keeps the value axis of a graph where it is. A drag moves the view in time only.\")\n  'lock_y': bool,\n  @default(0) @display_name('Show Minimap') @description(\"Shows a small picture of the whole flight under each graph, with a box for the view.\")\n  'show_minimap': bool,\n   @default(0) @display_name('Show Flags') @description(\"Shows the flags of an analysis as colours on the time scale of its graph, and under the track of its map.\")\n  'show_flags': bool,\n  @default(0) @display_name('Show Modes') @description(\"Shows the flight mode as a tint of the plot and of the minimap of a graph, and as the colour of the track of a map.\") 'show_modes': bool,\n  @default(1) @display_name('Show Map Tiles') @description(\"Shows satellite imagery under a map. When off, no tile is downloaded, loaded or drawn.\")\n  'show_map_tiles': bool,\n  @default(0) @display_name('Relative To Cursor') @description(\"Shows the time axis of a graph as the time before and after the cursor, with the time of the cursor at its line. With no cursor on a graph, the time axis has no labels. Turning this on sets Time to Local Time.\")\n  'time_from_cursor': bool,\n  @default(0) @display_name('Time Min') @description(\"The start of the time that the graphs show, in microseconds from the start of the file.\")\n  'time_min': u64,\n  @default(0) @display_name('Time Max') @description(\"The end of the time that the graphs show, in microseconds from the start of the file.\")\n  'time_max': u64,\n  @default(0) @display_name('Unlink Time') @description(\"Keeps the time range of the tab its own. When off, the tabs of the same FLV file that are not unlinked show the same time range.\")\n  'unlink_time': bool,\n}\n")
     },
     {
         Str8Lit("flv_graph"),
@@ -14774,6 +14774,18 @@ AppFrame(void)
 
     RendEndFrame();
 
+    AppRegisters* NextHover = APP_STATE->NextHoverRegisters;
+    b32 HoverChanged = NextHover
+        ? (
+            APP_STATE->NextHoverRegistersSlot != APP_STATE->HoverRegistersSlot ||
+            NextHover->TimeUSecs != APP_STATE->HoverRegisters->TimeUSecs ||
+            NextHover->Config != APP_STATE->HoverRegisters->Config
+        )
+        : (APP_STATE->HoverRegistersSlot != APP_REGISTERS_SLOT_NULL);
+
+    if (HoverChanged)
+        AppRequestFrame();
+
     if (APP_STATE->FrameDepth == 1) {
         ConfigIDList WindowsToShow = {};
 
@@ -17508,48 +17520,171 @@ AppWindowFrame(void)
             AppViewUIRule* ViewUIRule = AppViewUIRuleFromStr(ExpandRule->String);
             ConfigNode* Root = AppImmediateConfigFromKey("hover_eval_view_%llx", WS->CfgID);
             ConfigNode* View = AppViewFromEval(Root, HoverEval);
-
-            ConfigNodeChildFromStrOrAlloc(APP_STATE->Config, View, "explicit_root"_s8);
-
-            EVBlockTree PredictedBlockTree = {};
-            f32 FontSizePX = 0.0f;
+            ConfigNode* Style = ConfigNodeChildFromStrOrAlloc(
+                APP_STATE->Config,
+                View,
+                "normal"_s8
+            );
+            f32 FontSizePX = UIHeadFontSize();
+            f32 PadPX = FloorF32(3.0f * FontSizePX);
+            f32 WidthsPX[2] = {};
             f32 RowHeightPX = 0.0f;
+            u64 RowCount = 0;
+            b32 IsFlat = FALSE;
+
+            ConfigNodeNewReplace(
+                APP_STATE->Config,
+                ConfigNodeChildFromStrOrAlloc(
+                    APP_STATE->Config,
+                    View,
+                    "row_height"_s8
+                ),
+                "%f",
+                2.0f
+            );
 
             AppRegistersScope(
                 __Registers.View = View->ID,
                 __Registers.Tab = 0
             ) {
+                EVView* EvalView = AppViewEvalView();
+                f32 ViewFontSizePX = AppFontSize();
+
                 EVKeySetExpansion(
-                    AppViewEvalView(),
+                    EvalView,
                     EVKeyRoot(),
                     EVKeyAlloc(Hash(EVKeyRoot()), 1),
                     TRUE
                 );
-                PredictedBlockTree = EVBlockTreeFromEval(
+
+                EVBlockTree BlockTree = EVBlockTreeFromEval(
                     Scratch.MemPool,
-                    AppViewEvalView(),
+                    EvalView,
                     ""_s8,
                     HoverEval
                 );
-                FontSizePX = AppFontSize();
+                EVBlockRangeList BlockRanges = EVBlockRangeListFromTree(
+                    Scratch.MemPool,
+                    &BlockTree
+                );
+                b32 HasMembers = (BlockTree.TotalRowCount > 1);
+
+                if (HasMembers) {
+                    ConfigNodeRelease(
+                        APP_STATE->Config,
+                        ConfigNodeChildFromStr(View, "explicit_root"_s8)
+                    );
+                } else {
+                    ConfigNodeChildFromStrOrAlloc(
+                        APP_STATE->Config,
+                        View,
+                        "explicit_root"_s8
+                    );
+                }
+
+                if (HasMembers && BlockRanges.Head) {
+                    --BlockRanges.Count;
+                    BlockRanges.Head = BlockRanges.Head->Next;
+                }
+
+                IsFlat = (BlockRanges.Count <= 1);
                 RowHeightPX = FloorF32(
-                    FontSizePX * AppSettingFromNameF32("row_height"_s8)
+                    ViewFontSizePX * AppSettingFromNameF32("row_height"_s8)
+                );
+                RowCount = MIN(
+                    (u64) 18,
+                    BlockTree.TotalRowCount - (u64) HasMembers
+                );
+
+                EVWindowedRowList Rows = EVRowsFromNumRange(
+                    Scratch.MemPool,
+                    EvalView,
+                    &BlockRanges,
+                    Rng((u64) 1, RowCount + 1)
+                );
+
+                for (EVWindowedRowNode* N = Rows.Head; N; N = N->Next) {
+                    EVRow* Row = &N->Row;
+                    AppWatchRowInfo RowInfo = AppWatchRowInfoFromRow(
+                        Scratch.MemPool,
+                        Row
+                    );
+                    f32 IndentPX = ViewFontSizePX * (f32) (
+                        EVDepthFromBlock(Row->Block) + !!RowInfo.CanExpand
+                    );
+
+                    for (
+                        AppWatchCell* Cell = RowInfo.Cells.Head;
+                        Cell;
+                        Cell = Cell->Next
+                    ) {
+                        AppWatchRowCellInfo CellInfo = AppInfoFromWatchRowCell(
+                            Scratch.MemPool,
+                            Row,
+                            (
+                                EV_STR_FLAG_READ_ONLY_DISPLAY_RULES |
+                                APP_STATE->EvalVisualBaseStringFlags
+                            ),
+                            &RowInfo,
+                            Cell,
+                            AppFontFromSlot(APP_FONT_SLOT_MAIN),
+                            ViewFontSizePX,
+                            70.0f * ViewFontSizePX
+                        );
+                        u32 Column = (Cell != RowInfo.Cells.Head);
+                        f32 CellWidthPX = (
+                            DDimensionsFromFancyStrList(
+                                UIHeadTabSize(),
+                                &CellInfo.ExprFStrings
+                            ).X +
+                            DDimensionsFromFancyStrList(
+                                UIHeadTabSize(),
+                                &CellInfo.EvalFStrings
+                            ).X +
+                            (Column ? 0.0f : IndentPX)
+                        );
+
+                        WidthsPX[Column] = MAX(WidthsPX[Column], CellWidthPX);
+                    }
+                }
+            }
+
+            f32 TotalPX = WidthsPX[0] + WidthsPX[1] + 2.0f * PadPX;
+            f32 WidthPX = IsFlat
+                ? CLAMP(
+                    20.0f * FontSizePX,
+                    FloorF32(TotalPX + FontSizePX),
+                    70.0f * FontSizePX
+                )
+                : FloorF32(70.0f * FontSizePX);
+            f32 NamePercent = MIN((WidthsPX[0] + PadPX) / WidthPX, 0.5f);
+            f32 HeightPX = (f32) RowCount * RowHeightPX;
+
+            if (
+                AbsF32(
+                    (f32) F64FromStr(Style->Head->String) - NamePercent
+                ) > 0.001f
+            ) {
+                ConfigNodeReleaseAllChildren(APP_STATE->Config, Style);
+                ConfigNodeNew(APP_STATE->Config, Style, "%f", NamePercent);
+                ConfigNodeNew(
+                    APP_STATE->Config,
+                    Style,
+                    "%f",
+                    1.0f - NamePercent
                 );
             }
 
-            u64 MaxRowCount = 12;
-            f32 WidthPX = FloorF32(70.0f * UIHeadFontSize());
-            u64 RequiredRowCount = MIN(MaxRowCount, PredictedBlockTree.TotalRowCount);
-            f32 HeightPX = RequiredRowCount * RowHeightPX;
-
-            if (ViewUIRule != EMPTY_APP_VIEW_UI_RULE_VALUE)
-                HeightPX = FloorF32(40.0f * UIHeadFontSize());
+            if (ViewUIRule != EMPTY_APP_VIEW_UI_RULE_VALUE) {
+                WidthPX = FloorF32(70.0f * FontSizePX);
+                HeightPX = FloorF32(40.0f * FontSizePX);
+            }
 
             r2f32 Rect = Rng(
-                WS->HoverEvalSpawnPosition.X,
-                WS->HoverEvalSpawnPosition.Y,
-                WS->HoverEvalSpawnPosition.X + WidthPX,
-                WS->HoverEvalSpawnPosition.Y + HeightPX
+                WS->HoverEvalSpawnPosition.X + 15.0f,
+                WS->HoverEvalSpawnPosition.Y + 15.0f,
+                WS->HoverEvalSpawnPosition.X + 15.0f + WidthPX,
+                WS->HoverEvalSpawnPosition.Y + 15.0f + HeightPX
             );
 
             {
@@ -17860,9 +17995,11 @@ AppWindowFrame(void)
                             b32 HasFooter = (IsLister && !IsAnchored);
                             b32 IsRound = (HasFooter || (IsLister && IsSmall));
                             UIBox* Container = EMPTY_UI_BOX_VALUE;
-                            f32 ContainerCornerRadiusPX = IsRound
-                                ? UIHeadFontSize()
-                                : UIHeadFontSize() * 0.6f;
+                            f32 ContainerCornerRadiusPX = (T == HoverEvalFloatingViewTask)
+                                ? UIHeadFontSize() * 0.25f
+                                : IsRound
+                                    ? UIHeadFontSize()
+                                    : UIHeadFontSize() * 0.6f;
 
                             UIRect(Rect) {
                                 UIChildLayoutAxis(AXIS_2D_Y) {
@@ -17872,7 +18009,7 @@ AppWindowFrame(void)
                                                 Container = UIBuildBoxFromStrFmt(
                                                     (
                                                         UI_BOX_KIND_CLICKABLE |
-                                                        UI_BOX_KIND_DRAW_BORDER |
+                                                        (UI_BOX_KIND_DRAW_BORDER * (T != HoverEvalFloatingViewTask)) |
                                                         UI_BOX_KIND_DRAW_BACKGROUND |
                                                         UI_BOX_KIND_DRAW_BACKGROUND_BLUR |
                                                         UI_BOX_KIND_ROUND_CHILDREN_BY_PARENT |

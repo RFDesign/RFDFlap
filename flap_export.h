@@ -68,7 +68,7 @@ void FLAPExportCommit(FLAPExportWriter* Writer, u8* Ptr);
 u8* FLAPExportPutU64(u8* Ptr, u64 Value);
 u8* FLAPExportPutPadded(u8* Ptr, u64 Value, u32 Width);
 u8* FLAPExportPutI64(u8* Ptr, i64 Value);
-u8* FLAPExportPutTime(u8* Ptr, u64 TimeUSecs);
+u8* FLAPExportPutTime(u8* Ptr, FLAPGraphClock const* Clock, u64 TimeUSecs);
 u8* FLAPExportPutF64(u8* Ptr, f64 Value);
 Str8 FLAPStrFromCSVField(Arena* MemPool, Str8 Field);
 void FLAPExportTableRow(Arena* MemPool, FLAPTableCtx* Ctx, u64 Row, OUT Str8* Cells, OUT u64* TimeUSecs);
