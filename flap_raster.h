@@ -3,6 +3,7 @@
 
 #include "nc_types.h"
 #include "nc_math.h"
+#include "nc_ring.h"
 
 #include "fli.h"
 
@@ -13,6 +14,7 @@ struct Arena;
 struct Str8;
 struct FPHandle;
 struct FLAPGraphHold;
+struct FLAPGraphClock;
 struct FLAPMapDrawData;
 
 // @defines____________________________________________________________________
@@ -24,7 +26,6 @@ struct FLAPMapDrawData;
 #define FLAP_RASTER_FONT_SIZE  12.0f
 #define FLAP_RASTER_ROW_HEIGHT (2.0f * FLAP_RASTER_FONT_SIZE)
 #define FLAP_RASTER_GRID_ALPHA 0.15f
-#define FLAP_RASTER_ROW_ALPHA  0.15f
 
 #define FLAP_RASTER_COLOUR_BACKGROUND 0x0A0E14FF
 #define FLAP_RASTER_COLOUR_PLOT       0x131721FF
@@ -81,11 +82,13 @@ struct FLAPRasterTicks {
 struct FLAPRasterOptions {
     FLAPRasterFont const* Font;
     FLAPGraphHold const*  Hold;
+    FLAPGraphClock const* Clock;
+    SafeByteRing*         TileRing;
     r1u64                 TimeRangeUSecs;
     b32                   HasGrid;
     b32                   HasFlags;
     b32                   HasModes;
-    u32                   __Padding;
+    b32                   HasTiles;
 };
 
 // @runtime____________________________________________________________________
@@ -108,6 +111,7 @@ f32 FLAPRasterTextWidth(FLAPRasterFont const* Font, Str8 String);
 void FLAPRasterText(FLAPRasterImage* Image, FLAPRasterFont const* Font, v2f32 Position, Str8 String, u32 Pixel);
 b32 FLAPRasterGraphImage(Arena* MemPool, FLAPRasterOptions const* Options, FLAPRasterCanvas* Canvas, Access* Acc, FLIKey Flight, FLIParsed* FLI, FLVProgram const* P, FLVRenderItem* Items, u32 Head, u32 Tail);
 FLAPRasterImage FLAPRasterMapImage(Arena* MemPool, FLAPRasterFont const* Font, FLAPMapDrawData const* Data);
+FLAPRasterImage FLAPRasterMapFromEmit(Arena* MemPool, FLAPRasterOptions const* Options, Access* Acc, FLIKey Flight, FLIParsed* FLI, FLVProgram const* P, FLVRenderItem* Items, u32 Emit, v2i32 Size);
 r2i32* FLAPRasterTabRects(Arena* MemPool, FLVUnit const* Unit, u32 Root, v2i32 Size);
 b32 FLAPRasterTabAnalysis(Arena* MemPool, FLAPRasterOptions const* Options, FLAPRasterImage* Tab, Access* Acc, FLIKey Flight, FLIParsed* FLI, FLVUnit const* Unit, u32 NodeIndex, FLVRenderItem* Items, r2i32 Rect);
 

@@ -119,6 +119,7 @@ FLAP_EXPORT_FUNC_SIG(CSV)
                 Writer,
                 FLAPExportPutTime(
                     FLAPExportReserve(Writer, FLAP_EXPORT_ROW_SIZE),
+                    Ctx.Clock,
                     TimeUSecs
                 )
             );

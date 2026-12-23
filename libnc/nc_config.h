@@ -97,6 +97,7 @@ struct ConfigPanelNode {
 struct ConfigPanelTree {
     ConfigPanelNode* Root;
     ConfigPanelNode* Focused;
+    ConfigPanelNode* ZoomRoot;
 };
 
 struct ConfigPanelNodeRecord {

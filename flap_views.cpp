@@ -305,6 +305,9 @@ FLAPRasterOptionsFromSettings(r1u64 TimeRangeUSecs, u32 Settings)
     Result.HasModes = !!(
         Settings & (1 << FLAP_GRAPH_SETTING_KIND_SHOW_MODES)
     );
+    Result.HasTiles = !!(
+        Settings & (1 << FLAP_GRAPH_SETTING_KIND_SHOW_MAP_TILES)
+    );
 
     return Result;
 }
@@ -1141,7 +1144,7 @@ FLAPLeafFromEval(Arena* MemPool, EvalEval Eval)
 }
 
 INTERNAL void
-FLAPLeafTimeStore(FLAPLeaf* Leaf, b32* IsCursorSource)
+FLAPLeafTimeStore(FLAPLeaf* Leaf)
 {
     FLAPGraphState* Graph = &Leaf->Graph;
     r1u64 Stored = FLAPTimeRangeFromConfig(Leaf->Time);
@@ -1156,13 +1159,6 @@ FLAPLeafTimeStore(FLAPLeaf* Leaf, b32* IsCursorSource)
     }
 
     if (Graph->HasNextCursor) {
-        if (
-            !Graph->HasCursor ||
-            Graph->CursorTimeUSecs != Graph->NextCursorTimeUSecs
-        ) {
-            AppRequestFrame();
-        }
-
         AppRegistersScope(
             __Registers.TimeUSecs = Graph->NextCursorTimeUSecs,
             __Registers.FilePath = Leaf->Path,
@@ -1171,11 +1167,7 @@ FLAPLeafTimeStore(FLAPLeaf* Leaf, b32* IsCursorSource)
         ) {
             AppSetHoverRegisters(APP_REGISTERS_SLOT_TIME_USECS);
         }
-    } else if (*IsCursorSource) {
-        AppRequestFrame();
     }
-
-    *IsCursorSource = Graph->HasNextCursor;
 }
 
 APP_VIEW_UI_FUNC_DEF(FLVGraph)
@@ -1251,7 +1243,7 @@ APP_VIEW_UI_FUNC_DEF(FLVGraph)
         Params.Metrics = FLAPGraphMetricsFromFontSize(UIHeadFontSize());
         FLAPGraph(&Params, Rect);
         FLAPGraphHoldStore(Config, &Stored, &Hold);
-        FLAPLeafTimeStore(&Leaf, &State->IsCursorSource);
+        FLAPLeafTimeStore(&Leaf);
 
         if (Export) {
             FLAPRasterOptions Options = FLAPRasterOptionsFromSettings(
@@ -1265,6 +1257,9 @@ APP_VIEW_UI_FUNC_DEF(FLVGraph)
             );
 
             Options.Hold = &Hold;
+            Options.Clock = (Leaf.TimeKind == FLAP_GRAPH_TIME_KIND_LOCAL)
+                ? &State->Clock
+                : NULL;
             FLAPRasterGraphImage(
                 Scratch.MemPool,
                 &Options,
@@ -1398,7 +1393,7 @@ APP_VIEW_UI_FUNC_DEF(FLVMap)
         ).SnapRadius;
         FLAPMap(&Params, Rect);
         State->SettleEndUSecs = Map.SettleEndUSecs;
-        FLAPLeafTimeStore(&Leaf, &State->IsCursorSource);
+        FLAPLeafTimeStore(&Leaf);
 
         if (Export && Params.Data && Params.Data->Width && Params.Data->Height) {
             FLAPRasterImage Image = FLAPRasterMapImage(
@@ -1522,6 +1517,9 @@ APP_VIEW_UI_FUNC_DEF(FLVTable)
             PercentPtrs[Index] = &Percents[Index];
         }
 
+        if (Leaf.TimeKind == FLAP_GRAPH_TIME_KIND_LOCAL)
+            FLAPGraphClockResolve(&State->Clock, Leaf.Flight, Leaf.FLI);
+
         Params.Acc = APP_STATE->FrameAccess;
         Params.FLI = Leaf.FLI;
         Params.Program = Leaf.Program;
@@ -1530,7 +1528,12 @@ APP_VIEW_UI_FUNC_DEF(FLVTable)
         Params.Scroll = &ScrollPosition.Y;
         Params.Cursor = &State->Cursor;
         Params.Mark = &State->Mark;
+        Params.Clock = (Leaf.TimeKind == FLAP_GRAPH_TIME_KIND_LOCAL)
+            ? &State->Clock
+            : NULL;
         Params.Flight = Leaf.Flight;
+        Params.Time = Leaf.Time->ID;
+        Params.SettingsView = Leaf.Tab->ID;
         Params.HeadEmit = Emit;
         Params.Key = Leaf.Node;
 
@@ -1582,11 +1585,17 @@ APP_VIEW_UI_FUNC_DEF(FLVFlags)
         UIScrollPoint2D ScrollPosition = AppViewScrollPosition();
         FLAPFlagListParams Params = {};
 
+        if (Leaf.TimeKind == FLAP_GRAPH_TIME_KIND_LOCAL)
+            FLAPGraphClockResolve(&State->Clock, Leaf.Flight, Leaf.FLI);
+
         Params.Program = Leaf.Program;
         Params.Items = Leaf.Items;
         Params.Scroll = &ScrollPosition.Y;
         Params.Cursor = &State->Cursor;
         Params.Mark = &State->Mark;
+        Params.Clock = (Leaf.TimeKind == FLAP_GRAPH_TIME_KIND_LOCAL)
+            ? &State->Clock
+            : NULL;
         FLAPFlagList(&Params, Rect);
         AppStoreViewScrollPosition(ScrollPosition);
     }
@@ -2386,7 +2395,11 @@ APP_VIEW_UI_FUNC_DEF(FLVView)
             ) {
                 ConfigNode* TimeMode = ConfigNodeChildFromStrOrAlloc(
                     APP_STATE->Config,
-                    View,
+                    ConfigNodeChildFromStrOrAlloc(
+                        APP_STATE->Config,
+                        ConfigNodeChildFromStr(ConfigNodeRoot(), "session"_s8),
+                        "settings"_s8
+                    ),
                     "time_mode"_s8
                 );
 
@@ -2523,6 +2536,16 @@ APP_VIEW_UI_FUNC_DEF(FLVView)
                             FLAPTimeRangeFromConfig(TimeConfig),
                             GraphSettings
                         );
+                        FLAPGraphClock Clock = {};
+
+                        if (
+                            AppSettingFromNameU64(
+                                "time_mode"_s8
+                            ) == FLAP_GRAPH_TIME_KIND_LOCAL
+                        ) {
+                            FLAPGraphClockResolve(&Clock, Flight, FLI);
+                            Options.Clock = &Clock;
+                        }
                         v2i32 Size = Vec(
                             (i32) FLAP_RASTER_TAB_WIDTH,
                             (i32) FLAP_RASTER_TAB_HEIGHT

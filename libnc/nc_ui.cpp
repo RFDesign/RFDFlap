@@ -80,7 +80,11 @@ __UIAnimate(UIKey Key, UIAnimationParameters Params)
             if (Node) {
                 SLL_STACK_POP_EX(UI_STATE->FreeAnimationNode, SlotNext);
             } else {
-                Node = ArenaPushArrayZero(UI_STATE->MemPool, UIAnimationNode, 1);
+                Node = ArenaPushArrayZero(
+                    UI_STATE->MemPool, 
+                    UIAnimationNode, 
+                    1
+                );
                 Node->SlotNext = EMPTY_ANIMATION_NODE_VALUE;
                 Node->SlotPrev = EMPTY_ANIMATION_NODE_VALUE;
                 Node->LRUNext = EMPTY_ANIMATION_NODE_VALUE;
@@ -91,15 +95,36 @@ __UIAnimate(UIKey Key, UIAnimationParameters Params)
             Node->Key = Key;
             MemCpy(&Node->Params, &Params, sizeof(Node->Params));
             Node->Current = Params.Initial;
-            DLL_PUSH_BACK_EX(EMPTY_ANIMATION_NODE_VALUE, Slot->Head, Slot->Tail, Node, SlotNext, SlotPrev);
+            DLL_PUSH_BACK_EX(
+                EMPTY_ANIMATION_NODE_VALUE, 
+                Slot->Head, 
+                Slot->Tail, 
+                Node, 
+                SlotNext, 
+                SlotPrev
+            );
         } else {
-            DLL_REMOVE_EX(EMPTY_ANIMATION_NODE_VALUE, UI_STATE->LRUAnimationNode, UI_STATE->MRUAnimationNode, Node, LRUNext, LRUPrev);
+            DLL_REMOVE_EX(
+                EMPTY_ANIMATION_NODE_VALUE, 
+                UI_STATE->LRUAnimationNode, 
+                UI_STATE->MRUAnimationNode, 
+                Node, 
+                LRUNext, 
+                LRUPrev
+            );
         }
     }
 
     if (Node != EMPTY_ANIMATION_NODE_VALUE) {
         Node->LastTouchedBuildIndex = UI_STATE->BuildIndex;
-        DLL_PUSH_BACK_EX(EMPTY_ANIMATION_NODE_VALUE, UI_STATE->LRUAnimationNode, UI_STATE->MRUAnimationNode, Node, LRUNext, LRUPrev);
+        DLL_PUSH_BACK_EX(
+            EMPTY_ANIMATION_NODE_VALUE, 
+            UI_STATE->LRUAnimationNode, 
+            UI_STATE->MRUAnimationNode, 
+            Node, 
+            LRUNext, 
+            LRUPrev
+        );
 
         if (Params.Reset)
             Node->Current = Params.Initial;
@@ -112,8 +137,17 @@ __UIAnimate(UIKey Key, UIAnimationParameters Params)
         if (Node->Params.Rate == 0.0f)
             Node->Params.Rate = UI_STATE->DefaultAnimationRate;
 
-        if (Node->Params.Rate == 1.0f || AbsF32(Node->Current - Node->Params.Target) < AbsF32(Node->Params.Epsilon))
+        if (
+            Node->Params.Rate == 1.0f || 
+            AbsF32(
+                Node->Current - Node->Params.Target
+            ) < 
+            AbsF32(
+                Node->Params.Epsilon
+            )
+        ) {
             Node->Current = Node->Params.Target;
+        }
     }
 
     return Node->Current;
@@ -264,7 +298,12 @@ UISingleLineTextOpFromEvent(
         case UI_EVENT_DELTA_STRIDE_CHAR: {} break;
 
         case UI_EVENT_DELTA_STRIDE_WORD: {
-            Delta.X = (i32) UIScannedColumnFromColumn(String, Cursor.Column, Delta.X > 0 ? SIDE_MAX : SIDE_MIN) - Cursor.Column;
+            Delta.X = (i32) UIScannedColumnFromColumn(
+                String, 
+                Cursor.Column, Delta.X > 0 
+                    ? SIDE_MAX 
+                    : SIDE_MIN
+            ) - Cursor.Column;
         } break;
 
         case UI_EVENT_DELTA_STRIDE_LINE:
@@ -279,9 +318,13 @@ UISingleLineTextOpFromEvent(
                 }
             }
 
-            i64 HomeDestinationColumn = (Cursor.Column == FirstNonWhitespaceColumn) ? 1 : FirstNonWhitespaceColumn;
+            i64 HomeDestinationColumn = (Cursor.Column == FirstNonWhitespaceColumn) 
+                ? 1 
+                : FirstNonWhitespaceColumn;
 
-            Delta.X = (Delta.X > 0) ? ((i64) String.Size + 1 - Cursor.Column) : (HomeDestinationColumn - Cursor.Column);
+            Delta.X = (Delta.X > 0) 
+                ? ((i64) String.Size + 1 - Cursor.Column) 
+                : (HomeDestinationColumn - Cursor.Column);
         } break;
     }
 
@@ -306,7 +349,13 @@ UISingleLineTextOpFromEvent(
 
     if (Event->Flags & UI_EVENT_FLAG_COPY) {
         if (Cursor.Line == Mark.Line) {
-            Copy = StrSub(String, Rng((u64) (Cursor.Column - 1), (u64) (Mark.Column - 1)));
+            Copy = StrSub(
+                String, 
+                Rng(
+                    (u64) (Cursor.Column - 1), 
+                    (u64) (Mark.Column - 1)
+                )
+            );
             OpKind |= UI_TEXT_OP_KIND_COPY;
         } else {
             OpKind |= UI_TEXT_OP_KIND_INVALID;
@@ -334,15 +383,34 @@ UISingleLineTextOpFromEvent(
     if (Event->String.Size) {
         Range = TxtRng(Cursor, Mark);
         Replace = ArenaPushStrCpy(MemPool, Event->String);
-        NextCursor = TxtPt(Range.Min.Line, Range.Min.Column + Event->String.Size);
-        NextMark = TxtPt(Range.Min.Line, Range.Min.Column + Event->String.Size);
+        NextCursor = TxtPt(
+            Range.Min.Line, 
+            Range.Min.Column + Event->String.Size
+        );
+        NextMark = TxtPt(
+            Range.Min.Line, 
+            Range.Min.Column + Event->String.Size
+        );
     }
 
-    if (NextCursor.Column > String.Size + 1 || NextCursor.Column < 1 || Event->DeltaI32.Y != 0)
+    if (
+        NextCursor.Column > String.Size + 1 || 
+        NextCursor.Column < 1 || 
+        Event->DeltaI32.Y != 0
+    ) {
         OpKind |= UI_TEXT_OP_KIND_INVALID;
+    }
 
-    NextCursor.Column = CLAMP(1, NextCursor.Column, String.Size + Replace.Size + 1);
-    NextMark.Column = CLAMP(1, NextMark.Column, String.Size + Replace.Size + 1);
+    NextCursor.Column = CLAMP(
+        1, 
+        NextCursor.Column, 
+        String.Size + Replace.Size + 1
+    );
+    NextMark.Column = CLAMP(
+        1, 
+        NextMark.Column, 
+        String.Size + Replace.Size + 1
+    );
 
     UITextOp Result = {};
 
@@ -430,7 +498,9 @@ UIScrollPointAlloc(i64 Index, f32 Offset)
 void 
 UIScrollPointTargetIndex(UIScrollPoint* Scroll, i64 Index)
 {
-    Scroll->Offset = FMod(Scroll->Offset, 1.0f) + (f32) (Scroll->Index + (i64) Scroll->Offset - Index);
+    Scroll->Offset = FMod(
+        Scroll->Offset, 1.0f
+    ) + (f32) (Scroll->Index + (i64) Scroll->Offset - Index);
     Scroll->Index = Index;
 }
 
@@ -562,6 +632,8 @@ UIStateAlloc(void)
     Result->CornerRadius01EmptyStackHead.V = 0.0f;
     Result->CornerRadius10EmptyStackHead.V = 0.0f;
     Result->CornerRadius11EmptyStackHead.V = 0.0f;
+    Result->VisualMarginXEmptyStackHead.V = 0.0f;
+    Result->VisualMarginYEmptyStackHead.V = 0.0f;
     Result->BlurSizeEmptyStackHead.V = 0.0f;
     Result->TextPaddingEmptyStackHead.V = 0.0f;
     Result->TextAlignmentEmptyStackHead.V = UI_TEXT_ALIGN_LEFT;
@@ -609,7 +681,9 @@ Arena*
 UIBuildMemPool(void)
 {
     UIState* UI_STATE = GetTLS()->UI_STATE;
-    Arena* Result = UI_STATE->BuildMemPools[UI_STATE->BuildIndex % ARRAY_COUNT(UI_STATE->BuildMemPools)];
+    Arena* Result = UI_STATE->BuildMemPools[
+        UI_STATE->BuildIndex % ARRAY_COUNT(UI_STATE->BuildMemPools)
+    ];
 
     return Result;
 }
@@ -739,19 +813,6 @@ UINextEvent(UIEvent** Event)
 void 
 UIEatEvent(UIEvent* Event)
 {
-    if (
-        Event &&
-        Event->Kind == UI_EVENT_KIND_PRESS &&
-        Event->Slot == UI_EVENT_ACTION_SLOT_ACCEPT
-    ) {
-        LogInfo(
-            "UIEatEvent: kind=%d input=%d slot=%d", 
-            Event->Kind, 
-            Event->Input, 
-            Event->Slot
-        );
-    }
-
     if (Event) {
         UIEventNode* Node = CAST_FROM_MEMBER(UIEventNode, V, Event);
 
@@ -808,7 +869,10 @@ UIText(u32 Character)
     Str8 CharacterText = Str8FromStr32(Scratch.MemPool, Str(&Character, 1));
 
     for (UIEvent* Event = NULL; UINextEvent(&Event);) {
-        if (Event->Kind == UI_EVENT_KIND_TEXT && StrMatch(CharacterText, Event->String, 0)) {
+        if (
+            Event->Kind == UI_EVENT_KIND_TEXT && 
+            StrMatch(CharacterText, Event->String, 0)
+        ) {
             Result = TRUE;
             UIEatEvent(Event);
             break;
@@ -842,7 +906,10 @@ UISlotPress(UIEventActionSlot Slot)
 void 
 UISetAutoCompleteStr(Str8 String)
 {
-    GetTLS()->UI_STATE->AutoCompleteString = ArenaPushStrCpy(UIBuildMemPool(), String);
+    GetTLS()->UI_STATE->AutoCompleteString = ArenaPushStrCpy(
+        UIBuildMemPool(), 
+        String
+    );
 }
 
 Str8 
@@ -883,7 +950,10 @@ UIStoreDragData(Str8 String)
     UIState* UI_STATE = GetTLS()->UI_STATE;
 
     ArenaClear(UI_STATE->DragStateMemPool);
-    UI_STATE->DragStateData = ArenaPushStrCpy(UI_STATE->DragStateMemPool, String);
+    UI_STATE->DragStateData = ArenaPushStrCpy(
+        UI_STATE->DragStateMemPool, 
+        String
+    );
 }
 
 Str8 
@@ -893,7 +963,11 @@ UIGetDragData(u64 MinRequiredSize)
         TempArena Scratch = GetScratch(NULL, 0);
         Str8 String = {};
 
-        String.Str = ArenaPushArrayZero(Scratch.MemPool, u8, MinRequiredSize);
+        String.Str = ArenaPushArrayZero(
+            Scratch.MemPool, 
+            u8, 
+            MinRequiredSize
+        );
         String.Size = MinRequiredSize;
         UIStoreDragData(String);
         ReleaseScratch(Scratch);
@@ -909,7 +983,7 @@ UIStringHoverActive(void)
     b32 Result = (
         UI_STATE->BuildIndex > 0 &&
         UI_STATE->StringHoverBuildIndex >= UI_STATE->BuildIndex - 1 &&
-        TimeGetTimestamp() >= UI_STATE->StringHoverBeginUSecs + MILLISECONDS(50)
+        TimeNow() >= UI_STATE->StringHoverBeginUSecs + MILLISECONDS(50)
     );
 
     return Result;
@@ -924,7 +998,10 @@ UIStringHoverBeginTimeUSecs(void)
 FancyStrList 
 UIStringHoverFancyStrings(Arena* MemPool)
 {
-    FancyStrList Result = ListCpy(MemPool, &GetTLS()->UI_STATE->StringHoverFancyStrings);
+    FancyStrList Result = ListCpy(
+        MemPool, 
+        &GetTLS()->UI_STATE->StringHoverFancyStrings
+    );
 
     return Result;
 }
@@ -968,7 +1045,11 @@ UIBoxFromKey(UIKey Key)
     if (Key != EMPTY_UI_KEY_VALUE) {
         u64 Slot = *Key.V % UI_STATE->BoxTableSize;
 
-        for (UIBox* Box = UI_STATE->BoxTable[Slot].Head; !IsUIBoxEmpty(Box); Box = Box->HashNext) {
+        for (
+            UIBox* Box = UI_STATE->BoxTable[Slot].Head; 
+            !IsUIBoxEmpty(Box); 
+            Box = Box->HashNext
+        ) {
             if (Box->Key == Key) {
                 Result = Box;
                 break;
@@ -1119,6 +1200,14 @@ UIBeginBuild(
     UI_STATE->CornerRadius11Stack.TailValue = 0.0f;
     UI_STATE->CornerRadius11Stack.Free = NULL;
     UI_STATE->CornerRadius11Stack.AutoPop = FALSE;
+    UI_STATE->VisualMarginXStack.Head = &UI_STATE->VisualMarginXEmptyStackHead;
+    UI_STATE->VisualMarginXStack.TailValue = 0.0f;
+    UI_STATE->VisualMarginXStack.Free = NULL;
+    UI_STATE->VisualMarginXStack.AutoPop = FALSE;
+    UI_STATE->VisualMarginYStack.Head = &UI_STATE->VisualMarginYEmptyStackHead;
+    UI_STATE->VisualMarginYStack.TailValue = 0.0f;
+    UI_STATE->VisualMarginYStack.Free = NULL;
+    UI_STATE->VisualMarginYStack.AutoPop = FALSE;
     UI_STATE->BlurSizeStack.Head = &UI_STATE->BlurSizeEmptyStackHead;
     UI_STATE->BlurSizeStack.TailValue = 0.0f;
     UI_STATE->BlurSizeStack.Free = NULL;
@@ -1187,7 +1276,7 @@ UIBeginBuild(
 
     for (UIEventNode* Node = Events->Head; Node; Node = Node->Next)
         if (Node->V.Kind == UI_EVENT_KIND_MOUSE_MOVE)
-            UI_STATE->LastTimeMouseMovedUSecs = TimeGetTimestamp();
+            UI_STATE->LastTimeMouseMovedUSecs = TimeNow();
 
     for (
         UIMouseButtonKind MouseBtnKind = (UIMouseButtonKind) 0;
@@ -1211,6 +1300,28 @@ UIBeginBuild(
     UI_STATE->Events = Events;
     UI_STATE->WindowHandle = WindowHandle;
     UI_STATE->Mouse = GetMousePosition(WindowHandle);
+
+    r2f32 MonitorRect = GetMonitorRect(MonitorFromWindow(WindowHandle));
+
+    if (
+        MonitorRect.X1 > MonitorRect.X0 && 
+        MonitorRect.Y1 > MonitorRect.Y0
+    ) {
+        v2f32 MonitorMin = WindowScreenPositionToClient(
+            WindowHandle,
+            MonitorRect.Point0
+        );
+        v2f32 MonitorMax = WindowScreenPositionToClient(
+            WindowHandle,
+            MonitorRect.Point1
+        );
+
+        UI_STATE->FloatRect.X0 = MIN(UI_STATE->FloatRect.X0, MonitorMin.X);
+        UI_STATE->FloatRect.Y0 = MIN(UI_STATE->FloatRect.Y0, MonitorMin.Y);
+        UI_STATE->FloatRect.X1 = MAX(UI_STATE->FloatRect.X1, MonitorMax.X);
+        UI_STATE->FloatRect.Y1 = MAX(UI_STATE->FloatRect.Y1, MonitorMax.Y);
+    }
+
     UI_STATE->AnimationDelta = AnimationDeltaTime;
     MemSet(&UI_STATE->IconInfo, 0, sizeof(UI_STATE->IconInfo));
     UI_STATE->IconInfo.IconFont = IconInfo->IconFont;
@@ -1419,8 +1530,16 @@ UIBeginBuild(
     UI_STATE->DefaultNavRootKey = EMPTY_UI_KEY_VALUE;
     ReleaseScratch(Scratch);
 
-    for (u64 SlotIndex = 0; SlotIndex < UI_STATE->BoxTableSize; ++SlotIndex) {
-        for (UIBox* Box = UI_STATE->BoxTable[SlotIndex].Head; !IsUIBoxEmpty(Box); Box = Box->HashNext) {
+    for (
+        u64 SlotIndex = 0; 
+        SlotIndex < UI_STATE->BoxTableSize; 
+        ++SlotIndex
+    ) {
+        for (
+            UIBox* Box = UI_STATE->BoxTable[SlotIndex].Head; 
+            !IsUIBoxEmpty(Box); 
+            Box = Box->HashNext
+        ) {
             Box->DefaultNavFocusHotKey = Box->DefaultNavFocusNextHotKey;
             Box->DefaultNavFocusActiveKey = Box->DefaultNavFocusNextActiveKey;
         }
@@ -1445,7 +1564,11 @@ UIBeginBuild(
             UIPreferredWidth(UI_SUM_OF_CHILDREN(1.0f)) {
                 UIPreferredHeight(UI_SUM_OF_CHILDREN(1.0f)) {
                     UISetNextChildLayoutAxis(AXIS_2D_Y);
-                    UI_STATE->TooltipRoot = UIBuildBoxFromStrFmt(0, (char*) "###tooltip_%llx", *WindowHandle.V);
+                    UI_STATE->TooltipRoot = UIBuildBoxFromStrFmt(
+                        0, 
+                        (char*) "###tooltip_%llx", 
+                        *WindowHandle.V
+                    );
                 }
             }
         }
@@ -1599,7 +1722,7 @@ UIEndBuild(void)
         UIBox* Root = FloatingRoots[Index];
 
         if (!IsUIBoxEmpty(Root)) {
-            r2f32 WindowRect = GetWindowClientRect(UIWindow());
+            r2f32 WindowRect = UI_STATE->FloatRect;
             r2f32 RootRect = Root->Rect;
             v2f32 ShiftDown = {};
             
@@ -1616,7 +1739,7 @@ UIEndBuild(void)
             Root->FixedSize = Length(NewRootRect);
             Root->Rect = NewRootRect;
 
-            for (Axis2D Axis = (Axis2D) 0; Axis < AXIS_2D_COUNT; Axis = (Axis2D) (Axis + 1)) {
+            for EACH_ENUM(Axis2D, Axis, AXIS_2D_COUNT) {
                 UICalcSizesStandalone(Root, Axis);
                 UICalcSizesUpwardsDependent(Root, Axis);
                 UICalcSizesDownwardsDependent(Root, Axis);
@@ -1633,18 +1756,38 @@ UIEndBuild(void)
             Box = Box->HashNext
         ) {
             if (Box->Kind & UI_BOX_KIND_ROUND_CHILDREN_BY_PARENT) {
-                for (UIBox* B = Box; !IsUIBoxEmpty(B); B = UIBoxRecordDFPre(B, Box).Next) {
-                    if (FloorF32(B->Rect.X0) <= FloorF32(Box->Rect.X0) && FloorF32(B->Rect.Y0) <= FloorF32(Box->Rect.Y0))
+                for (
+                    UIBox* B = Box; 
+                    !IsUIBoxEmpty(B); 
+                    B = UIBoxRecordDFPre(B, Box).Next
+                ) {
+                    if (
+                        FloorF32(B->Rect.X0) <= FloorF32(Box->Rect.X0) && 
+                        FloorF32(B->Rect.Y0) <= FloorF32(Box->Rect.Y0)
+                    ) {
                         B->CornerRadii[CORNER_00] = Box->CornerRadii[CORNER_00];
+                    }
 
-                    if (FloorF32(B->Rect.X1) >= FloorF32(Box->Rect.X1) && FloorF32(B->Rect.Y0) <= FloorF32(Box->Rect.Y0))
+                    if (
+                        FloorF32(B->Rect.X1) >= FloorF32(Box->Rect.X1) && 
+                        FloorF32(B->Rect.Y0) <= FloorF32(Box->Rect.Y0)
+                    ) {
                         B->CornerRadii[CORNER_10] = Box->CornerRadii[CORNER_10];
+                    }
 
-                    if (FloorF32(B->Rect.X0) <= FloorF32(Box->Rect.X0) && FloorF32(B->Rect.Y1) >= FloorF32(Box->Rect.Y1))
+                    if (
+                        FloorF32(B->Rect.X0) <= FloorF32(Box->Rect.X0) && 
+                        FloorF32(B->Rect.Y1) >= FloorF32(Box->Rect.Y1)
+                    ) {
                         B->CornerRadii[CORNER_01] = Box->CornerRadii[CORNER_01];
+                    }
 
-                    if (FloorF32(B->Rect.X1) >= FloorF32(Box->Rect.X1) && FloorF32(B->Rect.Y1) >= FloorF32(Box->Rect.Y1))
+                    if (
+                        FloorF32(B->Rect.X1) >= FloorF32(Box->Rect.X1) && 
+                        FloorF32(B->Rect.Y1) >= FloorF32(Box->Rect.Y1)
+                    ) {
                         B->CornerRadii[CORNER_11] = Box->CornerRadii[CORNER_11];
+                    }
                 }
 
                 Box->Head->CornerRadii[CORNER_00] = Box->CornerRadii[CORNER_00];
@@ -1939,7 +2082,7 @@ UIEndBuild(void)
                                 &B->DisplayFancyStrings
                             );
 
-                            UI_STATE->StringHoverBeginUSecs = TimeGetTimestamp();
+                            UI_STATE->StringHoverBeginUSecs = TimeNow();
                         }
 
                         UI_STATE->StringHoverBuildIndex = UI_STATE->BuildIndex;
@@ -2007,7 +2150,11 @@ UICalcSizesUpwardsDependent(UIBox* Root, Axis2D Axis)
             case UI_SIZE_KIND_PERCENT_OF_PARENT: {
                 UIBox* FixedParent = EMPTY_UI_BOX_VALUE;
 
-                for (UIBox* Parent = Box->Parent; !IsUIBoxEmpty(Parent); Parent = Parent->Parent) {
+                for (
+                    UIBox* Parent = Box->Parent; 
+                    !IsUIBoxEmpty(Parent); 
+                    Parent = Parent->Parent
+                ) {
                     if (
                         Parent->Kind & (UI_BOX_KIND_FIXED_WIDTH << Axis) ||
                         Parent->PreferredSize[Axis].Kind == UI_SIZE_KIND_PIXELS ||
@@ -2046,7 +2193,11 @@ UICalcSizesDownwardsDependent(UIBox* Root, Axis2D Axis)
             if (B->PreferredSize[Axis].Kind == UI_SIZE_KIND_SUM_OF_CHILDREN) {
                 f32 Sum = 0.0f;
 
-                for (UIBox* Child = B->Head; !IsUIBoxEmpty(Child); Child = Child->Next) {
+                for (
+                    UIBox* Child = B->Head; 
+                    !IsUIBoxEmpty(Child); 
+                    Child = Child->Next
+                ) {
                     if (!(Child->Kind & (UI_BOX_KIND_FLOATING_X << Axis))) {
                         if (Axis == B->ChildLayoutAxis)
                             Sum += Child->FixedSize.V[Axis];
@@ -2358,6 +2509,7 @@ UIBeginContextMenu(UIKey Key)
             UI_STATE->ContextMenuRoot->Kind |= UI_BOX_KIND_ROUND_CHILDREN_BY_PARENT;
             UI_STATE->ContextMenuRoot->Kind |= UI_BOX_KIND_DRAW_BACKGROUND_BLUR;
             UI_STATE->ContextMenuRoot->Kind |= UI_BOX_KIND_DRAW_BACKGROUND;
+            UI_STATE->ContextMenuRoot->Kind |= UI_BOX_KIND_DRAW_BORDER;
             UI_STATE->ContextMenuRoot->Kind |= UI_BOX_KIND_DISABLE_FOCUS_OVERLAY;
             UI_STATE->ContextMenuRoot->Kind |= UI_BOX_KIND_CLIP;
             UI_STATE->ContextMenuRoot->Kind |= UI_BOX_KIND_CLICKABLE;
@@ -2366,11 +2518,7 @@ UIBeginContextMenu(UIKey Key)
             UI_STATE->ContextMenuRoot->CornerRadii[CORNER_10] = UIHeadFontSize() * 0.25f;
             UI_STATE->ContextMenuRoot->CornerRadii[CORNER_11] = UIHeadFontSize() * 0.25f;
             UI_STATE->ContextMenuRoot->TagsKey = UIHeadTagsKey();
-            UI_STATE->ContextMenuRoot->BlurSize = UIHeadBlurSize();
-
-            if (UI_STATE->ContextMenuRoot->BlurSize <= 0.0f)
-                UI_STATE->ContextMenuRoot->BlurSize = 50.0f;
-
+            UI_STATE->ContextMenuRoot->BlurSize = 50.0f;
             UI_STATE->ContextMenuRoot->TextColour = UIColourFromName("text"_s8);
             UI_STATE->ContextMenuRoot->BackgroundColour = UIColourFromName("background"_s8);
 
@@ -3064,6 +3212,16 @@ UIBuildBoxFromKey(UIBoxKind Kind, UIKey Key)
     if (UI_STATE->CornerRadius11Stack.AutoPop) {
         UIPopCornerRadius11();
         UI_STATE->CornerRadius11Stack.AutoPop = FALSE;
+    }
+
+    if (UI_STATE->VisualMarginXStack.AutoPop) {
+        UIPopVisualMarginX();
+        UI_STATE->VisualMarginXStack.AutoPop = FALSE;
+    }
+
+    if (UI_STATE->VisualMarginYStack.AutoPop) {
+        UIPopVisualMarginY();
+        UI_STATE->VisualMarginYStack.AutoPop = FALSE;
     }
 
     if (UI_STATE->BlurSizeStack.AutoPop) {
@@ -4019,6 +4177,18 @@ UIHeadCornerRadius11(void)
     return UI_STACK_HEAD(GetTLS()->UI_STATE, CornerRadius11);
 }
 
+f32
+UIHeadVisualMarginX(void)
+{
+    return UI_STACK_HEAD(GetTLS()->UI_STATE, VisualMarginX);
+}
+
+f32
+UIHeadVisualMarginY(void)
+{
+    return UI_STACK_HEAD(GetTLS()->UI_STATE, VisualMarginY);
+}
+
 f32 
 UIHeadBlurSize(void)
 {
@@ -4227,6 +4397,18 @@ f32
 UITailCornerRadius11(void)
 {
     return UI_STACK_TAIL(GetTLS()->UI_STATE, CornerRadius11);
+}
+
+f32
+UITailVisualMarginX(void)
+{
+    return UI_STACK_TAIL(GetTLS()->UI_STATE, VisualMarginX);
+}
+
+f32
+UITailVisualMarginY(void)
+{
+    return UI_STACK_TAIL(GetTLS()->UI_STATE, VisualMarginY);
 }
 
 f32 
@@ -4440,6 +4622,18 @@ UIPushCornerRadius11(f32 Value)
     UI_STACK_PUSH(GetTLS()->UI_STATE, CornerRadius11, f32, Value);
 }
 
+f32
+UIPushVisualMarginX(f32 Value)
+{
+    UI_STACK_PUSH(GetTLS()->UI_STATE, VisualMarginX, f32, Value);
+}
+
+f32
+UIPushVisualMarginY(f32 Value)
+{
+    UI_STACK_PUSH(GetTLS()->UI_STATE, VisualMarginY, f32, Value);
+}
+
 f32 
 UIPushBlurSize(f32 Value)
 {
@@ -4651,6 +4845,18 @@ UIPopCornerRadius11(void)
     UI_STACK_POP(GetTLS()->UI_STATE, CornerRadius11);
 }
 
+f32
+UIPopVisualMarginX(void)
+{
+    UI_STACK_POP(GetTLS()->UI_STATE, VisualMarginX);
+}
+
+f32
+UIPopVisualMarginY(void)
+{
+    UI_STACK_POP(GetTLS()->UI_STATE, VisualMarginY);
+}
+
 f32 
 UIPopBlurSize(void)
 {
@@ -4860,6 +5066,18 @@ f32
 UISetNextCornerRadius11(f32 Value)
 {
     UI_STACK_SET_NEXT(GetTLS()->UI_STATE, CornerRadius11, f32, Value);
+}
+
+f32
+UISetNextVisualMarginX(f32 Value)
+{
+    UI_STACK_SET_NEXT(GetTLS()->UI_STATE, VisualMarginX, f32, Value);
+}
+
+f32
+UISetNextVisualMarginY(f32 Value)
+{
+    UI_STACK_SET_NEXT(GetTLS()->UI_STATE, VisualMarginY, f32, Value);
 }
 
 f32 

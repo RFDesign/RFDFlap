@@ -296,6 +296,8 @@ enum : u32 {
 #define UICornerRadius01(X)    DEFER(UIPushCornerRadius01(X), UIPopCornerRadius01())
 #define UICornerRadius10(X)    DEFER(UIPushCornerRadius10(X), UIPopCornerRadius10())
 #define UICornerRadius11(X)    DEFER(UIPushCornerRadius11(X), UIPopCornerRadius11())
+#define UIVisualMarginX(X)     DEFER(UIPushVisualMarginX(X), UIPopVisualMarginX())
+#define UIVisualMarginY(X)     DEFER(UIPushVisualMarginY(X), UIPopVisualMarginY())
 #define UIBlurSize(X)          DEFER(UIPushBlurSize(X), UIPopBlurSize())
 #define UITextPadding(X)       DEFER(UIPushTextPadding(X), UIPopTextPadding())
 #define UITextAlignment(X)     DEFER(UIPushTextAlignment(X), UIPopTextAlignment())
@@ -306,6 +308,7 @@ enum : u32 {
 #define UIRect(X)              DEFER(UIPushRect(X), UIPopRect())
 #define UIPreferredSize(X, Y)  DEFER(UIPushPreferredSize((X), (Y)), UIPopPreferredSize((X)))
 #define UICornerRadius(X)      DEFER(UIPushCornerRadius(X), UIPopCornerRadius())
+#define UIVisualMargin(X)      DEFER((UIPushVisualMarginX(X), UIPushVisualMarginY(X)), (UIPopVisualMarginX(), UIPopVisualMarginY()))
 #define UIFocus(X)             DEFER((UIPushFocusHot(X), UIPushFocusActive(X)), (UIPopFocusHot(), UIPopFocusActive()))
 #define UIAddFlags(X)          DEFER(UIPushFlags(UIHeadFlags() | (X)), UIPopFlags())
 #define UITagFmt(...)          DEFER(UIPushTagFmt(__VA_ARGS__), UIPopTag())
@@ -432,6 +435,7 @@ struct UIBox {
     f32                      TabSize;
     FontRasterKind           TextRasterKind;
     f32                      CornerRadii[CORNER_COUNT];
+    v2f32                    VisualMargin;
     f32                      BlurSize;
     f32                      Transparency;
     f32                      Squish;
@@ -674,6 +678,16 @@ struct UICornerRadius11Node {
     f32                   V;
 };
 
+struct UIVisualMarginXNode {
+    UIVisualMarginXNode* Next;
+    f32                  V;
+};
+
+struct UIVisualMarginYNode {
+    UIVisualMarginYNode* Next;
+    f32                  V;
+};
+
 struct UIBlurSizeNode {
     UIBlurSizeNode* Next;
     f32             V;
@@ -742,6 +756,7 @@ struct UIState {
     b32                      IsInOpenContextMenu;
     Str8                     AutoCompleteString;
     b32                      TooltipCanOverflowWindow;
+    r2f32                    FloatRect;
     UIKey                    TooltipAnchorKey;
     Str8Array                CurrentGenerationTags;
     u64                      CurrentGenerationTagsGeneration;
@@ -832,6 +847,8 @@ struct UIState {
         UICornerRadius01Node    CornerRadius01EmptyStackHead;
         UICornerRadius10Node    CornerRadius10EmptyStackHead;
         UICornerRadius11Node    CornerRadius11EmptyStackHead;
+        UIVisualMarginXNode     VisualMarginXEmptyStackHead;
+        UIVisualMarginYNode     VisualMarginYEmptyStackHead;
         UIBlurSizeNode          BlurSizeEmptyStackHead;
         UITextPaddingNode       TextPaddingEmptyStackHead;
         UITextAlignmentNode     TextAlignmentEmptyStackHead;
@@ -1094,6 +1111,22 @@ struct UIState {
     } CornerRadius11Stack;
 
     struct {
+        UIVisualMarginXNode* Head;
+        f32                  TailValue;
+        UIVisualMarginXNode* Free;
+        u64                  Generation;
+        b32                  AutoPop;
+    } VisualMarginXStack;
+
+    struct {
+        UIVisualMarginYNode* Head;
+        f32                  TailValue;
+        UIVisualMarginYNode* Free;
+        u64                  Generation;
+        b32                  AutoPop;
+    } VisualMarginYStack;
+
+    struct {
         UIBlurSizeNode* Head;
         f32             TailValue;
         UIBlurSizeNode* Free;
@@ -1162,6 +1195,8 @@ f32 UIHeadCornerRadius00(void);
 f32 UIHeadCornerRadius01(void);
 f32 UIHeadCornerRadius10(void);
 f32 UIHeadCornerRadius11(void);
+f32 UIHeadVisualMarginX(void);
+f32 UIHeadVisualMarginY(void);
 f32 UIHeadBlurSize(void);
 f32 UIHeadTextPadding(void);
 UITextAlign UIHeadTextAlignment(void);
@@ -1197,6 +1232,8 @@ f32 UITailCornerRadius00(void);
 f32 UITailCornerRadius01(void);
 f32 UITailCornerRadius10(void);
 f32 UITailCornerRadius11(void);
+f32 UITailVisualMarginX(void);
+f32 UITailVisualMarginY(void);
 f32 UITailBlurSize(void);
 f32 UITailTextPadding(void);
 UITextAlign UITailTextAlignment(void);
@@ -1232,6 +1269,8 @@ f32 UIPushCornerRadius00(f32 Value);
 f32 UIPushCornerRadius01(f32 Value);
 f32 UIPushCornerRadius10(f32 Value);
 f32 UIPushCornerRadius11(f32 Value);
+f32 UIPushVisualMarginX(f32 Value);
+f32 UIPushVisualMarginY(f32 Value);
 f32 UIPushBlurSize(f32 Value);
 f32 UIPushTextPadding(f32 Value);
 UITextAlign UIPushTextAlignment(UITextAlign Value);
@@ -1267,6 +1306,8 @@ f32 UIPopCornerRadius00(void);
 f32 UIPopCornerRadius01(void);
 f32 UIPopCornerRadius10(void);
 f32 UIPopCornerRadius11(void);
+f32 UIPopVisualMarginX(void);
+f32 UIPopVisualMarginY(void);
 f32 UIPopBlurSize(void);
 f32 UIPopTextPadding(void);
 UITextAlign UIPopTextAlignment(void);
@@ -1302,6 +1343,8 @@ f32 UISetNextCornerRadius00(f32 Value);
 f32 UISetNextCornerRadius01(f32 Value);
 f32 UISetNextCornerRadius10(f32 Value);
 f32 UISetNextCornerRadius11(f32 Value);
+f32 UISetNextVisualMarginX(f32 Value);
+f32 UISetNextVisualMarginY(f32 Value);
 f32 UISetNextBlurSize(f32 Value);
 f32 UISetNextTextPadding(f32 Value);
 UITextAlign UISetNextTextAlignment(UITextAlign Value);
@@ -1412,7 +1455,6 @@ f32 UIHeadPXHeight(void);
 b32 IsUIBoxEmpty(UIBox* Box);
 UIBoxRecord UIBoxRecordDF(UIBox* Box, UIBox* Root, u64 SiblingMemberOffset, u64 ChildMemberOffset);
 void UIBoxEquipFuzzyMatchRanges(UIBox* Box, FMRangeList* Matches);
-
 
 #if defined(NC_LANG_CPP)
     b32 operator==(UIKey KeyA, UIKey KeyB);

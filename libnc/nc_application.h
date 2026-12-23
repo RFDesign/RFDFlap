@@ -14,6 +14,8 @@
     #define NC_DATA_DIR "flap_gui"
 #endif
 
+union RendHandle;
+
 // @defines____________________________________________________________________
 typedef u64 AppEvalSpaceKind;
 enum : u64 {
@@ -51,6 +53,8 @@ enum AppRegistersSlot {
     APP_REGISTERS_SLOT_FILE_PATH,
     APP_REGISTERS_SLOT_CURSOR,
     APP_REGISTERS_SLOT_MARK,
+    APP_REGISTERS_SLOT_LINE_NUMBER,
+    APP_REGISTERS_SLOT_COLUMN_NUMBER,
     APP_REGISTERS_SLOT_FLIGHT,
     APP_REGISTERS_SLOT_TIME_USECS,
     APP_REGISTERS_SLOT_TEXT_KEY,
@@ -103,13 +107,18 @@ enum AppCommandKind {
     APP_COMMAND_KIND_ROTATE_PANEL_COLUMNS,
     APP_COMMAND_KIND_NEXT_PANEL,
     APP_COMMAND_KIND_PREV_PANEL,
+    APP_COMMAND_KIND_PARENT_PANEL,
     APP_COMMAND_KIND_FOCUS_PANEL,
     APP_COMMAND_KIND_FOCUS_PANEL_RIGHT,
     APP_COMMAND_KIND_FOCUS_PANEL_LEFT,
     APP_COMMAND_KIND_FOCUS_PANEL_UP,
     APP_COMMAND_KIND_FOCUS_PANEL_DOWN,
+    APP_COMMAND_KIND_ZOOM_PANEL,
+    APP_COMMAND_KIND_UNZOOM_PANEL,
+    APP_COMMAND_KIND_TOGGLE_ZOOM_PANEL,
     APP_COMMAND_KIND_UNDO,
     APP_COMMAND_KIND_REDO,
+    APP_COMMAND_KIND_SAVE,
     APP_COMMAND_KIND_GO_BACK,
     APP_COMMAND_KIND_GO_FORWARD,
     APP_COMMAND_KIND_CLOSE_PANEL,
@@ -131,6 +140,7 @@ enum AppCommandKind {
     APP_COMMAND_KIND_TAB_SETTINGS,
     APP_COMMAND_KIND_SET_CURRENT_PATH,
     APP_COMMAND_KIND_OPEN,
+    APP_COMMAND_KIND_NEW_FLV,
     APP_COMMAND_KIND_SWITCH,
     APP_COMMAND_KIND_SHOW_FILE_IN_EXPLORER,
     APP_COMMAND_KIND_NEW_SESSION,
@@ -185,6 +195,7 @@ enum AppCommandKind {
     APP_COMMAND_KIND_MOVE_PREV,
     APP_COMMAND_KIND_CENTRE_CURSOR,
     APP_COMMAND_KIND_CONTAIN_CURSOR,
+    APP_COMMAND_KIND_GOTO_LINE,
     APP_COMMAND_KIND_GOTO_TIME,
     APP_COMMAND_KIND_SEARCH,
     APP_COMMAND_KIND_SEARCH_BACKWARDS,
@@ -226,6 +237,7 @@ enum AppCommandKind {
     APP_COMMAND_KIND_EXPORT_TAB_PNG,
     APP_COMMAND_KIND_COPY_TAB_IMAGE,
     APP_COMMAND_KIND_TOGGLE_SOURCE,
+    APP_COMMAND_KIND_TOGGLE_VIEW,
     APP_COMMAND_KIND_PIN_FLIGHT,
     APP_COMMAND_KIND_FIND_COLUMN,
     APP_COMMAND_KIND_FIND_MESSAGE,
@@ -403,6 +415,8 @@ enum AppCodeColourSlotKind {
     X.FilePath = Registers()->FilePath,                               \
     X.Cursor = Registers()->Cursor,                                   \
     X.Mark = Registers()->Mark,                                       \
+    X.LineNumber = Registers()->LineNumber,                           \
+    X.ColumnNumber = Registers()->ColumnNumber,                       \
     X.Flight = Registers()->Flight,                                   \
     X.TimeUSecs = Registers()->TimeUSecs,                             \
     X.TextKey = Registers()->TextKey,                                 \
@@ -557,8 +571,10 @@ struct AppRegisters {
     ConfigIDList         ConfigList;
     EvalSpace            Space;
     Str8                 FilePath;
-    TextPoint            Cursor;
-    TextPoint            Mark;
+    u64                  Cursor;
+    u64                  Mark;
+    u64                  LineNumber;
+    u64                  ColumnNumber;
     u128                 Flight;
     u64                  TimeUSecs;
     CKey                 TextKey;
@@ -757,6 +773,7 @@ struct AppWindowState {
     Arena*                    QueryMemPool;
     AppRegisters*             QueryRegs;
     ConfigID                  QueryLastViewID;
+    ConfigID                  PanelHoistConfigID;
     b32                       HoverEvalFocused;
     Arena*                    HoverEvalMemPool;
     v2f32                     HoverEvalSpawnPosition;
@@ -768,6 +785,12 @@ struct AppWindowState {
     f32                       ErrorT;
     UIEventList               UIEvents;
     DBucket*                  DrawBucket;
+    Handle                    OverhangSurfaces[5];
+    union RendHandle          OverhangRends[5];
+    r2f32                     OverhangRects[5];
+    DBucket*                  OverhangBuckets[5];
+    u64                       OverhangCount;
+    u64                       OverhangLastUsedTimeUSecs;
     u64                       AutoCompletePrevFrameIndex;
     Arena*                    AutoCompleteMemPool;
     AppRegisters*             AutoCompleteRegs;
@@ -850,7 +873,6 @@ struct AppState {
     AppRegisters*       DragDropRegisters;
     AppRegistersSlot    DragDropRegistersSlot;
     AppDragDropState    DragDropState;
-    // AppNameChunkNode*   FreeNameChunks[ARRAY_COUNT(CFG_STRING_BUCKET_CHUNK_SIZES)];
     ConfigState*        Config;
     ConfigSchemaTable*  CfgSchemaTable;
     ConfigNode*         RootConfig;
@@ -878,13 +900,6 @@ struct BindingTableEntry {
     Str8          String;
     ConfigBinding Binding;
 };
-
-// struct AppQueryExpression {
-//     AppQueryExpressionKind Kind;
-//     ConfigID               ConfigID;
-//     Str8                   ChildPath;
-//     Str8                   RawExpression;
-// };
 
 struct AppQueryResult {
     Str8                 String;
@@ -1060,7 +1075,7 @@ extern ConfigID APP_LAST_DRAG_DROP_PREV_TAB;
 
 EXTERN_C_LINK_BEGIN
 extern AppCommandKindInfo APP_COMMAND_KIND_INFO_TABLE[APP_COMMAND_KIND_COUNT];
-extern BindingTableEntry APP_DEFAULT_BINDING_TABLE[92];
+extern BindingTableEntry APP_DEFAULT_BINDING_TABLE[93];
 extern Str8 APP_ICON_KIND_TEXT_TABLE[APP_ICON_KIND_COUNT];
 extern Str8 APP_THEME_PRESET_DISPLAY_STR_TABLE[APP_THEME_PRESET_COUNT];
 extern Str8 APP_THEME_PRESET_CODE_STR_TABLE[APP_THEME_PRESET_COUNT];
@@ -1071,7 +1086,7 @@ extern r1u64 APP_REGISTERS_SLOT_RANGE_TABLE[APP_REGISTERS_SLOT_COUNT];
 extern Str8 APP_CODE_COLOUR_SLOT_NAME_TABLE[14];
 extern Str8 APP_TAB_FAST_PATH_VIEW_NAME_TABLE[APP_COMMAND_KIND_COUNT - APP_COMMAND_KIND_FIRST_TAB_FAST_PATH_CMD];
 extern Str8 APP_TAB_FAST_PATH_QUERY_NAME[APP_COMMAND_KIND_COUNT - APP_COMMAND_KIND_FIRST_TAB_FAST_PATH_CMD];
-extern AppVocabInfo APP_VOCAB_INFO_TABLE[189];
+extern AppVocabInfo APP_VOCAB_INFO_TABLE[197];
 extern const Str8 APP_ICON_FONT_BYTES;
 extern const Str8 APP_DEFAULT_CODE_FONT_BYTES;
 extern const Str8 APP_DEFAULT_MAIN_FONT_BYTES;
@@ -1199,6 +1214,7 @@ Str8 AppConfigNameFromCollectionName(Str8 Name);
 Str8 AppFilePathFromConfig(ConfigNode* Config);
 Str8Array AppThemeNames(Arena* MemPool);
 UISignal AppDropDown(i64* SelectedIndex, Str8Array Options, i64* HoveredIndex, Str8 String);
+v4f32 AppRGBAFromCodeColourSlot(AppCodeColourSlotKind SlotKind);
 
 APP_VIEW_UI_FUNC_DEF(Explorer);
 APP_VIEW_UI_FUNC_DEF(FLVView);

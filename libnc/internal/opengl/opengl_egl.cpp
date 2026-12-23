@@ -1,4 +1,19 @@
+#include "../../nc_system.h"
+#include "../../nc_render.h"
+#include "../../nc_string.h"
+
+#include "opengl_egl_platform.h"
+#include "opengl_egl.h"
+
 OGLEGLState* OGL_EGL_STATE = NULL;
+
+b32
+OGLIsContextCurrent(void)
+{
+    b32 Result = (eglGetCurrentContext() != NULL);
+
+    return Result;
+}
 
 vproc* 
 OGLLoadProcedure(char* Name)
@@ -233,9 +248,11 @@ OGLInit(CommandLine* CLI)
 }
 
 RendHandle 
-OGLEquipWindow(Handle WindowHandle)
+OGLEquipWindow(Handle WindowHandle, b32 IsSimple)
 {
-    LinuxWindow* Window = (LinuxWindow*) PTR_FROM_INT(WindowHandle.V[0]);
+    XID Drawable = IsSimple
+        ? ((LinuxSimpleWindow*) PTR_FROM_INT(WindowHandle.V[0]))->Win
+        : ((LinuxWindow*) PTR_FROM_INT(WindowHandle.V[0]))->Win;
     OGLEGLWindow* RendWindow = OGL_EGL_STATE->FreeWindow;
 
     if (RendWindow) {
@@ -257,7 +274,7 @@ OGLEquipWindow(Handle WindowHandle)
         RendWindow->Surface = eglCreateWindowSurface(
             OGL_EGL_STATE->DisplayHandle,
             OGL_EGL_STATE->Config,
-            Window->Win,
+            Drawable,
             SurfaceOptions
         );
 
@@ -269,7 +286,7 @@ OGLEquipWindow(Handle WindowHandle)
             RendWindow->Surface = eglCreateWindowSurface(
                 OGL_EGL_STATE->DisplayHandle,
                 OGL_EGL_STATE->Config,
-                Window->Win,
+                Drawable,
                 SurfaceOptionsLinear
             );
         }
@@ -283,6 +300,14 @@ OGLEquipWindow(Handle WindowHandle)
             Abort(1);
         }
     }
+
+    eglMakeCurrent(
+        OGL_EGL_STATE->DisplayHandle,
+        RendWindow->Surface,
+        RendWindow->Surface,
+        OGL_EGL_STATE->Context
+    );
+    eglSwapInterval(OGL_EGL_STATE->DisplayHandle, !IsSimple);
 
     RendHandle Result = {
         INT_FROM_PTR(RendWindow)

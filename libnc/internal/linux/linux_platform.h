@@ -1,7 +1,7 @@
 #if !defined(__LINUX_PLATFORM_H__)
 #define __LINUX_PLATFORM_H__
 
-#include "../nc_types.h"
+#include "../../nc_types.h"
 
 #include <dirent.h>
 #include <dlfcn.h>

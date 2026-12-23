@@ -368,9 +368,26 @@ FLAPFlightText(Arena* MemPool, FLIParsed* FLI, u64 Place)
         } break;
 
         case FLAP_FLIGHT_SOURCE_KIND_TIME: {
+            FLAPGraphClock Clock = {};
+
+            if (
+                Info->StartUnixUSecs &&
+                AppSettingFromNameU64(
+                    "time_mode"_s8
+                ) == FLAP_GRAPH_TIME_KIND_LOCAL
+            ) {
+                Clock.LocalStartUSecs = (u64) (
+                    (i64) Info->StartUnixUSecs +
+                    TimeLocalOffsetSecs(
+                        Info->StartUnixUSecs / MILLION(1)
+                    ) * (i64) MILLION(1)
+                );
+                Clock.Has = TRUE;
+            }
+
             Result = FLAPGraphStrFromTime(
                 MemPool,
-                NULL,
+                &Clock,
                 *(u64*) Value,
                 3,
                 FALSE

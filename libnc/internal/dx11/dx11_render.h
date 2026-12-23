@@ -50,6 +50,9 @@ struct DX11UniformsRect {
     v2f32 Translate;
     v4f32 XForm[3];
     v2f32 XFormScale;
+    v2f32 __Padding1;
+    r2f32 ClipRect;
+    v4f32 ClipRadii;
 };
 
 struct DX11UniformsBlurPass {
@@ -58,7 +61,10 @@ struct DX11UniformsBlurPass {
     v2f32 Direction;
     v2f32 ViewportSize;
     u32   BlurCount;
-    u8    __Padding0[204];
+    u32   __Padding0[3];
+    r2f32 ClipRect;
+    v4f32 ClipRadii;
+    u8    __Padding1[160];
 };
 STATIC_ASSERT(sizeof(DX11UniformsBlurPass) % 256 == 0, DX11UniformsBlurPassAlignedCheck);
 
@@ -76,6 +82,8 @@ struct DX11UniformsCAD {
     f32   Opacity;
     f32   XFormScale;
     v4f32 XForm[3];
+    r2f32 ClipRect;
+    v4f32 ClipRadii;
 };
 
 struct DX11Tex2D {
@@ -118,6 +126,7 @@ struct DX11Window {
     ID3D11Texture2D*          Capture;
     r2i32                     CaptureRect;
     b32                       IsCapturePending;
+    b32                       IsSimple;
 };
 
 struct DX11FlushBuffer {
@@ -127,7 +136,8 @@ struct DX11FlushBuffer {
 
 struct DX11State {
     Arena*                   MemPool;
-    u64                      WindowCount;
+    u64                      PresentCount;
+    u64                      PrevPresentCount;
     DX11Window*              FreeWindow;
     DX11Tex2D*               FreeTex2D;
     DX11Buffer*              FreeBuffer;

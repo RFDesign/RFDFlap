@@ -22,6 +22,7 @@
 #define GLX_CONTEXT_FORWARD_COMPATIBLE_BIT_ARB 0x00000002
 
 typedef GLXContext (*GLXCreateContextAttribsARBProc)(Display*, GLXFBConfig, GLXContext, Bool, const int*);
+typedef void (*GLXSwapIntervalEXTProc)(Display*, GLXDrawable, int);
 
 // @types______________________________________________________________________
 
